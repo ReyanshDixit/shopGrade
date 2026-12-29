@@ -64,6 +64,7 @@ export type ProductCardPayload = Prisma.ProductGetPayload<{
 export function toProductCard(product: ProductCardPayload): ProductCardDto {
   const priceMinor = decimalToMinor(product.basePrice);
   const compareCandidates = product.variants
+    .filter((variant) => decimalToMinor(variant.price) === priceMinor)
     .map((variant) => (variant.compareAtPrice ? decimalToMinor(variant.compareAtPrice) : null))
     .filter((value): value is number => value !== null && value > priceMinor)
     .sort((a, b) => a - b);
@@ -166,12 +167,13 @@ export async function getProductBySlug(slug: string): Promise<ProductDetailDto |
         attributes: asStringRecord(variant.attributes),
         priceMinor: decimalToMinor(variant.price),
         compareAtPriceMinor:
-          compareMinor && compareMinor > priceMinor ? compareMinor : null,
+          compareMinor && compareMinor > decimalToMinor(variant.price) ? compareMinor : null,
         available,
         inStock: available > 0,
       };
     });
     const compareCandidates = variants
+      .filter((variant) => variant.priceMinor === priceMinor)
       .map((variant) => variant.compareAtPriceMinor)
       .filter((value): value is number => value !== null)
       .sort((a, b) => a - b);
