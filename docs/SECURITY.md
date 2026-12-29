@@ -59,6 +59,7 @@ This document describes the controls implemented in the codebase and the deploym
 ## Secrets and configuration
 
 - `.env` is gitignored; `.env.example` contains development-only values. `.env.example` quotes seed passwords because `#` begins a comment in dotenv files.
+- The seed script refuses `NODE_ENV=production` and non-local database hosts by default. `SEED_ALLOW_REMOTE_DATABASE=true` is an explicit non-production override; never point the demo seed at production or customer data.
 - Production requires `AUTH_SECRET` and `DATABASE_URL`; missing values fail closed at runtime.
 - Use a secret manager for production secrets and avoid putting `$` values unquoted in `.env` when using Docker Compose interpolation.
 - Rotate `AUTH_SECRET` only with a plan for invalidating sessions; rotate Stripe, S3 and OAuth secrets independently.

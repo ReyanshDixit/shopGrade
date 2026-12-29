@@ -16,22 +16,22 @@ const sections = [
   {
     title: "Products and pricing",
     body: [
-      "We work hard to describe products accurately, including specifications, stock levels and prices. Occasional errors can happen. If a pricing or availability error affects your order, we will contact you and may cancel and refund the affected order.",
-      "All prices are listed in Indian Rupees (INR) and include GST. Delivery is free on orders over ₹999; a flat ₹79 delivery fee applies to smaller orders.",
+      "This storefront currently includes synthetic demo listings and unverified catalog records. They are not confirmed products, supplier prices or live inventory and must not be offered for sale.",
+      "Checkout tax and shipping calculations are estimates for demonstration. Product tax rules, jurisdiction-specific rates and live delivery policies are not configured.",
     ],
   },
   {
     title: "Orders and payment",
     body: [
-      "When you start checkout we place a temporary reservation on the stock in your cart. Reservations expire after the checkout window if payment is not completed, and the items are released back to the catalog.",
-      "Payments are processed securely by Stripe. An order is confirmed only after Stripe verifies the payment. If an order is cancelled after payment, we automatically issue a full refund.",
+      "Checkout and payment are available only when an operator configures the required payment service. A demo seed does not represent sellable stock.",
+      "Live order, payment and refund terms must be reviewed and supplied by the store operator before accepting real transactions.",
     ],
   },
   {
     title: "Delivery and returns",
     body: [
-      "Orders are normally dispatched within 24 hours on business days. Delivery timelines depend on your location and the carrier.",
-      "You may return unused items in their original packaging within 7 days of delivery. Refunds are issued to the original payment method after the returned item is received and inspected.",
+      "No live carrier, delivery promise or returns/RMA workflow is connected in this application.",
+      "The store operator must provide accurate delivery and return policies before accepting real orders.",
     ],
   },
   {
@@ -51,6 +51,9 @@ export default function TermsPage() {
         Terms of service
       </h1>
       <p className="mt-3 text-sm text-muted">Last updated: 29 December 2026</p>
+      <p className="mt-4 rounded-2xl bg-[#fbefd2] p-4 text-sm text-[#6d4a0d]" role="note">
+        Development template only. Replace with operator-specific, legally reviewed terms before enabling live transactions.
+      </p>
       <div className="mt-8 flex flex-col gap-6">
         {sections.map((section) => (
           <section key={section.title} className="rounded-[28px] bg-white p-6 sm:p-8">

@@ -155,11 +155,17 @@ export async function createPendingOrder(
 
 export type MarkPaidOutcome =
   | { applied: true; orderId: string; orderNumber: string }
-  | { applied: false; reason: "already_paid" | "order_cancelled"; orderId: string };
+  | {
+      applied: false;
+      reason: "already_paid" | "order_cancelled" | "payment_mismatch";
+      orderId: string;
+    };
 
 export async function markOrderPaid(
   orderId: string,
   details: {
+    amountMinor: number | null;
+    currency: string | null;
     providerSessionId?: string | null;
     providerPaymentIntentId?: string | null;
     rawPayload?: Prisma.InputJsonValue;
@@ -167,9 +173,16 @@ export async function markOrderPaid(
 ): Promise<MarkPaidOutcome> {
   return db().$transaction(async (tx): Promise<MarkPaidOutcome> => {
     const rows = await tx.$queryRaw<
-      { status: string; orderNumber: string; userId: string; email: string }[]
+      {
+        status: string;
+        orderNumber: string;
+        userId: string;
+        email: string;
+        grandTotal: Prisma.Decimal;
+        currency: string;
+      }[]
     >`
-      SELECT "status"::text AS "status", "orderNumber", "userId", "email"
+      SELECT "status"::text AS "status", "orderNumber", "userId", "email", "grandTotal", "currency"
       FROM "Order"
       WHERE "id" = ${orderId}
       FOR UPDATE
@@ -190,20 +203,45 @@ export async function markOrderPaid(
     const payment = await tx.payment.findFirst({
       where: { orderId, provider: "stripe" },
       orderBy: { createdAt: "desc" },
-      select: { id: true },
+      select: { id: true, amount: true, currency: true },
     });
-    if (payment) {
-      await tx.payment.update({
-        where: { id: payment.id },
-        data: {
-          status: "SUCCEEDED",
-          providerSessionId: details.providerSessionId ?? undefined,
-          providerPaymentIntentId: details.providerPaymentIntentId ?? undefined,
-          rawPayload: details.rawPayload,
-          failureReason: null,
-        },
-      });
+    const paidCurrency = details.currency?.toLowerCase();
+    const orderCurrency = order.currency.toLowerCase();
+    const matchesOrder =
+      payment !== null &&
+      details.amountMinor !== null &&
+      paidCurrency !== undefined &&
+      decimalToMinor(order.grandTotal) === details.amountMinor &&
+      decimalToMinor(payment.amount) === details.amountMinor &&
+      orderCurrency === paidCurrency &&
+      payment.currency.toLowerCase() === paidCurrency;
+
+    if (!matchesOrder) {
+      if (payment) {
+        await tx.payment.update({
+          where: { id: payment.id },
+          data: {
+            status: "FAILED",
+            providerSessionId: details.providerSessionId ?? undefined,
+            providerPaymentIntentId: details.providerPaymentIntentId ?? undefined,
+            rawPayload: details.rawPayload,
+            failureReason: "Payment amount or currency did not match the order",
+          },
+        });
+      }
+      return { applied: false, reason: "payment_mismatch", orderId };
     }
+
+    await tx.payment.update({
+      where: { id: payment.id },
+      data: {
+        status: "SUCCEEDED",
+        providerSessionId: details.providerSessionId ?? undefined,
+        providerPaymentIntentId: details.providerPaymentIntentId ?? undefined,
+        rawPayload: details.rawPayload,
+        failureReason: null,
+      },
+    });
 
     await consumeReservations(tx, orderId);
 
@@ -240,23 +278,23 @@ export async function handleFullRefund(
     const order = rows[0];
     if (!order) throw notFound("Order not found");
     if (order.status === "REFUNDED") return { applied: false };
+    if (!isPaidLikeStatus(order.status)) return { applied: false };
 
     const payment = await tx.payment.findFirst({
       where: { orderId, provider: "stripe" },
       orderBy: { createdAt: "desc" },
       select: { id: true, status: true },
     });
-    if (payment) {
-      const claimed = await tx.payment.updateMany({
-        where: { id: payment.id, status: { not: "REFUNDED" } },
-        data: {
-          status: "REFUNDED",
-          providerPaymentIntentId: details.providerPaymentIntentId ?? undefined,
-          rawPayload: details.rawPayload,
-        },
-      });
-      if (claimed.count === 0) return { applied: false };
-    }
+    if (!payment || payment.status !== "SUCCEEDED") return { applied: false };
+    const claimed = await tx.payment.updateMany({
+      where: { id: payment.id, status: "SUCCEEDED" },
+      data: {
+        status: "REFUNDED",
+        providerPaymentIntentId: details.providerPaymentIntentId ?? undefined,
+        rawPayload: details.rawPayload,
+      },
+    });
+    if (claimed.count === 0) return { applied: false };
 
     const items = await tx.orderItem.findMany({
       where: { orderId },

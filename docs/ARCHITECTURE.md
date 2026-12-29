@@ -38,6 +38,8 @@ Every external dependency except PostgreSQL has an explicit degraded path or a d
 
 Money is stored as PostgreSQL `Decimal(12, 2)` and converted at service boundaries to integer minor units (`src/lib/money.ts`). Prices on order items, totals, currency, addresses and notes are snapshotted so later catalog edits never mutate historical orders.
 
+`Product.catalogSource` distinguishes generated `DEMO` records, `UNVERIFIED` records and intended `SUPPLIER` records. Seed rows are synthetic; a supplier importer/exporter is not implemented.
+
 ### Inventory
 
 `ProductVariant` carries `stock` (physical units) and `reserved` (held units). Available units are `stock - reserved`.

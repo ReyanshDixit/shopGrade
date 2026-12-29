@@ -12,6 +12,8 @@ interface Suggestion {
   slug: string;
   brand: string;
   priceMinor: number;
+  currency: string;
+  catalogSource: "DEMO" | "UNVERIFIED" | "SUPPLIER";
   image: string | null;
 }
 
@@ -146,10 +148,17 @@ export function SearchBar({ className = "" }: { className?: string }) {
                       <span className="block truncate text-sm font-semibold text-ink">
                         {item.name}
                       </span>
-                      <span className="block text-xs text-muted">{item.brand}</span>
+                      <span className="block text-xs text-muted">
+                        {item.brand} ·{" "}
+                        {item.catalogSource === "DEMO"
+                          ? "simulation"
+                          : item.catalogSource === "SUPPLIER"
+                            ? "supplier feed"
+                            : "unverified"}
+                      </span>
                     </span>
                     <span className="text-sm font-semibold text-ink">
-                      {formatMinor(item.priceMinor)}
+                      {formatMinor(item.priceMinor, item.currency)}
                     </span>
                   </button>
                 </li>

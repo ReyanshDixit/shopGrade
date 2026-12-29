@@ -1,4 +1,4 @@
-import { Prisma, type ProductStatus } from "@prisma/client";
+import { Prisma, type CatalogSource, type ProductStatus } from "@prisma/client";
 import { db } from "@/lib/db";
 import { notFound } from "@/lib/errors";
 import { decimalToMinor } from "@/lib/money";
@@ -21,6 +21,7 @@ export interface ProductCardDto {
   tags: string[];
   categoryName: string;
   categorySlug: string;
+  catalogSource: CatalogSource;
 }
 
 export interface ProductVariantDto {
@@ -64,6 +65,7 @@ export type ProductCardPayload = Prisma.ProductGetPayload<{
 export function toProductCard(product: ProductCardPayload): ProductCardDto {
   const priceMinor = decimalToMinor(product.basePrice);
   const compareCandidates = product.variants
+    .filter((variant) => decimalToMinor(variant.price) === priceMinor)
     .map((variant) => (variant.compareAtPrice ? decimalToMinor(variant.compareAtPrice) : null))
     .filter((value): value is number => value !== null && value > priceMinor)
     .sort((a, b) => a - b);
@@ -89,6 +91,7 @@ export function toProductCard(product: ProductCardPayload): ProductCardDto {
     tags: product.tags,
     categoryName: product.category.name,
     categorySlug: product.category.slug,
+    catalogSource: product.catalogSource,
   };
 }
 
@@ -166,12 +169,13 @@ export async function getProductBySlug(slug: string): Promise<ProductDetailDto |
         attributes: asStringRecord(variant.attributes),
         priceMinor: decimalToMinor(variant.price),
         compareAtPriceMinor:
-          compareMinor && compareMinor > priceMinor ? compareMinor : null,
+          compareMinor && compareMinor > decimalToMinor(variant.price) ? compareMinor : null,
         available,
         inStock: available > 0,
       };
     });
     const compareCandidates = variants
+      .filter((variant) => variant.priceMinor === priceMinor)
       .map((variant) => variant.compareAtPriceMinor)
       .filter((value): value is number => value !== null)
       .sort((a, b) => a - b);
@@ -192,6 +196,7 @@ export async function getProductBySlug(slug: string): Promise<ProductDetailDto |
       tags: product.tags,
       categoryName: product.category.name,
       categorySlug: product.category.slug,
+      catalogSource: product.catalogSource,
       category: product.category,
       images: product.images,
       variants,
@@ -290,6 +295,7 @@ export async function getAdminProduct(productId: string, sellerId?: string) {
     description: product.description,
     brand: product.brand,
     status: product.status as ProductStatus,
+    catalogSource: product.catalogSource,
     categoryId: product.categoryId,
     categoryName: product.category.name,
     tags: product.tags,

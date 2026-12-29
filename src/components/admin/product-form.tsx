@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Select, Textarea } from "@/components/ui/field";
 import { apiFetch } from "@/lib/api-client";
 import { formatMinor } from "@/lib/money";
+import type { CatalogSource } from "@prisma/client";
 
 export interface AdminProductImage {
   id: string;
@@ -28,6 +29,7 @@ export interface AdminProductDetail {
   description: string;
   brand: string;
   status: "DRAFT" | "ACTIVE" | "ARCHIVED";
+  catalogSource: CatalogSource;
   categoryId: string;
   categoryName: string;
   tags: string[];
@@ -260,6 +262,15 @@ export function ProductForm({
           {product ? (
             <Badge tone={product.status === "ACTIVE" ? "green" : product.status === "DRAFT" ? "amber" : "neutral"}>
               {product.status}
+            </Badge>
+          ) : null}
+          {product ? (
+            <Badge tone={product.catalogSource === "SUPPLIER" ? "green" : "amber"}>
+              {product.catalogSource === "DEMO"
+                ? "Simulation"
+                : product.catalogSource === "SUPPLIER"
+                  ? "Supplier data"
+                  : "Unverified"}
             </Badge>
           ) : null}
         </div>

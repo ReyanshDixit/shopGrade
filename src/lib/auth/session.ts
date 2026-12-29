@@ -104,21 +104,17 @@ export async function getSessionUser(): Promise<SessionUser | null> {
   if (!token) return null;
   const claims = await verifyAccessToken(token);
   if (!claims) return null;
-  try {
-    const user = await db().user.findUnique({
-      where: { id: claims.id },
-      select: { id: true, email: true, name: true, role: true, isActive: true },
-    });
-    if (!user?.isActive) return null;
-    return {
-      id: user.id,
-      email: user.email,
-      name: user.name,
-      role: user.role as AppRole,
-    };
-  } catch {
-    return null;
-  }
+  const user = await db().user.findUnique({
+    where: { id: claims.id },
+    select: { id: true, email: true, name: true, role: true, isActive: true },
+  });
+  if (!user?.isActive) return null;
+  return {
+    id: user.id,
+    email: user.email,
+    name: user.name,
+    role: user.role as AppRole,
+  };
 }
 
 export async function requireUser(): Promise<SessionUser> {

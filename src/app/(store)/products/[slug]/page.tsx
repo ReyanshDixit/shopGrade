@@ -96,6 +96,13 @@ export default async function ProductDetailPage({
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone="green">{product.brand}</Badge>
               <Badge tone="neutral">{product.category.name}</Badge>
+              <Badge tone={product.catalogSource === "SUPPLIER" ? "green" : "amber"}>
+                {product.catalogSource === "DEMO"
+                  ? "Simulation: not real catalog data"
+                  : product.catalogSource === "SUPPLIER"
+                    ? "Supplier feed"
+                    : "Unverified catalog"}
+              </Badge>
               {product.tags.slice(0, 3).map((tag) => (
                 <Link key={tag} href={`/products?tag=${encodeURIComponent(tag)}`}>
                   <Badge tone="lime">#{tag}</Badge>
@@ -106,15 +113,23 @@ export default async function ProductDetailPage({
               {product.name}
             </h1>
             <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
-              <span className="inline-flex items-center gap-1 font-semibold text-ink">
-                <Star className="h-4 w-4 fill-[#e7a93b] text-[#e7a93b]" aria-hidden="true" />
-                {rating.toFixed(1)}
-              </span>
-              <span className="text-muted">
-                {product.reviewCount.toLocaleString("en-IN")} verified ratings
-              </span>
+              {product.reviewCount > 0 ? (
+                <>
+                  <span className="inline-flex items-center gap-1 font-semibold text-ink">
+                    <Star className="h-4 w-4 fill-[#e7a93b] text-[#e7a93b]" aria-hidden="true" />
+                    {rating.toFixed(1)}
+                  </span>
+                  <span className="text-muted">
+                    {product.reviewCount.toLocaleString("en-IN")} ratings
+                  </span>
+                </>
+              ) : null}
               <span className="text-muted">·</span>
-              {product.inStock ? (
+              {product.catalogSource !== "SUPPLIER" ? (
+                <span className="font-semibold text-muted">
+                  Inventory not verified
+                </span>
+              ) : product.inStock ? (
                 <span className="font-semibold text-moss">
                   In stock ({product.totalAvailable} available)
                 </span>
@@ -124,7 +139,11 @@ export default async function ProductDetailPage({
             </div>
           </div>
 
-          <AddToCart variants={product.variants} currency={product.currency} />
+          <AddToCart
+            variants={product.variants}
+            currency={product.currency}
+            canPurchase={product.catalogSource === "SUPPLIER"}
+          />
 
           <section className="rounded-[28px] bg-white p-6">
             <h2 className="font-display text-lg font-bold tracking-[-0.025em]">
@@ -153,13 +172,12 @@ export default async function ProductDetailPage({
 
           <section className="rounded-[28px] bg-white p-6">
             <h2 className="font-display text-lg font-bold tracking-[-0.025em]">
-              Delivery &amp; returns
+              Order estimate
             </h2>
             <ul className="mt-3 space-y-2.5 text-sm leading-6 text-ink/80">
-              <li>Free delivery on orders over ₹999; flat ₹79 otherwise.</li>
-              <li>Orders are dispatched within 24 hours on business days.</li>
-              <li>7-day returns on unused items in original packaging.</li>
-              <li>GST invoice included with every order.</li>
+              <li>Checkout currently estimates shipping using a fixed ₹79 fee below ₹999.</li>
+              <li>The 18% tax estimate is a demo calculation, not a tax determination.</li>
+              <li>Shipping and returns are not connected to a live carrier or returns service.</li>
             </ul>
           </section>
         </div>

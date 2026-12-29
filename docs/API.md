@@ -52,7 +52,7 @@ Query parameters (all optional):
 | `page` | integer 1..500, default 1 |
 | `limit` | integer 1..48, default 12 |
 
-Response: `{ products: ProductCard[], total, page, limit, pages, backend: "meilisearch" | "postgres", facets: { categories, brands, tags, price }, query }`. Rate limit 120/min/IP.
+Response: `{ products: ProductCard[], total, page, limit, pages, backend: "meilisearch" | "postgres", facets: { categories, brands, tags, price }, query }`. Product cards include `catalogSource` (`DEMO`, `UNVERIFIED` or `SUPPLIER`); only supplier-verified listings are purchasable. Rate limit 120/min/IP.
 
 ### `GET /api/products/:slug`
 
@@ -60,11 +60,11 @@ Returns `{ product: ProductDetail }` for `ACTIVE` products; `404` for drafts/arc
 
 ### `GET /api/search/products?q=`
 
-Typeahead; returns `{ results: [{ id, slug, name, brand, priceMinor, image, inStock }] }` up to 5 items. Rate limit 90/min/IP.
+Typeahead; returns `{ results: [{ id, slug, name, brand, priceMinor, currency, catalogSource, image, inStock }] }` up to 5 items. Rate limit 90/min/IP.
 
 ## Cart
 
-Cart responses wrap a `cart` object: `{ id, itemCount, subtotalMinor, discountMinor, shippingMinor, taxMinor, totalMinor, currency, freeShippingRemainingMinor, freeShippingThresholdMinor, items: [{ id, variantId, productId, slug, name, variantName, image, imageAlt, unitPriceMinor, compareAtPriceMinor, quantity, available, maxQuantity, lineTotalMinor, purchasable }] }`. Guest carts get the `sg_cart` httpOnly cookie on first request.
+Cart responses wrap a `cart` object: `{ id, itemCount, subtotalMinor, discountMinor, shippingMinor, taxMinor, totalMinor, currency, freeShippingRemainingMinor, freeShippingThresholdMinor, items: [{ id, variantId, productId, slug, name, variantName, image, imageAlt, catalogSource, unitPriceMinor, compareAtPriceMinor, quantity, available, maxQuantity, lineTotalMinor, purchasable }] }`. `purchasable` is true only for in-stock supplier-verified products. Demo and unverified listings cannot be added to a cart or checked out. Guest carts get the `sg_cart` httpOnly cookie on first request.
 
 ### `GET /api/cart`
 

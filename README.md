@@ -1,6 +1,6 @@
 # shopGrade
 
-A production-grade, high-concurrency e-commerce platform built with Next.js 15 App Router, TypeScript, PostgreSQL, Prisma, Redis, BullMQ, Meilisearch and Stripe. It ships a conversion-focused storefront, an admin dashboard, atomic inventory reservations, idempotent verified payments, OAuth/OIDC + rotating refresh sessions, S3-compatible media processing and full observability.
+A Next.js e-commerce application built with TypeScript, PostgreSQL, Prisma, Redis, BullMQ, Meilisearch and Stripe. It includes a storefront, admin dashboard, inventory reservations, payment webhooks, faceted search, OAuth/OIDC, media processing and observability. It is not production-ready catalog or fulfillment data: authoritative supplier data, tax rules, shipping operations and returns workflows still need to be supplied and configured.
 
 ## What is included
 
@@ -14,7 +14,7 @@ A production-grade, high-concurrency e-commerce platform built with Next.js 15 A
 - **Reliability**: BullMQ worker queues for email, search sync, image processing, outbox relay and reservation expiry; Redis cache-aside with in-process fallback.
 - **Observability**: Pino structured logs with request IDs, Prometheus metrics, OpenTelemetry OTLP traces and Sentry exception capture.
 - **Security**: strict security headers/CSP, same-origin mutation checks, Redis/memory sliding-window rate limits, Zod validation, audit logs, httpOnly cookies.
-- **Catalog seed**: deterministic 12,000 products, 16 categories, 24 brands, 1-3 variants and images.
+- **Demo seed**: deterministic synthetic listings for local UI/testing only. Product names, brands, descriptions, prices, compare-at prices, stock, ratings and images are not supplier data and must not be offered for sale.
 
 ## Stack
 
@@ -41,7 +41,7 @@ openssl rand -base64 48
 pnpm install
 docker compose up -d postgres redis meilisearch localstack
 pnpm db:migrate
-pnpm db:seed
+pnpm db:seed # local demo data only; the seed refuses production and remote databases by default
 pnpm dev
 ```
 
@@ -55,15 +55,18 @@ Open http://localhost:3000. The health endpoint is at `/api/health` and should r
 
 The `.env.example` passwords are quoted because `#` starts an inline comment in dotenv files.
 
-### Demo accounts
+### Local demo accounts
 
+These accounts and their default passwords exist only for local development. Do not expose a seeded deployment publicly.
 | Role | Email | Password |
 | --- | --- | --- |
 | Admin | `admin@shopgrade.local` | `ShopGrade#2026` |
 | Seller | `seller@shopgrade.local` | `ShopGrade#2026` |
 | Customer | `customer@shopgrade.local` | `ShopGrade#2026` |
 
-Override seed passwords with `SEED_ADMIN_PASSWORD` and `SEED_DEMO_PASSWORD` before running the seed. Seeding 12,000 products takes roughly 30 seconds on a laptop. Use `SEED_PRODUCTS=400` for a faster run; catalog generation is skipped when products already exist unless `SEED_FORCE=true` (fixed IDs with `skipDuplicates`, so existing rows are kept).
+Override seed passwords with `SEED_ADMIN_PASSWORD` and `SEED_DEMO_PASSWORD` before running the seed. The deterministic seed creates synthetic demo rows; it does not represent real products, prices, stock or customer ratings. Use `SEED_PRODUCTS=400` for a faster local run; catalog generation is skipped when products already exist unless `SEED_FORCE=true`. The seed blocks `NODE_ENV=production` and non-local database hosts unless `SEED_ALLOW_REMOTE_DATABASE=true` is explicitly set for an intentional non-production demo database.
+
+Do not import or publish actual listings until an authoritative supplier catalog/feed is provided. See [Catalog data and import path](docs/CATALOG.md).
 
 ## Payments
 
@@ -104,7 +107,7 @@ STRIPE_API_BASE=http://localhost:12111
 | `pnpm test` | Vitest unit tests |
 | `pnpm prisma validate` | Validate Prisma schema |
 | `pnpm db:migrate` | Apply committed migrations (`prisma migrate deploy`) |
-| `pnpm db:seed` | Seed users, categories, catalog and Meilisearch |
+| `pnpm db:seed` | Seed local demo users, categories and synthetic catalog data |
 | `pnpm smoke` | HTTP smoke test against a running server |
 | `pnpm e2e` | Full API end-to-end flow, including signed webhooks |
 | `pnpm search:reindex` | Rebuild the Meilisearch index from PostgreSQL in batches |
@@ -157,14 +160,7 @@ Optional integrations degrade explicitly: missing Stripe keys return 503 on chec
 
 ## Verification
 
-The repository was verified locally with:
-
-- `pnpm prisma validate`, `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build` against the real dependency graph.
-- PostgreSQL 16, Redis 7, Meilisearch 1.12 and LocalStack S3 4.9 via Docker Compose.
-- `pnpm db:migrate` and the default 12,000-product seed.
-- `pnpm smoke` for public APIs and guest cart (10/10 checks).
-- `pnpm e2e` against `pnpm start`, `pnpm worker` and `stripe-mock` (13/13 checks), covering admin product lifecycle, search sync, image upload/processing/CDN delivery, guest cart merge, refresh rotation and reuse detection, idempotent checkout, signed Stripe webhooks, RBAC/CSRF, fulfilment transitions, refunds, concurrent last-unit contention and logout.
-- `docker build --target web`.
+Run `pnpm test`, `pnpm exec tsc --noEmit` and `pnpm lint` for unit and static checks. Integration and end-to-end flows require local disposable services and a disposable database; never run them against production or non-disposable data.
 
 Run `pnpm e2e` only against a disposable database. It creates users, products, orders and stock movements.
 
@@ -174,7 +170,7 @@ These are deliberate caps, not unlimited capacity claims. Raise them only with l
 
 | Budget | Default |
 | --- | --- |
-| Seed catalog | 12,000 products, 19,720 variants, 16,273 images |
+| Demo seed catalog | Up to 12,000 synthetic products; not real product or inventory data |
 | Meilisearch result window | 20,000 hits (`maxTotalHits`) |
 | PostgreSQL fallback query window | 1,000 full-text matches, 2,000 tag rows scanned, 1,000 candidates for relevance sort |
 | Facet values per dimension | 30 returned, 100 indexed in Meilisearch |
@@ -210,6 +206,7 @@ docs/                    Architecture, security, runbook, API reference
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md)
+- [Catalog data and import path](docs/CATALOG.md)
 - [Security](docs/SECURITY.md)
 - [Runbook](docs/RUNBOOK.md)
 - [API reference](docs/API.md)
@@ -217,8 +214,11 @@ docs/                    Architecture, security, runbook, API reference
 ## Known gaps before a real launch
 
 - No password reset, email verification enforcement, MFA or account deletion UI yet.
-- Refund restocking assumes goods are back in inventory; a returns/RMA workflow is not implemented.
+- No authoritative catalog importer/exporter is implemented; supplier data is required before listing real products.
+- Tax is currently a fixed 18% estimate; product tax classes, jurisdiction rules and tax-provider integration are not implemented.
+- Shipping carrier integration, delivery commitments and a returns/RMA workflow are not implemented.
+- Product ratings are not backed by a review system.
 - Categories are seeded; the admin API exposes category options but no category CRUD.
 - Rate limits are per API instance IP key; put a trusted proxy/WAF in front and verify `x-forwarded-for` handling before relying on them at scale.
 - Search sync is eventually consistent through BullMQ/Cron. PostgreSQL is the source of truth; rebuild Meilisearch after downtime.
-- Automated CI integration uses 400 seeded products; the 12,000-product seed is verified locally.
+- Automated CI integration uses generated demo fixtures; those fixtures are not commercial catalog data.

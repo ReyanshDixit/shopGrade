@@ -19,6 +19,12 @@ enum ProductStatus {
   ARCHIVED
 }
 
+enum CatalogSource {
+  DEMO
+  UNVERIFIED
+  SUPPLIER
+}
+
 enum ImageStatus {
   PENDING
   PROCESSING
@@ -165,6 +171,7 @@ model Product {
   description  String         @db.Text
   brand        String
   status       ProductStatus  @default(DRAFT)
+  catalogSource CatalogSource @default(UNVERIFIED)
   categoryId   String
   sellerId     String?
   basePrice    Decimal        @db.Decimal(12, 2)

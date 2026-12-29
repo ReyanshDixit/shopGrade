@@ -30,13 +30,12 @@ export function ProductGallery({
         )}
       </div>
       {images.length > 1 ? (
-        <div className="grid grid-cols-5 gap-3" role="tablist" aria-label="Product images">
+        <div className="grid grid-cols-5 gap-3" role="group" aria-label="Product images">
           {images.map((image, index) => (
             <button
               key={image.id}
               type="button"
-              role="tab"
-              aria-selected={index === active}
+              aria-pressed={index === active}
               aria-label={`Show image ${index + 1}: ${image.alt || name}`}
               onClick={() => setActive(index)}
               className={cn(

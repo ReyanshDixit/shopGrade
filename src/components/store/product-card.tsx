@@ -38,6 +38,19 @@ export function ProductCard({
             </div>
           )}
           <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
+            {product.catalogSource === "DEMO" ? (
+              <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-900">
+                Simulation
+              </span>
+            ) : product.catalogSource === "UNVERIFIED" ? (
+              <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-900">
+                Unverified
+              </span>
+            ) : (
+              <span className="rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-bold text-forest">
+                Supplier data
+              </span>
+            )}
             {discount ? (
               <span className="rounded-full bg-lime px-2.5 py-1 text-[11px] font-bold text-ink">
                 {discount}% off
@@ -64,11 +77,13 @@ export function ProductCard({
           <h3 className="line-clamp-2 font-display text-[15px] font-semibold leading-snug tracking-[-0.015em] text-ink">
             {product.name}
           </h3>
-          <div className="mt-1 flex items-center gap-1.5 text-xs text-muted">
-            <Star className="h-3.5 w-3.5 fill-[#e7a93b] text-[#e7a93b]" aria-hidden="true" />
-            <span className="font-semibold text-ink">{Number(product.rating).toFixed(1)}</span>
-            <span>({product.reviewCount})</span>
-          </div>
+          {product.reviewCount > 0 ? (
+            <div className="mt-1 flex items-center gap-1.5 text-xs text-muted">
+              <Star className="h-3.5 w-3.5 fill-[#e7a93b] text-[#e7a93b]" aria-hidden="true" />
+              <span className="font-semibold text-ink">{Number(product.rating).toFixed(1)}</span>
+              <span>({product.reviewCount} ratings)</span>
+            </div>
+          ) : null}
           <div className="mt-1 flex items-baseline gap-2">
             <span className="font-display text-lg font-bold tracking-[-0.02em] text-ink">
               {formatMinor(product.priceMinor, product.currency)}

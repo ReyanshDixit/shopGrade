@@ -91,6 +91,7 @@ export function CheckoutView() {
   }
 
   const cart = cartQuery.data;
+  const hasUnverifiedItems = cart?.items.some((item) => !item.purchasable) ?? false;
   if (cart && cart.items.length === 0) {
     return (
       <div className="rounded-[32px] bg-white p-10 text-center">
@@ -226,6 +227,13 @@ export function CheckoutView() {
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold">{item.name}</span>
                     <span className="block text-xs text-muted">{item.variantName}</span>
+                    <span className="block text-[11px] font-semibold text-muted">
+                      {item.catalogSource === "DEMO"
+                        ? "Simulation"
+                        : item.catalogSource === "SUPPLIER"
+                          ? "Supplier feed"
+                          : "Unverified"}
+                    </span>
                   </span>
                   <span className="font-semibold">
                     {formatMinor(item.lineTotalMinor, cart.currency)}
@@ -245,7 +253,7 @@ export function CheckoutView() {
                 </dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-muted">GST (18%)</dt>
+                <dt className="text-muted">Estimated tax (18%)</dt>
                 <dd className="font-semibold">{formatMinor(cart.taxMinor, cart.currency)}</dd>
               </div>
               <div className="flex justify-between border-t border-line pt-3 text-base">
@@ -259,11 +267,21 @@ export function CheckoutView() {
         ) : (
           <div className="mt-4 h-40 animate-pulse rounded-2xl bg-cream" />
         )}
+        {hasUnverifiedItems ? (
+          <p className="mt-4 rounded-xl bg-amber-50 p-3 text-xs font-medium text-amber-900" role="status">
+            Simulation and unverified listings cannot be purchased. Remove them from your cart to continue.
+          </p>
+        ) : null}
         <Button
           type="submit"
           size="lg"
           className="mt-6 w-full"
-          disabled={mutation.isPending || !cart || cart.items.length === 0}
+          disabled={
+            mutation.isPending ||
+            !cart ||
+            cart.items.length === 0 ||
+            hasUnverifiedItems
+          }
         >
           {mutation.isPending ? "Reserving stock & redirecting..." : "Continue to secure payment"}
         </Button>

@@ -77,7 +77,7 @@ export async function createStripeCheckoutSession(
       price_data: {
         currency,
         unit_amount: input.taxMinor,
-        product_data: { name: "GST (18%)" },
+        product_data: { name: "Estimated tax (demo rate)" },
       },
     });
   }

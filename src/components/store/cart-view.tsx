@@ -105,6 +105,7 @@ export function CartView({ cancelled = false }: { cancelled?: boolean }) {
   }
 
   const busy = updateMutation.isPending || removeMutation.isPending;
+  const canCheckout = cart.items.every((item) => item.purchasable);
 
   return (
     <div className="grid items-start gap-8 lg:grid-cols-[1.6fr_1fr]">
@@ -151,7 +152,7 @@ export function CartView({ cancelled = false }: { cancelled?: boolean }) {
             </dd>
           </div>
           <div className="flex justify-between">
-            <dt className="text-muted">GST (18%)</dt>
+            <dt className="text-muted">Estimated tax (18%)</dt>
             <dd className="font-semibold">{formatMinor(cart.taxMinor, cart.currency)}</dd>
           </div>
           <div className="flex justify-between border-t border-line pt-3 text-base">
@@ -180,7 +181,17 @@ export function CartView({ cancelled = false }: { cancelled?: boolean }) {
           </div>
         ) : null}
 
-        <Button className="mt-6 w-full" size="lg" onClick={goToCheckout} disabled={busy}>
+        {!canCheckout ? (
+          <p className="mt-5 rounded-xl bg-amber-50 p-3 text-xs font-medium text-amber-900" role="status">
+            Simulation and unverified listings cannot be purchased. Remove them to continue.
+          </p>
+        ) : null}
+        <Button
+          className="mt-6 w-full"
+          size="lg"
+          onClick={goToCheckout}
+          disabled={busy || !canCheckout}
+        >
           {meQuery.data ? "Proceed to checkout" : "Sign in to checkout"}
           <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </Button>
@@ -236,6 +247,13 @@ function CartLine({
             <p className="mt-0.5 text-xs text-muted">
               {item.variantName !== "Default" ? `${item.variantName} · ` : ""}
               {formatMinor(item.unitPriceMinor, currency)} each
+            </p>
+            <p className="text-[11px] font-semibold text-muted">
+              {item.catalogSource === "DEMO"
+                ? "Simulation — not supplier data"
+                : item.catalogSource === "SUPPLIER"
+                  ? "Supplier feed"
+                  : "Unverified catalog"}
             </p>
           </div>
           <button

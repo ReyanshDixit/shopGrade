@@ -19,8 +19,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Shop all products",
-  description:
-    "Browse thousands of everyday products across electronics, home, fashion, beauty and more on shopGrade.",
+  description: "Browse catalog listings and check their source labels before purchase.",
 };
 
 function toBaseParams(input: ProductSearchInput): Record<string, string> {
@@ -116,7 +115,7 @@ export default async function ProductsPage({
         <p className="max-w-2xl text-sm text-muted">
           {filtersActive
             ? `${result.total.toLocaleString("en-IN")} matching product${result.total === 1 ? "" : "s"} found.`
-            : "Every product is graded, in stock counts you can trust, and backed by 7-day returns."}
+            : "Product source labels distinguish simulated, unverified, and supplier-feed records."}
         </p>
       </div>
 
