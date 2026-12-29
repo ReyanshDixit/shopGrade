@@ -33,9 +33,9 @@ CMD ["node", "server.js"]
 FROM base AS worker
 ENV NODE_ENV=production
 COPY --from=deps /app/node_modules ./node_modules
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.json ./
-COPY prisma ./prisma
-COPY src ./src
-COPY scripts ./scripts
+COPY --chown=node:node package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.json ./
+COPY --chown=node:node prisma ./prisma
+COPY --chown=node:node src ./src
+COPY --chown=node:node scripts ./scripts
 USER node
-CMD ["pnpm", "worker"]
+CMD ["node_modules/.bin/tsx", "src/worker/index.ts"]

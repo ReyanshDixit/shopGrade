@@ -103,7 +103,7 @@ All variables are validated in `src/lib/env.ts`. Missing optional integrations d
 - `docker compose up -d postgres redis meilisearch localstack` starts infrastructure only.
 - `docker compose --profile full build && docker compose --profile full up -d` also starts web and worker. Migrations and seed are explicit one-off commands, not automatic.
 - `.env` values containing `$` must be quoted or escaped for Compose interpolation. Prefer injecting secrets at deploy time.
-- The web image contains the Next.js standalone server and the worker image runs `pnpm worker` with `tsx`; both run as non-root.
+- The web image contains the Next.js standalone server and the worker image runs `tsx src/worker/index.ts` directly from `node_modules/.bin`; both run as non-root. To run one-off tasks inside the worker image use `docker compose --profile full run --rm worker pnpm db:migrate` or `node_modules/.bin/prisma migrate deploy`.
 
 ## 4. Health and monitoring
 
