@@ -70,18 +70,18 @@ async function claimIdempotency(
   if (!existing || existing.userId !== userId) {
     throw conflict("This idempotency key is already in use");
   }
+  if (existing.requestHash !== requestHash) {
+    throw conflict("This idempotency key was already used with a different request");
+  }
   if (existing.status === "FAILED") {
     const reclaimed = await db().idempotencyKey.updateMany({
       where: { id: existing.id, status: "FAILED" },
-      data: { status: "IN_PROGRESS", requestHash },
+      data: { status: "IN_PROGRESS" },
     });
     if (reclaimed.count === 1) return { claimed: true };
     throw conflict("A checkout with this idempotency key is already in progress", {
       retryAfterSeconds: 2,
     });
-  }
-  if (existing.requestHash !== requestHash) {
-    throw conflict("This idempotency key was already used with a different request");
   }
   if (existing.status === "COMPLETED" && existing.responseBody) {
     return { claimed: false, replay: existing.responseBody as unknown as CheckoutResult };
@@ -187,7 +187,13 @@ export async function checkout(input: {
             orderBy: { createdAt: "asc" },
             include: {
               product: {
-                select: { id: true, name: true, status: true, currency: true },
+                select: {
+                  id: true,
+                  name: true,
+                  status: true,
+                  currency: true,
+                  catalogSource: true,
+                },
               },
               variant: {
                 select: {
@@ -212,6 +218,11 @@ export async function checkout(input: {
       for (const item of freshCart.items) {
         if (!item.variant.isActive || item.product.status !== "ACTIVE") {
           throw conflict(`"${item.product.name}" is no longer available`);
+        }
+        if (item.product.catalogSource !== "SUPPLIER") {
+          throw conflict(
+            `"${item.product.name}" is not available for purchase until supplier data is verified`,
+          );
         }
         const available = item.variant.stock - item.variant.reserved;
         if (item.quantity > available) {

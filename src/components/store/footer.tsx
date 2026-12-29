@@ -3,8 +3,8 @@ import Link from "next/link";
 const shopLinks = [
   { href: "/products", label: "All products" },
   { href: "/products?sort=newest", label: "New arrivals" },
-  { href: "/products?sort=rating", label: "Top rated" },
-  { href: "/products?tag=deal", label: "Deals" },
+  { href: "/products?category=electronics", label: "Electronics" },
+  { href: "/products?category=fashion", label: "Fashion" },
 ];
 
 const companyLinks = [
@@ -23,12 +23,10 @@ export function Footer() {
             shop<span className="text-lime">Grade</span>
           </p>
           <p className="mt-4 text-sm leading-6 text-cream/75">
-            Everyday goods, graded better. Thousands of products from verified
-            sellers, honest prices, and delivery you can count on.
+            Product source labels distinguish simulated data, unverified listings and supplier-feed records.
           </p>
           <p className="mt-6 text-xs leading-5 text-cream/55">
-            Secure payments processed by Stripe. Prices include GST. Demo
-            storefront — see policies for details.
+            The seeded catalog is synthetic. Tax, shipping, fulfillment and returns are not live integrations.
           </p>
         </div>
         <div>
@@ -61,17 +59,12 @@ export function Footer() {
         </div>
         <div>
           <h2 className="font-display text-sm font-bold uppercase tracking-[0.14em] text-lime">
-            Support
+            Before launch
           </h2>
           <ul className="mt-4 space-y-2.5 text-sm text-cream/80">
-            <li>Mon–Sat, 9am–7pm IST</li>
-            <li>
-              <a href="mailto:support@shopgrade.example" className="transition-colors hover:text-white">
-                support@shopgrade.example
-              </a>
-            </li>
-            <li>7-day returns on unused items</li>
-            <li>GST-compliant invoices</li>
+            <li>Provide an authoritative supplier catalog</li>
+            <li>Configure tax and shipping policies</li>
+            <li>Publish reviewed legal and support details</li>
           </ul>
         </div>
       </div>

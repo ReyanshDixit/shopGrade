@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { Prisma, type ProductStatus } from "@prisma/client";
+import { Prisma, type CatalogSource, type ProductStatus } from "@prisma/client";
 import { db } from "@/lib/db";
 import { badRequest, conflict, notFound } from "@/lib/errors";
 import { decimalToMinor } from "@/lib/money";
@@ -29,6 +29,7 @@ export interface AdminProductListItem {
   slug: string;
   brand: string;
   status: ProductStatus;
+  catalogSource: CatalogSource;
   categoryName: string;
   priceMinor: number;
   compareAtPriceMinor: number | null;
@@ -91,6 +92,7 @@ export async function listAdminProducts(
         slug: product.slug,
         brand: product.brand,
         status: product.status,
+        catalogSource: product.catalogSource,
         categoryName: product.category.name,
         priceMinor: decimalToMinor(product.basePrice),
         compareAtPriceMinor: firstVariant?.compareAtPrice
@@ -208,7 +210,7 @@ export async function updateAdminProduct(
   const scope = actor.role === "SELLER" ? { sellerId: actor.id } : {};
   const existing = await db().product.findFirst({
     where: { id: productId, ...scope },
-    include: { variants: { orderBy: { createdAt: "asc" } } },
+    include: { variants: { orderBy: { price: "asc" } } },
   });
   if (!existing) throw notFound("Product not found");
   if (input.categoryId) await assertCategoryExists(input.categoryId);
@@ -256,6 +258,24 @@ export async function updateAdminProduct(
   const finalSlug = input.slug ?? existing.slug;
 
   await db().$transaction(async (tx) => {
+    if (input.stock !== undefined && defaultVariant) {
+      const variantRows = await tx.$queryRaw<{ reserved: number }[]>`
+        SELECT "reserved"
+        FROM "ProductVariant"
+        WHERE "id" = ${defaultVariant.id}
+        FOR UPDATE
+      `;
+      const currentReserved = variantRows[0]?.reserved;
+      if (currentReserved === undefined) {
+        throw notFound("Product variant not found");
+      }
+      if (input.stock < currentReserved) {
+        throw conflict(
+          `Stock cannot be lower than reserved units (${currentReserved})`,
+        );
+      }
+    }
+
     await tx.product.update({
       where: { id: productId },
       data: {

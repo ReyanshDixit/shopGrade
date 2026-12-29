@@ -2,6 +2,7 @@ import "dotenv/config";
 import { PrismaClient, type Prisma, type ProductStatus } from "@prisma/client";
 import { hashPassword } from "../src/lib/auth/password";
 import { isMeiliConfigured } from "../src/lib/env";
+import { assertSafeSeedTarget } from "../src/lib/catalog/seed-safety";
 
 const prisma = new PrismaClient();
 
@@ -369,8 +370,6 @@ const SERIES = [
   "Signature",
 ];
 
-const TAG_POOL = ["premium", "eco", "trending", "handpicked", "limited", "new"] as const;
-
 function mulberry32(seed: number): () => number {
   let state = seed >>> 0;
   return () => {
@@ -570,17 +569,9 @@ async function seedCatalog(
       const priceRupees = roundRupee(rawPrice) + (rand() < 0.45 ? 0.99 : 0);
       const basePrice = Number(priceRupees.toFixed(2));
 
-      const tags = new Set<string>();
-      if ((index + 1) % 10 === 0) tags.add("new");
-      if ((index + 1) % 13 === 0) tags.add("bestseller");
-      if ((index + 1) % 7 === 0) tags.add("deal");
-      if (rand() < 0.22) tags.add(pick(TAG_POOL));
-      if (rand() < 0.12) tags.add(pick(TAG_POOL));
-      const tagList = [...tags].slice(0, 5);
-
       const createdAt = new Date(seedStart - randInt(0, 180) * 86_400_000);
-      const rating = (3.4 + rand() * 1.6).toFixed(2);
-      const reviewCount = randInt(0, 2400);
+      const rating = "0";
+      const reviewCount = 0;
 
       const variantCount = 1 + (rand() < 0.45 ? 1 : 0) + (rand() < 0.2 ? 1 : 0);
       const optionPool = [...categorySeed.variants];
@@ -590,12 +581,6 @@ async function seedCatalog(
         if (option) chosenOptions.push(option);
       }
       if (chosenOptions.length === 0) chosenOptions.push("Default");
-
-      const compareRoll = rand();
-      const compareAtForDefault =
-        compareRoll < 0.3
-          ? Number((Math.round(basePrice * (1.15 + rand() * 0.3)) + 0.99).toFixed(2))
-          : null;
 
       let defaultSku = "";
       for (let v = 0; v < chosenOptions.length; v += 1) {
@@ -607,12 +592,6 @@ async function seedCatalog(
           v === 0
             ? basePrice
             : Number((Math.round(basePrice + (100 + randInt(0, 8) * 50) * v)).toFixed(2));
-        const compareAtPrice =
-          v === 0
-            ? compareAtForDefault
-            : rand() < 0.3
-              ? Number((Math.round(variantPrice * (1.15 + rand() * 0.3)) + 0.99).toFixed(2))
-              : null;
         const sku = `SG${String((index % 16) + 1).padStart(2, "0")}${String(index + 1).padStart(6, "0")}V${v + 1}`;
         if (v === 0) defaultSku = sku;
         const stockRoll = rand();
@@ -624,7 +603,7 @@ async function seedCatalog(
           name: variantName,
           attributes: chosenOptions.length > 1 ? { Option: optionName } : {},
           price: variantPrice.toFixed(2),
-          compareAtPrice: compareAtPrice !== null ? compareAtPrice.toFixed(2) : null,
+          compareAtPrice: null,
           stock,
           reserved: 0,
           weightGrams: randInt(120, 3200),
@@ -655,26 +634,21 @@ async function seedCatalog(
         id: productId,
         name,
         slug,
-        description: [
-          `${name} from ${brand}, part of our ${categorySeed.name} edit.`,
-          `${categorySeed.description}`,
-          `Every unit is quality checked before dispatch. ${categorySeed.warranty}.`,
-          `This listing ships with GST invoice and is eligible for 7-day returns when unused and in original packaging.`,
-        ].join("\n\n"),
+        description: `Synthetic sample listing for ${categorySeed.name}. Replace with the authoritative supplier description before offering this item for sale.`,
         brand,
         status,
+        catalogSource: "DEMO",
         categoryId: category.id,
         sellerId: index % 3 === 0 ? "sguserseller001" : null,
         basePrice: basePrice.toFixed(2),
         currency: "INR",
         rating,
         reviewCount,
-        tags: tagList,
+        tags: [],
         specs: {
           Brand: brand,
           SKU: defaultSku,
           Category: categorySeed.name,
-          Warranty: categorySeed.warranty,
         },
         createdAt,
         updatedAt: createdAt,
@@ -725,6 +699,7 @@ async function syncSearchIndex(): Promise<void> {
 }
 
 async function main(): Promise<void> {
+  assertSafeSeedTarget();
   const productCount = Math.max(100, Number(process.env.SEED_PRODUCTS || 12000));
   const startedAt = Date.now();
   console.log("Seeding shopGrade…");
@@ -743,7 +718,8 @@ async function main(): Promise<void> {
   console.log("");
   console.log(`Catalog: ${productTotal.toLocaleString("en-IN")} products (${activeTotal.toLocaleString("en-IN")} active), ${variantTotal.toLocaleString("en-IN")} variants`);
   console.log(`Created in this run: ${summary.products.toLocaleString("en-IN")} products, ${summary.variants.toLocaleString("en-IN")} variants, ${summary.images.toLocaleString("en-IN")} images`);
-  console.log("Demo accounts:");
+  console.log("Catalog source: generated simulation only; names, descriptions, prices, stock, and images are not supplier data.");
+  console.log("Local demo accounts:");
   console.log(`  Admin    admin@shopgrade.local    / ${credentials.adminPassword}`);
   console.log(`  Seller   seller@shopgrade.local   / ${credentials.demoPassword}`);
   console.log(`  Customer customer@shopgrade.local / ${credentials.demoPassword}`);

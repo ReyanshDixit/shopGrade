@@ -320,7 +320,16 @@ export async function searchProducts(input: ProductSearchInput): Promise<SearchR
 export async function typeaheadProducts(
   query: string,
   limit = 5,
-): Promise<{ id: string; name: string; slug: string; brand: string; priceMinor: number; image: string | null }[]> {
+): Promise<{
+  id: string;
+  name: string;
+  slug: string;
+  brand: string;
+  priceMinor: number;
+  currency: string;
+  catalogSource: ProductCardDto["catalogSource"];
+  image: string | null;
+}[]> {
   const term = query.trim();
   if (term.length < 2) return [];
   const result = await searchProducts({
@@ -335,6 +344,8 @@ export async function typeaheadProducts(
     slug: product.slug,
     brand: product.brand,
     priceMinor: product.priceMinor,
+    currency: product.currency,
+    catalogSource: product.catalogSource,
     image: product.image,
   }));
 }

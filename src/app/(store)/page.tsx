@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, BadgeCheck, PackageCheck, ShieldCheck, Star } from "lucide-react";
+import { ArrowRight, PackageCheck, ShieldCheck } from "lucide-react";
 import { buttonStyles } from "@/components/ui/button";
 import { ProductCard } from "@/components/store/product-card";
 import { formatMinor } from "@/lib/money";
@@ -52,39 +52,24 @@ export default async function HomePage() {
         <div className="relative grid gap-10 p-8 sm:p-12 lg:grid-cols-[1.1fr_0.9fr] lg:items-center lg:p-16">
           <div>
             <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-1.5 text-xs font-semibold tracking-[0.02em] text-lime">
-              New season · 12,000+ curated SKUs
+              Catalog preview · simulated entries are labeled
             </span>
             <h1 className="mt-6 max-w-2xl font-display text-5xl font-extrabold leading-[0.96] tracking-[-0.045em] text-white sm:text-6xl lg:text-7xl">
-              Everyday goods, graded better.
+              A storefront built for real catalog data.
             </h1>
             <p className="mt-6 max-w-lg text-base leading-7 text-cream/80">
-              Thoughtfully sourced essentials from verified sellers — honest prices,
-              live stock counts, and delivery that shows up when it says it will.
+              Seeded product names, images, prices, and stock are simulations, not supplier data.
+              Product badges identify simulated and unverified listings.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="/products?sort=rating" className={buttonStyles({ variant: "accent", size: "lg" })}>
-                Shop bestsellers
+              <Link href="/products" className={buttonStyles({ variant: "accent", size: "lg" })}>
+                Browse catalog
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
               <Link href="#categories" className={buttonStyles({ variant: "secondary", size: "lg" })}>
                 Explore categories
               </Link>
             </div>
-            <dl className="mt-10 grid max-w-lg grid-cols-3 gap-4">
-              {[
-                { value: "12k+", label: "Graded products" },
-                { value: "24h", label: "Dispatch window" },
-                { value: "7 days", label: "Easy returns" },
-              ].map((stat) => (
-                <div key={stat.label}>
-                  <dt className="sr-only">{stat.label}</dt>
-                  <dd className="font-display text-2xl font-extrabold tracking-[-0.03em] text-lime sm:text-3xl">
-                    {stat.value}
-                  </dd>
-                  <dd className="mt-1 text-xs text-cream/65">{stat.label}</dd>
-                </div>
-              ))}
-            </dl>
           </div>
 
           <div className="relative mx-auto w-full max-w-sm lg:max-w-md">
@@ -105,7 +90,7 @@ export default async function HomePage() {
               </div>
               <div className="flex items-center justify-between gap-4 p-5 text-ink">
                 <div className="min-w-0">
-                  <p className="text-xs font-semibold text-muted">Editor&apos;s pick</p>
+                  <p className="text-xs font-semibold text-muted">Featured listing</p>
                   <p className="mt-0.5 truncate font-display text-base font-bold tracking-[-0.02em]">
                     {heroProduct?.name ?? "The shopGrade edit"}
                   </p>
@@ -116,10 +101,6 @@ export default async function HomePage() {
                   </span>
                 ) : null}
               </div>
-            </div>
-            <div className="absolute -bottom-5 -left-4 flex items-center gap-2 rounded-full bg-white px-4 py-2.5 text-xs font-bold text-ink shadow-card sm:-left-8">
-              <Star className="h-4 w-4 fill-[#e7a93b] text-[#e7a93b]" aria-hidden="true" />
-              4.8 average from verified buyers
             </div>
           </div>
         </div>
@@ -161,7 +142,7 @@ export default async function HomePage() {
           </div>
         ) : (
           <div className="mt-8 rounded-[28px] bg-white p-8 text-sm text-muted">
-            Categories are loading once the catalog is seeded.
+            No categories are available yet.
           </div>
         )}
       </section>
@@ -169,13 +150,13 @@ export default async function HomePage() {
       <section className="mt-20">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-moss">Loved by shoppers</p>
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-moss">Catalog</p>
             <h2 className="mt-2 font-display text-3xl font-extrabold tracking-[-0.035em] sm:text-4xl">
-              Top rated right now
+              Featured listings
             </h2>
           </div>
-          <Link href="/products?sort=rating" className="inline-flex items-center gap-1.5 text-sm font-semibold text-moss hover:underline">
-            See all top rated
+          <Link href="/products" className="inline-flex items-center gap-1.5 text-sm font-semibold text-moss hover:underline">
+            Browse all
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </div>
@@ -187,8 +168,7 @@ export default async function HomePage() {
           </div>
         ) : (
           <div className="mt-8 rounded-[28px] bg-white p-8 text-sm text-muted">
-            The catalog is being stocked. Check back shortly — or run the seed script if you
-            are setting up shopGrade locally.
+            No active products are available.
           </div>
         )}
       </section>
@@ -196,27 +176,27 @@ export default async function HomePage() {
       <section id="why-shopgrade" className="mt-24 scroll-mt-28">
         <div className="rounded-[36px] bg-white p-8 sm:p-12 lg:p-14">
           <div className="max-w-2xl">
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-moss">Why shopGrade</p>
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-moss">Platform workflows</p>
             <h2 className="mt-2 font-display text-3xl font-extrabold tracking-[-0.035em] sm:text-4xl">
-              Built like infrastructure. Feels like a favourite shop.
+              Catalog data stays explicit.
             </h2>
           </div>
           <div className="mt-10 grid gap-8 md:grid-cols-3">
             {[
               {
-                icon: BadgeCheck,
-                title: "Graded before listed",
-                copy: "Every seller and listing is reviewed against our quality bar before it goes live in the catalog.",
+                icon: ShieldCheck,
+                title: "Catalog source labels",
+                copy: "Listings distinguish generated demo data from unverified records and supplier-feed records.",
               },
               {
                 icon: PackageCheck,
                 title: "Stock you can trust",
-                copy: "Inventory is reserved atomically at checkout, so sold-out items never sneak through.",
+                copy: "Checkout uses conditional inventory reservations; the demo seed is not live warehouse stock.",
               },
               {
                 icon: ShieldCheck,
-                title: "Secure by design",
-                copy: "Rotating sessions, verified webhook payments, and rate limits quietly protect every order.",
+                title: "Payment verification",
+                copy: "Signed Stripe webhooks are required before an order is marked paid; no live payment is initiated by the seed.",
               },
             ].map((item, index) => (
               <div key={item.title} className="rounded-[28px] bg-cream p-6">

@@ -23,6 +23,7 @@ export interface CartItemDto {
   variantName: string;
   image: string | null;
   imageAlt: string;
+  catalogSource: "DEMO" | "UNVERIFIED" | "SUPPLIER";
   unitPriceMinor: number;
   compareAtPriceMinor: number | null;
   quantity: number;
@@ -57,6 +58,7 @@ const cartInclude = {
           slug: true,
           status: true,
           currency: true,
+          catalogSource: true,
           images: {
             orderBy: { position: "asc" },
             take: 1,
@@ -102,6 +104,11 @@ function emptyCartDto(): CartDto {
 }
 
 export function toCartDto(cart: CartWithItems): CartDto {
+  const currencies = new Set(cart.items.map((item) => item.product.currency));
+  if (currencies.size > 1) {
+    throw conflict("A cart cannot contain products priced in different currencies");
+  }
+
   const items: CartItemDto[] = cart.items.map((item) => {
     const available =
       item.variant.isActive && item.product.status === "ACTIVE"
@@ -121,6 +128,7 @@ export function toCartDto(cart: CartWithItems): CartDto {
       variantName: item.variant.name,
       image: image?.url ?? null,
       imageAlt: image?.alt ?? item.product.name,
+      catalogSource: item.product.catalogSource,
       unitPriceMinor,
       compareAtPriceMinor:
         compareAtMinor && compareAtMinor > unitPriceMinor ? compareAtMinor : null,
@@ -128,7 +136,7 @@ export function toCartDto(cart: CartWithItems): CartDto {
       available,
       maxQuantity: Math.min(MAX_QTY_PER_ITEM, available),
       lineTotalMinor: unitPriceMinor * item.quantity,
-      purchasable: available > 0,
+      purchasable: available > 0 && item.product.catalogSource === "SUPPLIER",
     };
   });
 
@@ -244,15 +252,28 @@ export async function addCartItem(
         stock: true,
         reserved: true,
         isActive: true,
-        product: { select: { status: true } },
+        product: { select: { status: true, currency: true, catalogSource: true } },
       },
     });
     if (!variant || !variant.isActive || variant.product.status !== "ACTIVE") {
       throw notFound("Product variant is not available");
     }
+    if (variant.product.catalogSource !== "SUPPLIER") {
+      throw conflict("This listing is not available for purchase until supplier data is verified");
+    }
     const available = Math.max(0, variant.stock - variant.reserved);
     if (available <= 0) {
       throw conflict("This item is out of stock", { available: 0 });
+    }
+    const differentCurrencyItem = await tx.cartItem.findFirst({
+      where: {
+        cartId,
+        product: { is: { currency: { not: variant.product.currency } } },
+      },
+      select: { id: true },
+    });
+    if (differentCurrencyItem) {
+      throw conflict("A cart cannot contain products priced in different currencies");
     }
     const existing = await tx.cartItem.findUnique({
       where: { cartId_variantId: { cartId, variantId } },

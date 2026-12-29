@@ -320,6 +320,10 @@ export async function loginWithOAuth(input: {
   ip?: string;
 }): Promise<AuthResult> {
   const { profile } = input;
+  if (!profile.emailVerified) {
+    throw unauthorized("Google account email must be verified");
+  }
+
   let user: DbUser | null = await db().user.findFirst({
     where: {
       oauthAccounts: {

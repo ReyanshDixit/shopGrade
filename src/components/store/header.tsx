@@ -22,8 +22,8 @@ interface SessionUser {
 const NAV_LINKS = [
   { href: "/products", label: "Shop all" },
   { href: "/products?sort=newest", label: "New in" },
-  { href: "/products?sort=rating", label: "Top rated" },
-  { href: "/products?tag=deal", label: "Deals" },
+  { href: "/products?category=electronics", label: "Electronics" },
+  { href: "/products?category=fashion", label: "Fashion" },
 ];
 
 export function Header() {
@@ -56,7 +56,7 @@ export function Header() {
   return (
     <>
       <div className="bg-forest px-4 py-2 text-center text-xs font-medium tracking-[0.01em] text-cream/90">
-        Free delivery over ₹999 · 7-day easy returns · Verified sellers
+        Product source labels identify simulated and unverified catalog records
       </div>
       <header className="sticky top-0 z-40 bg-cream/90 backdrop-blur-xl">
         <div className="mx-auto flex h-[72px] max-w-7xl items-center gap-3 px-4 sm:px-6 lg:gap-6 lg:px-8">

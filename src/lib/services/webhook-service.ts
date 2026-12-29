@@ -12,7 +12,14 @@ import { writeAuditLog } from "@/lib/services/audit-service";
 import { cancelUnpaidOrder } from "@/lib/services/inventory-service";
 
 export type StripeEventClassification =
-  | { kind: "payment_succeeded"; orderId: string; sessionId: string | null; paymentIntentId: string | null }
+  | {
+      kind: "payment_succeeded";
+      orderId: string;
+      sessionId: string | null;
+      paymentIntentId: string | null;
+      amountMinor: number | null;
+      currency: string | null;
+    }
   | { kind: "session_expired"; orderId: string; sessionId: string | null }
   | { kind: "payment_failed"; orderId: string | null; paymentIntentId: string | null; reason: string }
   | { kind: "charge_refunded"; orderId: string | null; paymentIntentId: string | null; fullRefund: boolean }
@@ -37,6 +44,8 @@ export function classifyStripeEvent(event: Stripe.Event): StripeEventClassificat
         orderId,
         sessionId: session.id,
         paymentIntentId: idOf(session.payment_intent),
+        amountMinor: session.amount_total ?? null,
+        currency: session.currency ?? null,
       };
     }
     case "payment_intent.succeeded": {
@@ -48,6 +57,8 @@ export function classifyStripeEvent(event: Stripe.Event): StripeEventClassificat
         orderId,
         sessionId: null,
         paymentIntentId: intent.id,
+        amountMinor: intent.amount_received ?? null,
+        currency: intent.currency ?? null,
       };
     }
     case "checkout.session.expired": {
@@ -179,11 +190,41 @@ export async function handleStripeEvent(
 
     if (classification.kind === "payment_succeeded") {
       const outcome = await markOrderPaid(classification.orderId, {
+        amountMinor: classification.amountMinor,
+        currency: classification.currency,
         providerSessionId: classification.sessionId,
         providerPaymentIntentId: classification.paymentIntentId,
         rawPayload: JSON.parse(JSON.stringify(event.data.object)) as Prisma.InputJsonValue,
       });
       result = outcome.applied ? "paid" : outcome.reason;
+
+      if (!outcome.applied && outcome.reason === "payment_mismatch") {
+        if (classification.paymentIntentId) {
+          const refund = await refundStripePaymentIntent(
+            classification.paymentIntentId,
+            `amount-mismatch-${classification.orderId}-${classification.paymentIntentId}`,
+          );
+          await writeAuditLog({
+            actorRole: "ADMIN",
+            action: "payment.amount_mismatch_refund",
+            entityType: "Order",
+            entityId: classification.orderId,
+            metadata: {
+              refundId: refund.id,
+              refundStatus: refund.status,
+              amountMinor: classification.amountMinor,
+              currency: classification.currency,
+            },
+          });
+          result = "payment_mismatch_refunded";
+        } else {
+          logger.error(
+            { orderId: classification.orderId, eventId: event.id },
+            "payment amount mismatch could not be refunded automatically",
+          );
+          result = "payment_mismatch_manual_review";
+        }
+      }
 
       if (!outcome.applied && outcome.reason === "order_cancelled") {
         if (classification.paymentIntentId) {

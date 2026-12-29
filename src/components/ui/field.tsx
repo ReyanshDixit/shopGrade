@@ -108,15 +108,20 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
         ref={ref}
         id={fieldId}
         aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${fieldId}-error` : hint ? `${fieldId}-hint` : undefined}
         className={cn(controlClasses, "appearance-none pr-10", className)}
         {...props}
       >
         {children}
       </select>
       {error ? (
-        <p className="text-xs font-medium text-berry">{error}</p>
+        <p id={`${fieldId}-error`} className="text-xs font-medium text-berry">
+          {error}
+        </p>
       ) : hint ? (
-        <p className="text-xs text-muted">{hint}</p>
+        <p id={`${fieldId}-hint`} className="text-xs text-muted">
+          {hint}
+        </p>
       ) : null}
     </div>
   );

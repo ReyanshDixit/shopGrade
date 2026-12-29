@@ -9,9 +9,9 @@ const sections = [
   {
     title: "What we collect",
     body: [
-      "Account details: your name, email address and a securely hashed password (Argon2id) when you register. If you sign in with Google, we receive your basic profile (name, email, profile picture) from Google.",
+      "Account details: your name, email address and a securely hashed password (Argon2id) when you register. If you sign in with Google, we receive your name and email address.",
       "Order details: delivery addresses, phone number, order contents, and payment status. Card details are entered on Stripe's hosted checkout and never touch shopGrade servers.",
-      "Usage data: essential cookies for sign-in sessions and your cart. With your consent, aggregated analytics to understand which pages and products are useful.",
+      "Usage data: essential cookies for sign-in sessions and your cart. No third-party analytics integration is currently configured.",
     ],
   },
   {
@@ -52,6 +52,9 @@ export default function PrivacyPage() {
         Privacy policy
       </h1>
       <p className="mt-3 text-sm text-muted">Last updated: 29 December 2026</p>
+      <p className="mt-4 rounded-2xl bg-[#fbefd2] p-4 text-sm text-[#6d4a0d]" role="note">
+        Development template only. Review and replace with the operator&apos;s actual data practices and legal requirements before launch.
+      </p>
       <div className="mt-8 flex flex-col gap-6">
         {sections.map((section) => (
           <section key={section.title} className="rounded-[28px] bg-white p-6 sm:p-8">

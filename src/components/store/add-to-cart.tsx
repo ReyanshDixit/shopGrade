@@ -15,9 +15,11 @@ import type { ProductVariantDto } from "@/lib/services/product-service";
 export function AddToCart({
   variants,
   currency,
+  canPurchase,
 }: {
   variants: ProductVariantDto[];
   currency: string;
+  canPurchase: boolean;
 }) {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -77,7 +79,9 @@ export function AddToCart({
           </span>
         ) : null}
         <span className="w-full text-xs text-muted">
-          Inclusive of all taxes. Delivery calculated at checkout.
+          {canPurchase
+            ? "Tax and shipping estimates are calculated at checkout."
+            : "Not available for purchase until supplier data is verified."}
         </span>
       </div>
 
@@ -91,7 +95,7 @@ export function AddToCart({
                 <button
                   key={variant.id}
                   type="button"
-                  disabled={!variant.inStock}
+                  disabled={!canPurchase || !variant.inStock}
                   aria-pressed={isSelected}
                   onClick={() => {
                     setSelectedId(variant.id);
@@ -120,7 +124,7 @@ export function AddToCart({
             <button
               type="button"
               aria-label="Decrease quantity"
-              disabled={quantity <= 1}
+              disabled={!canPurchase || quantity <= 1}
               onClick={() => setQuantity((value) => Math.max(1, value - 1))}
               className="inline-flex h-9 w-9 items-center justify-center rounded-full text-ink transition-colors hover:bg-sand disabled:opacity-40"
             >
@@ -132,14 +136,14 @@ export function AddToCart({
             <button
               type="button"
               aria-label="Increase quantity"
-              disabled={quantity >= maxQuantity}
+              disabled={!canPurchase || quantity >= maxQuantity}
               onClick={() => setQuantity((value) => Math.min(maxQuantity, value + 1))}
               className="inline-flex h-9 w-9 items-center justify-center rounded-full text-ink transition-colors hover:bg-sand disabled:opacity-40"
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
-          {selected.available > 0 && selected.available <= 5 ? (
+          {canPurchase && selected.available > 0 && selected.available <= 5 ? (
             <span className="text-xs font-semibold text-clay">
               Only {selected.available} left in stock
             </span>
@@ -151,11 +155,13 @@ export function AddToCart({
         <Button
           size="lg"
           className="flex-1"
-          disabled={!selected.inStock || mutation.isPending}
+          disabled={!canPurchase || !selected.inStock || mutation.isPending}
           onClick={() => mutation.mutate("add")}
         >
           <ShoppingBag className="h-4 w-4" aria-hidden="true" />
-          {mutation.isPending && mutation.variables === "add"
+          {!canPurchase
+            ? "Not for sale"
+            : mutation.isPending && mutation.variables === "add"
             ? "Adding..."
             : selected.inStock
               ? "Add to cart"
@@ -165,10 +171,10 @@ export function AddToCart({
           size="lg"
           variant="accent"
           className="flex-1"
-          disabled={!selected.inStock || mutation.isPending}
+          disabled={!canPurchase || !selected.inStock || mutation.isPending}
           onClick={() => mutation.mutate("buy")}
         >
-          Buy now
+          {canPurchase ? "Buy now" : "Not for sale"}
         </Button>
       </div>
 
@@ -176,15 +182,15 @@ export function AddToCart({
         <div className="flex items-start gap-3">
           <Truck className="mt-0.5 h-5 w-5 shrink-0 text-moss" aria-hidden="true" />
           <div>
-            <p className="font-semibold text-ink">Free delivery over ₹999</p>
-            <p className="text-xs text-muted">Dispatched within 24 hours</p>
+            <p className="font-semibold text-ink">Shipping estimate</p>
+            <p className="text-xs text-muted">Current checkout uses a fixed fee rule.</p>
           </div>
         </div>
         <div className="flex items-start gap-3">
           <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-moss" aria-hidden="true" />
           <div>
-            <p className="font-semibold text-ink">Secure checkout</p>
-            <p className="text-xs text-muted">Payments verified by Stripe</p>
+            <p className="font-semibold text-ink">Payment provider</p>
+            <p className="text-xs text-muted">Stripe-hosted checkout when configured.</p>
           </div>
         </div>
       </div>

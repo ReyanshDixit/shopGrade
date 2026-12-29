@@ -26,6 +26,8 @@ describe("classifyStripeEvent", () => {
       orderId: "order_1",
       sessionId: "cs_123",
       paymentIntentId: "pi_123",
+      amountMinor: null,
+      currency: null,
     });
   });
 
@@ -44,6 +46,8 @@ describe("classifyStripeEvent", () => {
       orderId: "order_2",
       sessionId: "cs_124",
       paymentIntentId: "pi_expanded",
+      amountMinor: null,
+      currency: null,
     });
   });
 
@@ -65,13 +69,20 @@ describe("classifyStripeEvent", () => {
   it("classifies payment_intent.succeeded and payment failures", () => {
     expect(
       classifyStripeEvent(
-        event("payment_intent.succeeded", { id: "pi_200", metadata: { orderId: "order_4" } }),
+        event("payment_intent.succeeded", {
+          id: "pi_200",
+          amount_received: 15000,
+          currency: "inr",
+          metadata: { orderId: "order_4" },
+        }),
       ),
     ).toEqual({
       kind: "payment_succeeded",
       orderId: "order_4",
       sessionId: null,
       paymentIntentId: "pi_200",
+      amountMinor: 15000,
+      currency: "inr",
     });
 
     expect(

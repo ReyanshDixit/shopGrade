@@ -1,4 +1,4 @@
-import { Prisma, type ProductStatus } from "@prisma/client";
+import { Prisma, type CatalogSource, type ProductStatus } from "@prisma/client";
 import { db } from "@/lib/db";
 import { notFound } from "@/lib/errors";
 import { decimalToMinor } from "@/lib/money";
@@ -21,6 +21,7 @@ export interface ProductCardDto {
   tags: string[];
   categoryName: string;
   categorySlug: string;
+  catalogSource: CatalogSource;
 }
 
 export interface ProductVariantDto {
@@ -90,6 +91,7 @@ export function toProductCard(product: ProductCardPayload): ProductCardDto {
     tags: product.tags,
     categoryName: product.category.name,
     categorySlug: product.category.slug,
+    catalogSource: product.catalogSource,
   };
 }
 
@@ -194,6 +196,7 @@ export async function getProductBySlug(slug: string): Promise<ProductDetailDto |
       tags: product.tags,
       categoryName: product.category.name,
       categorySlug: product.category.slug,
+      catalogSource: product.catalogSource,
       category: product.category,
       images: product.images,
       variants,
@@ -292,6 +295,7 @@ export async function getAdminProduct(productId: string, sellerId?: string) {
     description: product.description,
     brand: product.brand,
     status: product.status as ProductStatus,
+    catalogSource: product.catalogSource,
     categoryId: product.categoryId,
     categoryName: product.category.name,
     tags: product.tags,

@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonStyles } from "@/components/ui/button";
 import { apiFetch } from "@/lib/api-client";
 import { formatMinor } from "@/lib/money";
+import type { CatalogSource } from "@prisma/client";
 
 interface AdminProductRow {
   id: string;
@@ -15,6 +16,7 @@ interface AdminProductRow {
   slug: string;
   brand: string;
   status: "DRAFT" | "ACTIVE" | "ARCHIVED";
+  catalogSource: CatalogSource;
   categoryName: string;
   priceMinor: number;
   stock: number;
@@ -187,6 +189,15 @@ export function AdminProducts() {
                           <Badge tone={STATUS_TONE[product.status] ?? "neutral"}>
                             {product.status}
                           </Badge>
+                          <span className="mt-1 block">
+                            <Badge tone={product.catalogSource === "SUPPLIER" ? "green" : "amber"}>
+                              {product.catalogSource === "DEMO"
+                                ? "Simulation"
+                                : product.catalogSource === "SUPPLIER"
+                                  ? "Supplier"
+                                  : "Unverified"}
+                            </Badge>
+                          </span>
                         </td>
                         <td className="py-3 pr-4 font-mono text-xs text-muted">{product.sku}</td>
                         <td className="py-3 pr-4 text-right font-semibold">
