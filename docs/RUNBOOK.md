@@ -1,0 +1,197 @@
+# shopGrade runbook
+
+Operational procedures for running shopGrade in development, staging and production-like environments.
+
+## 1. Local development
+
+Prerequisites: Node.js 22 LTS (minimum 20.9), pnpm 12.3.4 (Corepack or global), Docker with Compose v2.
+
+```bash
+cp .env.example .env
+openssl rand -base64 48   # paste into AUTH_SECRET in .env
+pnpm install
+docker compose up -d postgres redis meilisearch localstack
+pnpm db:migrate
+pnpm db:seed
+pnpm dev                  # terminal 1: web on http://localhost:3000
+pnpm worker               # terminal 2: BullMQ worker
+```
+
+Checks:
+
+```bash
+curl -s http://localhost:3000/api/health
+pnpm smoke
+pnpm e2e                  # needs web, worker and stripe-mock running; use a disposable DB
+```
+
+### Stripe in development
+
+Real test mode:
+
+```bash
+stripe login
+stripe listen --forward-to localhost:3000/api/payments/webhook/stripe
+```
+
+Put the printed `whsec_...` into `STRIPE_WEBHOOK_SECRET`, set a `sk_test_...` key in `STRIPE_SECRET_KEY`, leave `STRIPE_API_BASE` empty, and restart the web server.
+
+Offline mode used by `pnpm e2e`:
+
+```bash
+docker run --rm -d --name shopgrade-stripe-mock -p 12111:12111 stripe/stripe-mock:v0.208.0
+```
+
+```dotenv
+STRIPE_SECRET_KEY=sk_test_123
+STRIPE_WEBHOOK_SECRET=whsec_local_test_secret
+STRIPE_API_BASE=http://localhost:12111
+```
+
+`STRIPE_API_BASE` is a test-only override. Never set it in production.
+
+### LocalStack S3
+
+The `localstack` Compose service runs `infra/localstack-init.sh` on readiness, which creates bucket `shopgrade-media`, sets CORS for `http://localhost:3000` and `http://127.0.0.1:3000`, and applies a public-read bucket policy for local image delivery. Verify:
+
+```bash
+docker compose logs localstack | grep "media bucket"
+docker exec shopgrade-localstack-1 awslocal s3 ls s3://shopgrade-media
+```
+
+If the init script fails, restart the service with `docker compose restart localstack` after checking the log.
+
+## 2. Environment variables
+
+All variables are validated in `src/lib/env.ts`. Missing optional integrations disable their feature explicitly.
+
+| Variable | Required | Notes |
+| --- | --- | --- |
+| `APP_URL` | production | Public origin used for Stripe redirects, OAuth and same-origin checks |
+| `DATABASE_URL` | yes | PostgreSQL connection string with `?schema=public` for Prisma |
+| `AUTH_SECRET` | yes (prod) | Minimum 32 characters; signing key for access JWTs and OAuth state |
+| `REDIS_URL` | recommended | Cache, rate limits, locks and BullMQ. Without it the app uses in-memory fallbacks and cannot enqueue jobs |
+| `ACCESS_TOKEN_TTL_SECONDS` / `REFRESH_TOKEN_TTL_DAYS` | no | Defaults 900 / 30 |
+| `MEILISEARCH_URL`, `MEILISEARCH_API_KEY`, `MEILISEARCH_INDEX` | recommended | Without them search uses the PostgreSQL fallback |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | for payments | Missing keys make checkout return `503` |
+| `STRIPE_API_BASE` | never in prod | Local `stripe-mock` override |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | for Google login | Without them the OAuth start route rejects the request |
+| `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_PUBLIC_BASE_URL`, `S3_FORCE_PATH_STYLE`, `CDN_URL_PREFIX` | for media | Missing S3 config rejects image upload presign |
+| `RESEND_API_KEY`, `EMAIL_FROM` | no | Without a key email jobs complete as skipped |
+| `RATE_LIMIT_FAIL_CLOSED` | no | `true` rejects requests when Redis rate limiting errors instead of falling back to memory |
+| `METRICS_TOKEN` | recommended | Bearer token for `/api/metrics`; unset means `404` in production |
+| `LOG_LEVEL`, `OTEL_SERVICE_NAME`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `SENTRY_DSN` | no | Observability exporters |
+| `WORKER_CONCURRENCY`, `WORKER_RATE_LIMIT_MAX`, `WORKER_RATE_LIMIT_DURATION_MS` | no | Defaults 5, 100, 1000 |
+| `RESERVATION_TTL_MINUTES`, `OUTBOX_POLL_INTERVAL_MS`, `RESERVATION_SWEEP_INTERVAL_MS` | no | Defaults 35, 10000, 60000 |
+| `SEED_PRODUCTS`, `SEED_ADMIN_PASSWORD`, `SEED_DEMO_PASSWORD`, `SEED_FORCE` | seed only | Dev-only seed controls |
+
+## 3. Production deployment checklist
+
+1. Provision managed PostgreSQL 16, Redis 7 (`noeviction` or separate logical DBs for cache vs queues), Meilisearch 1.12+ with a master key, and an S3-compatible bucket with private access + CDN.
+2. Set secrets through the platform secret manager. Do not ship `.env` into production images.
+3. Put a TLS-terminating proxy/load balancer/WAF in front of web instances. Forward `Host`, `X-Forwarded-For` and `X-Forwarded-Host`; strip client-supplied forwarding headers at the edge.
+4. Build and push images: `docker build --target web -t registry/shopgrade-web:<tag> .` and `docker build --target worker -t registry/shopgrade-worker:<tag> .`.
+5. Run `prisma migrate deploy` as a release step before rolling web and worker.
+6. Run at least two web replicas and one or more worker replicas. All replicas share the same Redis, Postgres and Meilisearch.
+7. Configure Stripe webhook endpoint `https://<domain>/api/payments/webhook/stripe` for `checkout.session.completed`, `payment_intent.succeeded`, `checkout.session.expired`, `payment_intent.payment_failed`, `charge.refunded`. Copy the signing secret to `STRIPE_WEBHOOK_SECRET`.
+8. Set `APP_URL` to the public HTTPS origin, `S3_PUBLIC_BASE_URL` or `CDN_URL_PREFIX` to the CDN origin.
+9. Configure `METRICS_TOKEN` and scrape `/api/metrics` from Prometheus. Send OTLP traces to your collector and set `SENTRY_DSN`.
+10. Run `pnpm search:reindex` once after the first deploy or after Meilisearch data loss.
+
+### Docker notes
+
+- `docker compose up -d postgres redis meilisearch localstack` starts infrastructure only.
+- `docker compose --profile full build && docker compose --profile full up -d` also starts web and worker. Migrations and seed are explicit one-off commands, not automatic.
+- `.env` values containing `$` must be quoted or escaped for Compose interpolation. Prefer injecting secrets at deploy time.
+- The web image contains the Next.js standalone server and the worker image runs `pnpm worker` with `tsx`; both run as non-root.
+
+## 4. Health and monitoring
+
+- `GET /api/health/live`: process liveness, always `200` when the server is running.
+- `GET /api/health`: readiness; checks PostgreSQL, Redis and Meilisearch and returns `503` with `status: "degraded"` if a dependency fails. Use a short timeout and cache the result at your probe layer if needed.
+- `GET /api/metrics`: Prometheus counters and histograms for HTTP requests, durations, queue jobs, checkout, webhooks and rate limits.
+- Worker logs are Pino JSON on stdout with queue, job ID, job name and duration. Failed jobs emit `job failed` warnings with attempt counts.
+
+Suggested alerts:
+
+| Alert | Signal |
+| --- | --- |
+| API 5xx rate | `http_requests_total{status=~"5.."}` ratio over 5 minutes |
+| Checkout failures | 4xx/5xx on `/api/checkout` and `checkout_failures_total` if exported |
+| Webhook failures | 5xx on `/api/payments/webhook/stripe`; Stripe dashboard delivery failures |
+| Queue backlog | BullMQ waiting/active counts for `search-sync` and `image-processing` |
+| Order paid but stock mismatch | Reconcile `InventoryReservation` rows stuck in `RESERVED` past expiry |
+| Readiness degraded | `/api/health` non-200 for 2 minutes |
+
+## 5. Common operations
+
+### Rebuild search index
+
+```bash
+pnpm search:reindex
+```
+
+This scans all products in batches of 500, re-applies index settings and upserts active documents while deleting non-active ones. The PostgreSQL fallback keeps search working while Meilisearch is unavailable.
+
+### Run migrations
+
+```bash
+pnpm db:migrate
+```
+
+Migrations are forward-only SQL files under `prisma/migrations`. For production, follow expand/contract in `docs/ARCHITECTURE.md`.
+
+### Seed / reseed
+
+`pnpm db:seed` is idempotent for users and skips catalog generation when products already exist. `SEED_FORCE=true` re-runs the deterministic generator using fixed IDs and `skipDuplicates`, which fills in missing seed rows without deleting existing ones. For a clean catalog, reset a disposable database. Never run the seed against production customer data.
+
+### Stripe webhook retries
+
+If the endpoint returns `500`, Stripe retries with the same event ID. The `WebhookEvent` row is inserted before processing; if processing fails the route returns `500` and the event is left in a failed state for inspection. To replay after a fix:
+
+1. Inspect `WebhookEvent` for the event ID and status.
+2. Delete or reset the failed row (only after confirming no side effects were committed) and resend the event from the Stripe dashboard, or use `stripe events resend <evt_id>`.
+
+Payment/order/reservation state changes are transactional, so a crash either commits everything for that event or nothing.
+
+### Stuck inventory reservations
+
+- Reservations are released by the `reservation-expiry` repeatable job every 60 seconds (100 orders per run) and by `checkout.session.expired` webhooks.
+- Inspect: `SELECT * FROM "InventoryReservation" WHERE status = 'RESERVED' AND "expiresAt" < NOW();`
+- If the worker is down, orders remain in `PAYMENT_PENDING` and stock stays reserved until the worker resumes or a webhook cancels the order. Start the worker before manually editing rows.
+- Never manually decrement `reserved` without also moving reservation rows to `RELEASED`/`EXPIRED` and recording an `OrderEvent`; otherwise future releases will double-decrement.
+
+### Meilisearch or Redis outage
+
+- Meilisearch down: search automatically falls back to PostgreSQL; the readiness check goes degraded. Restart Meilisearch and run `pnpm search:reindex`.
+- Redis down: cache falls back to in-process memory; rate limits use in-memory buckets unless `RATE_LIMIT_FAIL_CLOSED=true`; new jobs cannot be enqueued, so search sync, image processing and email notifications pause. Storefront browsing and checkout (except async notifications) continue. Restart Redis, then verify the worker reconnects and process any failed image jobs.
+
+### Rotating secrets
+
+- `AUTH_SECRET`: rotating invalidates all access tokens and OAuth states; users can still refresh if refresh tokens remain valid. Schedule during low traffic or force re-login.
+- Stripe keys: update `STRIPE_SECRET_KEY`, roll web pods; update webhook secret in Stripe dashboard and env together.
+- S3 keys / DB password: rotate in the secret manager and restart web and worker.
+
+## 6. Backup and recovery
+
+- PostgreSQL: daily automated backups plus WAL/PITR if available. Restore drill quarterly. The database is the source of truth for orders, stock and payments.
+- Redis: queues and caches are rebuildable, but a Redis loss drops in-flight jobs (image processing, search sync, outbox relay). Outbox rows remain `PENDING`/`FAILED` in PostgreSQL; re-enqueueing or re-running the relay publishes unsent notifications. Re-run `pnpm search:reindex` after Redis loss if search drift is possible.
+- S3: enable versioning or cross-region replication for product media. Originals for failed image jobs remain in the bucket.
+- Secrets: stored in the platform secret manager, not in git.
+
+## 7. Incident playbook
+
+1. Check `/api/health/live`, `/api/health`, web logs (`"level":"error"`), worker logs and `docker compose ps` / orchestrator pod status.
+2. Confirm whether the failure is web-only, worker-only or shared infrastructure (Postgres/Redis/Meilisearch/Stripe).
+3. For payment discrepancies, compare `Order`, `Payment`, `InventoryReservation` and `WebhookEvent` for the order ID; use the Stripe dashboard as the external source of truth for payment intent status.
+4. Roll back application images if a deploy caused the incident; database migrations are forward-only so prefer roll-forward fixes.
+5. Record timeline, affected orders and remediation in the incident log.
+
+## 8. CI
+
+`.github/workflows/ci.yml` has two jobs:
+
+- `verify`: install with lockfile, `prisma validate`, typecheck, lint, unit tests, build.
+- `integration`: starts Postgres, Redis, Meilisearch and LocalStack via Compose, waits for health, runs migrations and a 400-product seed, builds and starts web + worker, runs `pnpm smoke`, always tears down volumes and dumps logs on failure.
+
+The integration job does not run `pnpm e2e` because it requires stripe-mock; run it locally against a disposable database.

@@ -1,0 +1,351 @@
+import { Prisma } from "@prisma/client";
+import { db } from "@/lib/db";
+import { stableRequestHash } from "@/lib/crypto";
+import {
+  ApiError,
+  badRequest,
+  conflict,
+  serviceUnavailable,
+} from "@/lib/errors";
+import { getEnv, isStripeConfigured } from "@/lib/env";
+import { decimalToMinor } from "@/lib/money";
+import { logger } from "@/lib/logger";
+import { metrics } from "@/lib/metrics";
+import { createStripeCheckoutSession } from "@/lib/payments/stripe";
+import {
+  createPendingOrder,
+  type NewOrderItem,
+} from "@/lib/services/order-service";
+import {
+  cancelUnpaidOrder,
+} from "@/lib/services/inventory-service";
+import type { CheckoutInput } from "@/lib/validation/schemas";
+
+export interface CheckoutResult {
+  orderId: string;
+  orderNumber: string;
+  checkoutUrl: string;
+  totalMinor: number;
+  currency: string;
+}
+
+const IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9_-]{8,128}$/;
+const IDEMPOTENCY_TTL_MS = 24 * 60 * 60 * 1000;
+
+function assertIdempotencyKey(key: string | null): string {
+  if (!key || !IDEMPOTENCY_KEY_PATTERN.test(key)) {
+    throw badRequest(
+      "A valid Idempotency-Key header (8-128 alphanumeric characters) is required",
+    );
+  }
+  return key;
+}
+
+async function claimIdempotency(
+  userId: string,
+  key: string,
+  requestHash: string,
+): Promise<{ claimed: true } | { claimed: false; replay: CheckoutResult }> {
+  try {
+    await db().idempotencyKey.create({
+      data: {
+        scope: "checkout",
+        key,
+        userId,
+        requestHash,
+        status: "IN_PROGRESS",
+        expiresAt: new Date(Date.now() + IDEMPOTENCY_TTL_MS),
+      },
+    });
+    return { claimed: true };
+  } catch (error) {
+    const isUnique =
+      error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
+    if (!isUnique) throw error;
+  }
+
+  const existing = await db().idempotencyKey.findUnique({
+    where: { scope_key: { scope: "checkout", key } },
+  });
+  if (!existing || existing.userId !== userId) {
+    throw conflict("This idempotency key is already in use");
+  }
+  if (existing.status === "FAILED") {
+    const reclaimed = await db().idempotencyKey.updateMany({
+      where: { id: existing.id, status: "FAILED" },
+      data: { status: "IN_PROGRESS", requestHash },
+    });
+    if (reclaimed.count === 1) return { claimed: true };
+    throw conflict("A checkout with this idempotency key is already in progress", {
+      retryAfterSeconds: 2,
+    });
+  }
+  if (existing.requestHash !== requestHash) {
+    throw conflict("This idempotency key was already used with a different request");
+  }
+  if (existing.status === "COMPLETED" && existing.responseBody) {
+    return { claimed: false, replay: existing.responseBody as unknown as CheckoutResult };
+  }
+  throw conflict("A checkout with this idempotency key is already in progress", {
+    retryAfterSeconds: 2,
+  });
+}
+
+async function markIdempotencyFailed(key: string, error: unknown): Promise<void> {
+  try {
+    await db().idempotencyKey.updateMany({
+      where: { scope: "checkout", key, status: "IN_PROGRESS" },
+      data: {
+        status: "FAILED",
+        responseBody: {
+          error: error instanceof Error ? error.message : "Checkout failed",
+        },
+      },
+    });
+  } catch (updateError) {
+    logger.warn(
+      {
+        err: updateError instanceof Error ? updateError.message : String(updateError),
+      },
+      "failed to mark idempotency key as failed",
+    );
+  }
+}
+
+interface CheckoutOrder {
+  orderId: string;
+  orderNumber: string;
+  totalMinor: number;
+  currency: string;
+  lines: {
+    name: string;
+    unitAmountMinor: number;
+    quantity: number;
+    productId: string;
+    variantId: string;
+  }[];
+}
+
+export async function checkout(input: {
+  user: { id: string; email: string };
+  idempotencyKey: string | null;
+  payload: CheckoutInput;
+}): Promise<CheckoutResult> {
+  if (!isStripeConfigured()) {
+    throw serviceUnavailable("Payments are not configured on this deployment");
+  }
+  const env = getEnv();
+  const key = assertIdempotencyKey(input.idempotencyKey);
+  const { user, payload } = input;
+
+  const requestHash = stableRequestHash({
+    userId: user.id,
+    shippingAddress: payload.shippingAddress,
+    billingAddress: payload.billingAddress ?? null,
+    email: payload.email ?? null,
+    notes: payload.notes ?? "",
+  });
+
+  const claim = await claimIdempotency(user.id, key, requestHash);
+  if (!claim.claimed) return claim.replay;
+
+  let orderId: string | null = null;
+  try {
+    const cart = await db().cart.findFirst({
+      where: { userId: user.id, status: "ACTIVE" },
+      orderBy: { updatedAt: "desc" },
+      include: {
+        items: {
+          orderBy: { createdAt: "asc" },
+          include: {
+            product: { select: { currency: true } },
+            variant: { select: { id: true } },
+          },
+        },
+      },
+    });
+    if (!cart || cart.items.length === 0) {
+      throw badRequest("Your cart is empty");
+    }
+    const expiresAt = new Date(
+      Date.now() + env.RESERVATION_TTL_MINUTES * 60 * 1000,
+    );
+    const email = payload.email ?? user.email;
+
+    const placed = await db().$transaction(async (tx): Promise<CheckoutOrder> => {
+      const locked = await tx.$queryRaw<{ status: string; userId: string | null }[]>`
+        SELECT "status"::text AS "status", "userId" FROM "Cart" WHERE "id" = ${cart.id} FOR UPDATE
+      `;
+      const cartRow = locked[0];
+      if (!cartRow || cartRow.status !== "ACTIVE" || cartRow.userId !== user.id) {
+        throw conflict("This cart has already been checked out or modified");
+      }
+      const freshCart = await tx.cart.findUnique({
+        where: { id: cart.id },
+        include: {
+          items: {
+            orderBy: { createdAt: "asc" },
+            include: {
+              product: {
+                select: { id: true, name: true, status: true, currency: true },
+              },
+              variant: {
+                select: {
+                  id: true,
+                  name: true,
+                  sku: true,
+                  price: true,
+                  stock: true,
+                  reserved: true,
+                  isActive: true,
+                },
+              },
+            },
+          },
+        },
+      });
+      if (!freshCart || freshCart.items.length === 0) {
+        throw badRequest("Your cart is empty");
+      }
+      const orderItems: NewOrderItem[] = [];
+      const currencies = new Set<string>();
+      for (const item of freshCart.items) {
+        if (!item.variant.isActive || item.product.status !== "ACTIVE") {
+          throw conflict(`"${item.product.name}" is no longer available`);
+        }
+        const available = item.variant.stock - item.variant.reserved;
+        if (item.quantity > available) {
+          throw conflict(`Only ${Math.max(0, available)} units of "${item.product.name}" are available`, {
+            variantId: item.variantId,
+            available: Math.max(0, available),
+          });
+        }
+        currencies.add(item.product.currency);
+        orderItems.push({
+          productId: item.productId,
+          variantId: item.variantId,
+          name: item.product.name,
+          variantName: item.variant.name,
+          sku: item.variant.sku,
+          unitPriceMinor: decimalToMinor(item.variant.price),
+          quantity: item.quantity,
+        });
+      }
+      if (currencies.size !== 1) {
+        throw conflict("All items in an order must use the same currency");
+      }
+      const currency = [...currencies][0] ?? "INR";
+      const createdOrder = await createPendingOrder(tx, {
+        userId: user.id,
+        email,
+        currency,
+        items: orderItems,
+        shippingAddress: payload.shippingAddress,
+        billingAddress: payload.billingAddress,
+        notes: payload.notes || undefined,
+        expiresAt,
+      });
+      await tx.cart.update({
+        where: { id: cart.id },
+        data: { status: "CONVERTED" },
+      });
+      return {
+        orderId: createdOrder.orderId,
+        orderNumber: createdOrder.orderNumber,
+        totalMinor: createdOrder.totalMinor,
+        currency,
+        lines: orderItems.map((item) => ({
+          name:
+            item.variantName && item.variantName !== "Default"
+              ? `${item.name} - ${item.variantName}`
+              : item.name,
+          unitAmountMinor: item.unitPriceMinor,
+          quantity: item.quantity,
+          productId: item.productId,
+          variantId: item.variantId,
+        })),
+      };
+    });
+
+    orderId = placed.orderId;
+    const session = await createStripeCheckoutSession({
+      orderId: placed.orderId,
+      orderNumber: placed.orderNumber,
+      userId: user.id,
+      email,
+      currency: placed.currency,
+      lines: placed.lines,
+      shippingMinor:
+        placed.totalMinor -
+        placed.lines.reduce((sum, line) => sum + line.unitAmountMinor * line.quantity, 0) -
+        Math.round(
+          (placed.lines.reduce((sum, line) => sum + line.unitAmountMinor * line.quantity, 0) *
+            1800) /
+            10000,
+        ),
+      taxMinor: Math.round(
+        (placed.lines.reduce((sum, line) => sum + line.unitAmountMinor * line.quantity, 0) *
+          1800) /
+          10000,
+      ),
+      expiresAt: new Date(Math.max(expiresAt.getTime(), Date.now() + 31 * 60 * 1000)),
+      successUrl: `${env.APP_URL}/account?order=${placed.orderId}`,
+      cancelUrl: `${env.APP_URL}/cart?checkout=cancelled`,
+    });
+
+    await db().$transaction(async (tx) => {
+      await tx.payment.updateMany({
+        where: { orderId: placed.orderId, provider: "stripe" },
+        data: { providerSessionId: session.id, status: "PROCESSING" },
+      });
+      await tx.idempotencyKey.update({
+        where: { scope_key: { scope: "checkout", key } },
+        data: {
+          status: "COMPLETED",
+          responseCode: 201,
+          resourceId: placed.orderId,
+          responseBody: {
+            orderId: placed.orderId,
+            orderNumber: placed.orderNumber,
+            checkoutUrl: session.url,
+            totalMinor: placed.totalMinor,
+            currency: placed.currency,
+          },
+        },
+      });
+    });
+
+    metrics.ordersCreated.inc({ status: "created" });
+    return {
+      orderId: placed.orderId,
+      orderNumber: placed.orderNumber,
+      checkoutUrl: session.url,
+      totalMinor: placed.totalMinor,
+      currency: placed.currency,
+    };
+  } catch (error) {
+    metrics.checkoutFailures.inc({
+      reason: error instanceof ApiError ? error.code : "internal",
+    });
+    if (orderId) {
+      try {
+        await cancelUnpaidOrder(orderId, "checkout_failed", "RELEASED");
+      } catch (cancelError) {
+        logger.error(
+          {
+            orderId,
+            err: cancelError instanceof Error ? cancelError.message : String(cancelError),
+          },
+          "failed to release reservations after checkout failure",
+        );
+      }
+    }
+    await markIdempotencyFailed(key, error);
+    if (error instanceof ApiError) throw error;
+    logger.error(
+      { err: error instanceof Error ? error.message : String(error) },
+      "checkout failed",
+    );
+    throw new ApiError(502, "CHECKOUT_FAILED", "Unable to start payment. Please try again.");
+  }
+}

@@ -1,0 +1,153 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import { PackageOpen } from "lucide-react";
+import Link from "next/link";
+import { Badge, orderStatusTone } from "@/components/ui/badge";
+import { buttonStyles } from "@/components/ui/button";
+import { apiFetch } from "@/lib/api-client";
+import { formatMinor } from "@/lib/money";
+
+interface OrderItem {
+  name: string;
+  variantName: string;
+  quantity: number;
+  totalMinor: number;
+  image: string | null;
+  imageAlt: string;
+}
+
+interface Order {
+  id: string;
+  orderNumber: string;
+  status: string;
+  currency: string;
+  totalMinor: number;
+  createdAt: string;
+  itemCount: number;
+  items: OrderItem[];
+}
+
+export function AccountOrders({ highlightOrderId }: { highlightOrderId?: string }) {
+  const { data, isLoading, isError, refetch } = useQuery<{ orders: Order[] }>({
+    queryKey: ["orders"],
+    queryFn: () => apiFetch<{ orders: Order[] }>("/api/orders"),
+    refetchInterval: highlightOrderId ? 5_000 : false,
+  });
+
+  if (isLoading) {
+    return (
+      <div className="flex flex-col gap-4">
+        {[0, 1, 2].map((index) => (
+          <div key={index} className="h-32 animate-pulse rounded-[28px] bg-white" />
+        ))}
+      </div>
+    );
+  }
+
+  if (isError) {
+    return (
+      <div className="rounded-[28px] bg-white p-8 text-center">
+        <p className="font-display text-lg font-bold">We could not load your orders.</p>
+        <button
+          type="button"
+          onClick={() => void refetch()}
+          className="mt-3 rounded-full bg-forest px-5 py-2.5 text-sm font-semibold text-white"
+        >
+          Try again
+        </button>
+      </div>
+    );
+  }
+
+  const orders = data?.orders ?? [];
+  if (orders.length === 0) {
+    return (
+      <div className="flex flex-col items-center rounded-[32px] bg-white px-6 py-14 text-center">
+        <span className="flex h-16 w-16 items-center justify-center rounded-full bg-sand text-moss">
+          <PackageOpen className="h-7 w-7" aria-hidden="true" />
+        </span>
+        <h2 className="mt-4 font-display text-2xl font-bold tracking-[-0.03em]">No orders yet</h2>
+        <p className="mt-2 max-w-sm text-sm text-muted">
+          When you place an order it will appear here with live status updates.
+        </p>
+        <Link href="/products" className={buttonStyles({ className: "mt-6" })}>
+          Start shopping
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      {orders.map((order) => {
+        const highlighted = highlightOrderId === order.id;
+        return (
+          <article
+            key={order.id}
+            className={`rounded-[28px] bg-white p-5 sm:p-6 ${
+              highlighted ? "ring-2 ring-moss ring-offset-2 ring-offset-cream" : ""
+            }`}
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="text-xs font-medium text-muted">Order</p>
+                <h3 className="font-display text-lg font-bold tracking-[-0.02em]">
+                  {order.orderNumber}
+                </h3>
+                <p className="mt-1 text-xs text-muted">
+                  Placed{" "}
+                  {new Date(order.createdAt).toLocaleDateString("en-IN", {
+                    day: "numeric",
+                    month: "short",
+                    year: "numeric",
+                  })}{" "}
+                  · {order.itemCount} item{order.itemCount === 1 ? "" : "s"}
+                </p>
+              </div>
+              <div className="flex flex-col items-end gap-2">
+                <Badge tone={orderStatusTone(order.status)}>
+                  {order.status.replaceAll("_", " ")}
+                </Badge>
+                <span className="font-display text-lg font-bold tracking-[-0.02em]">
+                  {formatMinor(order.totalMinor, order.currency)}
+                </span>
+              </div>
+            </div>
+            {highlighted && (order.status === "PAYMENT_PENDING" || order.status === "PENDING") ? (
+              <p className="mt-3 rounded-2xl bg-[#fbefd2] px-4 py-3 text-xs font-medium text-[#6d4a0d]">
+                We are confirming your payment with Stripe. This page refreshes automatically.
+              </p>
+            ) : null}
+            <ul className="mt-4 flex flex-col gap-3 border-t border-line pt-4">
+              {order.items.map((item, index) => (
+                <li key={`${order.id}-${index}`} className="flex items-center gap-3 text-sm">
+                  <span className="h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-sand">
+                    {item.image ? (
+                      <img
+                        src={item.image}
+                        alt={item.imageAlt}
+                        loading="lazy"
+                        className="h-full w-full object-cover"
+                      />
+                    ) : null}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold">{item.name}</span>
+                    <span className="block text-xs text-muted">
+                      {item.variantName !== "Default" ? `${item.variantName} · ` : ""}
+                      Qty {item.quantity}
+                    </span>
+                  </span>
+                  <span className="font-semibold">
+                    {formatMinor(item.totalMinor, order.currency)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </article>
+        );
+      })}
+    </div>
+  );
+}
