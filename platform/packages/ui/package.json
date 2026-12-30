@@ -1,0 +1,40 @@
+{
+  "name": "@shopgrade/ui",
+  "version": "1.0.0",
+  "description": "Accessible React components and design tokens for ShopGrade surfaces",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./styles.css": "./src/styles.css"
+  },
+  "files": ["dist", "src/styles.css"],
+  "scripts": {
+    "build": "tsc -b tsconfig.json && tsup",
+    "storybook": "storybook dev -p 6006",
+    "build-storybook": "storybook build",
+    "typecheck": "tsc -b tsconfig.json"
+  },
+  "dependencies": {
+    "@shopgrade/core": "workspace:*"
+  },
+  "peerDependencies": {
+    "react": ">=18.2.0",
+    "react-dom": ">=18.2.0"
+  },
+  "devDependencies": {
+    "@storybook/react-vite": "9.1.22",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "5.2.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "storybook": "9.1.22",
+    "tsup": "8.5.1",
+    "vite": "7.3.8"
+  }
+}

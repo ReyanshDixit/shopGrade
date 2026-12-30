@@ -1,0 +1,31 @@
+{
+  "name": "shopgrade-platform",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ShopGrade - privacy-first Shopify storefront auditing platform (monorepo)",
+  "packageManager": "pnpm@12.3.4",
+  "engines": {
+    "node": ">=20.18.0"
+  },
+  "scripts": {
+    "build": "turbo run build",
+    "typecheck": "tsc -b tsconfig.json && pnpm --filter @shopgrade/e2e typecheck",
+    "test": "turbo run test",
+    "lint": "eslint .",
+    "dev": "turbo run dev --parallel",
+    "e2e": "pnpm --filter @shopgrade/e2e test",
+    "storybook": "pnpm --filter @shopgrade/ui storybook",
+    "build:storybook": "pnpm --filter @shopgrade/ui build-storybook",
+    "clean": "turbo run clean && rm -rf node_modules .turbo"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.5",
+    "@types/node": "22.19.1",
+    "eslint": "9.39.5",
+    "eslint-plugin-react-hooks": "5.2.0",
+    "globals": "16.5.0",
+    "turbo": "2.11.18",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.46.4"
+  }
+}

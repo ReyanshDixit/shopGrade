@@ -1,0 +1,66 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-shopgrade}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-shopgrade}
+      POSTGRES_DB: ${POSTGRES_DB:-shopgrade}
+    volumes:
+      - shopgrade-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-shopgrade} -d ${POSTGRES_DB:-shopgrade}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: .
+      target: backend
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 4318
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      DATABASE_URL: postgres://${POSTGRES_USER:-shopgrade}:${POSTGRES_PASSWORD:-shopgrade}@postgres:5432/${POSTGRES_DB:-shopgrade}
+      # PUBLIC_* variables are Compose-specific so a local .env from development
+      # (which points at localhost:5173) does not break the container origins.
+      WEB_ORIGIN: ${PUBLIC_WEB_ORIGIN:-http://localhost:8080}
+      ALLOW_PRIVATE_PROXY: "false"
+      AI_PROVIDER: ${AI_PROVIDER:-ollama}
+      AI_ENDPOINT: ${COMPOSE_AI_ENDPOINT:-}
+      AI_MODEL: ${AI_MODEL:-llama3.1:8b}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_TIMEOUT_MS: ${AI_TIMEOUT_MS:-45000}
+      BILLING_PROVIDER: ${BILLING_PROVIDER:-mock}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      STRIPE_PRICE_PRO: ${STRIPE_PRICE_PRO:-}
+      STRIPE_PRICE_AGENCY: ${STRIPE_PRICE_AGENCY:-}
+      BILLING_SUCCESS_URL: ${PUBLIC_WEB_ORIGIN:-http://localhost:8080}/?billing=success#/app
+      BILLING_CANCEL_URL: ${PUBLIC_WEB_ORIGIN:-http://localhost:8080}/?billing=cancelled#/app
+      OTEL_SERVICE_NAME: ${OTEL_SERVICE_NAME:-shopgrade-backend}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${COMPOSE_OTEL_ENDPOINT:-}
+      OTEL_METRICS_EXPORT_INTERVAL_MS: ${OTEL_METRICS_EXPORT_INTERVAL_MS:-15000}
+    ports:
+      - "4318:4318"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  web:
+    build:
+      context: .
+      target: web
+      args:
+        VITE_BACKEND_URL: ${PUBLIC_BACKEND_URL:-http://localhost:4318}
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
+
+volumes:
+  shopgrade-postgres:

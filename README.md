@@ -206,6 +206,22 @@ infra/                   LocalStack S3 bucket bootstrap
 docs/                    Architecture, security, runbook, API reference
 ```
 
+## Audit platform monorepo
+
+The privacy-first ShopGrade storefront auditing platform lives in [`platform/`](platform/README.md). It contains the shared 28-check audit engine, React UI kit and Storybook, standalone web app/PWA, Chrome and Firefox extension, CLI, Fastify + tRPC backend with Postgres or in-memory storage, Playwright E2E suite, Docker/Compose deployment files and documentation.
+
+```bash
+cd platform
+pnpm install
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm build
+pnpm e2e
+```
+
+Platform changes on `main` are verified by `.github/workflows/platform-ci.yml`. See [platform/README.md](platform/README.md) for architecture, API, CLI, privacy, security and runbook docs.
+
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md)

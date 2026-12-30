@@ -1,0 +1,14 @@
+node_modules/
+dist/
+dist-types/
+.turbo/
+coverage/
+*.tsbuildinfo
+storybook-static/
+playwright-report/
+test-results/
+.env
+.env.local
+.DS_Store
+*.log
+artifacts/

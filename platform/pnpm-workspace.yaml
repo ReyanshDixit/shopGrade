@@ -1,0 +1,8 @@
+packages:
+  - "packages/*"
+  - "e2e"
+
+allowBuilds:
+  esbuild: true
+  protobufjs: true
+  turbo: true

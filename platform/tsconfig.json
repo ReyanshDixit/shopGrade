@@ -1,0 +1,11 @@
+{
+  "files": [],
+  "references": [
+    { "path": "packages/core" },
+    { "path": "packages/ui" },
+    { "path": "packages/backend" },
+    { "path": "packages/cli" },
+    { "path": "packages/web" },
+    { "path": "packages/extension" }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "name": "@shopgrade/extension",
+  "version": "1.0.0",
+  "description": "ShopGrade browser extension for Chrome and Firefox (Manifest V3)",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc -b tsconfig.json"
+  },
+  "dependencies": {
+    "@shopgrade/core": "workspace:*",
+    "@shopgrade/ui": "workspace:*",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "22.19.1",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "5.2.0",
+    "tsup": "8.5.1",
+    "vite": "7.3.8",
+    "vitest": "3.2.7"
+  }
+}

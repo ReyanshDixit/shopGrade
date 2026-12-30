@@ -1,0 +1,38 @@
+{
+  "name": "shopgrade",
+  "version": "1.0.0",
+  "description": "Audit Shopify storefronts from the terminal. JSON and Markdown output for humans and CI.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "shopgrade": "./dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": ["dist", "README.md"],
+  "keywords": ["shopify", "audit", "performance", "seo", "cli", "storefront"],
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.18.0"
+  },
+  "scripts": {
+    "build": "tsc -b tsconfig.json && tsup && chmod +x dist/cli.js",
+    "dev": "tsx src/cli.ts",
+    "test": "vitest run",
+    "typecheck": "tsc -b tsconfig.json"
+  },
+  "dependencies": {
+    "@shopgrade/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "22.19.1",
+    "tsup": "8.5.1",
+    "tsx": "4.20.6",
+    "vitest": "3.2.7"
+  }
+}

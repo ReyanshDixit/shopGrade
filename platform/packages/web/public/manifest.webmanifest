@@ -1,0 +1,33 @@
+{
+  "name": "ShopGrade – Shopify Storefront Audit",
+  "short_name": "ShopGrade",
+  "description": "Audit Shopify storefronts for performance, SEO, Shopify hygiene and trust. Local-first reports, optional team workspaces.",
+  "id": "./",
+  "start_url": "./#/",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f7f5ef",
+  "theme_color": "#0f3d2e",
+  "categories": ["business", "productivity", "developer"],
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
