@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { notFound } from "@/lib/errors";
 import { decimalToMinor } from "@/lib/money";
 import { cacheAside, cacheDelete, cacheDeleteByPrefix, cacheTtl } from "@/lib/cache";
+import { isPurchasableSource } from "@/lib/catalog/source";
 
 export interface ProductCardDto {
   id: string;
@@ -22,6 +23,9 @@ export interface ProductCardDto {
   categoryName: string;
   categorySlug: string;
   catalogSource: CatalogSource;
+  purchasable: boolean;
+  defaultVariantId: string | null;
+  variantCount: number;
 }
 
 export interface ProductVariantDto {
@@ -35,7 +39,8 @@ export interface ProductVariantDto {
   inStock: boolean;
 }
 
-export interface ProductDetailDto extends Omit<ProductCardDto, "available" | "inStock"> {
+export interface ProductDetailDto
+  extends Omit<ProductCardDto, "available" | "inStock" | "defaultVariantId" | "variantCount"> {
   description: string;
   category: { id: string; name: string; slug: string };
   images: { id: string; url: string; alt: string }[];
@@ -54,7 +59,14 @@ export const cardInclude = {
   },
   variants: {
     where: { isActive: true },
-    select: { price: true, compareAtPrice: true, stock: true, reserved: true },
+    orderBy: { price: "asc" },
+    select: {
+      id: true,
+      price: true,
+      compareAtPrice: true,
+      stock: true,
+      reserved: true,
+    },
   },
 } satisfies Prisma.ProductInclude;
 
@@ -74,6 +86,12 @@ export function toProductCard(product: ProductCardPayload): ProductCardDto {
     0,
   );
   const image = product.images[0];
+  const purchasable = isPurchasableSource(product.catalogSource);
+  const defaultVariant = purchasable
+    ? product.variants
+        .filter((variant) => variant.stock - variant.reserved > 0)
+        .sort((a, b) => decimalToMinor(a.price) - decimalToMinor(b.price))[0]
+    : undefined;
   return {
     id: product.id,
     name: product.name,
@@ -92,6 +110,9 @@ export function toProductCard(product: ProductCardPayload): ProductCardDto {
     categoryName: product.category.name,
     categorySlug: product.category.slug,
     catalogSource: product.catalogSource,
+    purchasable,
+    defaultVariantId: defaultVariant?.id ?? null,
+    variantCount: product.variants.length,
   };
 }
 
@@ -197,6 +218,7 @@ export async function getProductBySlug(slug: string): Promise<ProductDetailDto |
       categoryName: product.category.name,
       categorySlug: product.category.slug,
       catalogSource: product.catalogSource,
+      purchasable: isPurchasableSource(product.catalogSource),
       category: product.category,
       images: product.images,
       variants,
@@ -213,6 +235,8 @@ export interface CategoryDto {
   slug: string;
   description: string | null;
   productCount: number;
+  image: string | null;
+  imageAlt: string;
 }
 
 export async function listCategories(): Promise<CategoryDto[]> {
@@ -220,7 +244,26 @@ export async function listCategories(): Promise<CategoryDto[]> {
     const [categories, counts] = await Promise.all([
       db().category.findMany({
         orderBy: { name: "asc" },
-        select: { id: true, name: true, slug: true, description: true, parentId: true },
+        select: {
+          id: true,
+          name: true,
+          slug: true,
+          description: true,
+          parentId: true,
+          products: {
+            where: { status: "ACTIVE" },
+            orderBy: [{ rating: "desc" }, { reviewCount: "desc" }],
+            take: 1,
+            select: {
+              name: true,
+              images: {
+                orderBy: { position: "asc" },
+                take: 1,
+                select: { url: true, alt: true },
+              },
+            },
+          },
+        },
       }),
       db().product.groupBy({
         by: ["categoryId"],
@@ -231,13 +274,18 @@ export async function listCategories(): Promise<CategoryDto[]> {
     const countMap = new Map(counts.map((row) => [row.categoryId, row._count._all]));
     return categories
       .filter((category) => category.parentId === null)
-      .map((category) => ({
-        id: category.id,
-        name: category.name,
-        slug: category.slug,
-        description: category.description,
-        productCount: countMap.get(category.id) ?? 0,
-      }));
+      .map((category) => {
+        const sample = category.products[0];
+        return {
+          id: category.id,
+          name: category.name,
+          slug: category.slug,
+          description: category.description,
+          productCount: countMap.get(category.id) ?? 0,
+          image: sample?.images[0]?.url ?? null,
+          imageAlt: sample?.images[0]?.alt ?? sample?.name ?? category.name,
+        };
+      });
   });
 }
 

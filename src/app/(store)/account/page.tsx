@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Your account",
-  description: "Track your shopGrade orders and manage your account.",
+  description: "Track your ShopGrade orders and manage your account.",
 };
 
 export default async function AccountPage({

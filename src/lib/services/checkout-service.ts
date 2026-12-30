@@ -9,6 +9,10 @@ import {
 } from "@/lib/errors";
 import { getEnv, isStripeConfigured } from "@/lib/env";
 import { decimalToMinor } from "@/lib/money";
+import {
+  isPurchasableSource,
+  LISTING_NOT_PURCHASABLE_MESSAGE,
+} from "@/lib/catalog/source";
 import { logger } from "@/lib/logger";
 import { metrics } from "@/lib/metrics";
 import { createStripeCheckoutSession } from "@/lib/payments/stripe";
@@ -219,9 +223,9 @@ export async function checkout(input: {
         if (!item.variant.isActive || item.product.status !== "ACTIVE") {
           throw conflict(`"${item.product.name}" is no longer available`);
         }
-        if (item.product.catalogSource !== "SUPPLIER") {
+        if (!isPurchasableSource(item.product.catalogSource)) {
           throw conflict(
-            `"${item.product.name}" is not available for purchase until supplier data is verified`,
+            `"${item.product.name}" is not available for purchase: ${LISTING_NOT_PURCHASABLE_MESSAGE}`,
           );
         }
         const available = item.variant.stock - item.variant.reserved;

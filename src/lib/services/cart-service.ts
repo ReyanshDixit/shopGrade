@@ -1,7 +1,11 @@
-import { Prisma } from "@prisma/client";
+import { Prisma, type CatalogSource } from "@prisma/client";
 import { db } from "@/lib/db";
 import { sha256Hex } from "@/lib/crypto";
 import { conflict, notFound } from "@/lib/errors";
+import {
+  isPurchasableSource,
+  LISTING_NOT_PURCHASABLE_MESSAGE,
+} from "@/lib/catalog/source";
 import {
   calculateTotals,
   decimalToMinor,
@@ -23,7 +27,7 @@ export interface CartItemDto {
   variantName: string;
   image: string | null;
   imageAlt: string;
-  catalogSource: "DEMO" | "UNVERIFIED" | "SUPPLIER";
+  catalogSource: CatalogSource;
   unitPriceMinor: number;
   compareAtPriceMinor: number | null;
   quantity: number;
@@ -136,7 +140,7 @@ export function toCartDto(cart: CartWithItems): CartDto {
       available,
       maxQuantity: Math.min(MAX_QTY_PER_ITEM, available),
       lineTotalMinor: unitPriceMinor * item.quantity,
-      purchasable: available > 0 && item.product.catalogSource === "SUPPLIER",
+      purchasable: available > 0 && isPurchasableSource(item.product.catalogSource),
     };
   });
 
@@ -258,8 +262,8 @@ export async function addCartItem(
     if (!variant || !variant.isActive || variant.product.status !== "ACTIVE") {
       throw notFound("Product variant is not available");
     }
-    if (variant.product.catalogSource !== "SUPPLIER") {
-      throw conflict("This listing is not available for purchase until supplier data is verified");
+    if (!isPurchasableSource(variant.product.catalogSource)) {
+      throw conflict(LISTING_NOT_PURCHASABLE_MESSAGE);
     }
     const available = Math.max(0, variant.stock - variant.reserved);
     if (available <= 0) {

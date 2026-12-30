@@ -82,22 +82,22 @@ export function renderOrderEmail(
     return {
       to: data.email,
       subject: `Order ${data.orderNumber} confirmed`,
-      text: `Hi ${data.customerName || "there"},\n\nWe received your payment of ${amount} for order ${data.orderNumber} (${data.itemCount} item(s)) placed on ${formatDateTime(data.createdAt)}. We will email you again when it ships.\n\n- shopGrade`,
-      html: `<div style="font-family:Arial,sans-serif;color:#14201a;line-height:1.5"><h2>Order confirmed</h2><p>Hi ${name},</p><p>We received your payment of <strong>${escapeHtml(amount)}</strong> for order <strong>${orderNumber}</strong> (${data.itemCount} item(s)) placed on ${when}.</p><p>We will email you again when it ships.</p><p>- shopGrade</p></div>`,
+      text: `Hi ${data.customerName || "there"},\n\nWe received your payment of ${amount} for order ${data.orderNumber} (${data.itemCount} item(s)) placed on ${formatDateTime(data.createdAt)}. We will email you again when it ships.\n\n- ShopGrade`,
+      html: `<div style="font-family:Arial,sans-serif;color:#14201a;line-height:1.5"><h2>Order confirmed</h2><p>Hi ${name},</p><p>We received your payment of <strong>${escapeHtml(amount)}</strong> for order <strong>${orderNumber}</strong> (${data.itemCount} item(s)) placed on ${when}.</p><p>We will email you again when it ships.</p><p>- ShopGrade</p></div>`,
     };
   }
   if (template === "order.cancelled") {
     return {
       to: data.email,
       subject: `Order ${data.orderNumber} cancelled`,
-      text: `Hi ${data.customerName || "there"},\n\nOrder ${data.orderNumber} was cancelled${safeReason ? `: ${data.reason}` : ""}. Reserved stock has been released. If a payment was captured, it will be refunded automatically.\n\n- shopGrade`,
-      html: `<div style="font-family:Arial,sans-serif;color:#14201a;line-height:1.5"><h2>Order cancelled</h2><p>Hi ${name},</p><p>Order <strong>${orderNumber}</strong> was cancelled${safeReason ? `: ${safeReason}` : ""}. Reserved stock has been released. If a payment was captured, it will be refunded automatically.</p><p>- shopGrade</p></div>`,
+      text: `Hi ${data.customerName || "there"},\n\nOrder ${data.orderNumber} was cancelled${safeReason ? `: ${data.reason}` : ""}. Reserved stock has been released. If a payment was captured, it will be refunded automatically.\n\n- ShopGrade`,
+      html: `<div style="font-family:Arial,sans-serif;color:#14201a;line-height:1.5"><h2>Order cancelled</h2><p>Hi ${name},</p><p>Order <strong>${orderNumber}</strong> was cancelled${safeReason ? `: ${safeReason}` : ""}. Reserved stock has been released. If a payment was captured, it will be refunded automatically.</p><p>- ShopGrade</p></div>`,
     };
   }
   return {
     to: data.email,
     subject: `Refund processed for order ${data.orderNumber}`,
-    text: `Hi ${data.customerName || "there"},\n\nA full refund of ${amount} for order ${data.orderNumber} has been processed. It may take 5-10 business days to appear on your statement.\n\n- shopGrade`,
-    html: `<div style="font-family:Arial,sans-serif;color:#14201a;line-height:1.5"><h2>Refund processed</h2><p>Hi ${name},</p><p>A full refund of <strong>${escapeHtml(amount)}</strong> for order <strong>${orderNumber}</strong> has been processed. It may take 5-10 business days to appear on your statement.</p><p>- shopGrade</p></div>`,
+    text: `Hi ${data.customerName || "there"},\n\nA full refund of ${amount} for order ${data.orderNumber} has been processed. It may take 5-10 business days to appear on your statement.\n\n- ShopGrade`,
+    html: `<div style="font-family:Arial,sans-serif;color:#14201a;line-height:1.5"><h2>Refund processed</h2><p>Hi ${name},</p><p>A full refund of <strong>${escapeHtml(amount)}</strong> for order <strong>${orderNumber}</strong> has been processed. It may take 5-10 business days to appear on your statement.</p><p>- ShopGrade</p></div>`,
   };
 }

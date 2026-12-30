@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -21,14 +21,20 @@ interface SessionUser {
 
 const NAV_LINKS = [
   { href: "/products", label: "Shop all" },
-  { href: "/products?sort=newest", label: "New in" },
+  { href: "/products?tag=deal", label: "Deals" },
+  { href: "/products?sort=newest", label: "New arrivals" },
   { href: "/products?category=electronics", label: "Electronics" },
   { href: "/products?category=fashion", label: "Fashion" },
+  { href: "/products?category=home-kitchen", label: "Home & Kitchen" },
 ];
 
 export function Header() {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [pathname]);
 
   const { data: user } = useQuery<SessionUser | null>({
     queryKey: ["me"],
@@ -56,41 +62,45 @@ export function Header() {
   return (
     <>
       <div className="bg-forest px-4 py-2 text-center text-xs font-medium tracking-[0.01em] text-cream/90">
-        Product source labels identify simulated and unverified catalog records
+        Free delivery on orders over ₹999 · Demo catalog with clearly simulated INR prices
       </div>
-      <header className="sticky top-0 z-40 bg-cream/90 backdrop-blur-xl">
-        <div className="mx-auto flex h-[72px] max-w-7xl items-center gap-3 px-4 sm:px-6 lg:gap-6 lg:px-8">
+      <header className="sticky top-0 z-40 border-b border-[#e6e1d6] bg-white/95 backdrop-blur-xl">
+        <div className="mx-auto flex h-[68px] max-w-7xl items-center gap-3 px-4 sm:px-6 lg:gap-5 lg:px-8">
           <Link
             href="/"
-            className="flex shrink-0 items-center gap-1 font-display text-[1.55rem] font-extrabold tracking-[-0.045em] text-ink"
-            aria-label="shopGrade home"
+            className="flex shrink-0 items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest focus-visible:ring-offset-2"
+            aria-label="ShopGrade home"
           >
-            shop
-            <span className="inline-flex items-center gap-1 text-moss">
-              Grade
-              <span className="inline-block h-2 w-2 rounded-full bg-lime ring-2 ring-forest" aria-hidden="true" />
+            <span
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-forest font-display text-lg font-extrabold text-lime"
+              aria-hidden="true"
+            >
+              S
+            </span>
+            <span className="font-display text-[1.55rem] font-extrabold leading-none tracking-[-0.045em] text-ink">
+              ShopGrade
             </span>
           </Link>
 
-          <nav aria-label="Primary" className="hidden items-center gap-1 lg:flex">
+          <nav aria-label="Primary" className="ml-2 hidden items-center gap-0.5 xl:flex">
             {NAV_LINKS.map((link) => (
               <Link
                 key={link.href}
                 href={link.href}
-                className="rounded-full px-3 py-2 text-sm font-medium text-ink/80 transition-colors hover:bg-sand hover:text-ink"
+                className="whitespace-nowrap rounded-lg px-2.5 py-2 text-sm font-medium text-ink/75 transition-colors hover:bg-cream hover:text-ink"
               >
                 {link.label}
               </Link>
             ))}
           </nav>
 
-          <SearchBar className="hidden min-w-0 flex-1 md:block" />
+          <SearchBar className="ml-auto hidden w-full max-w-md min-w-0 flex-1 md:block" />
 
-          <div className="ml-auto flex items-center gap-1 sm:gap-2">
+          <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
             {canManage ? (
               <Link
                 href="/admin"
-                className="hidden items-center gap-1.5 rounded-full px-3 py-2 text-sm font-medium text-ink/80 transition-colors hover:bg-sand hover:text-ink sm:inline-flex"
+                className="hidden items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-ink/75 transition-colors hover:bg-cream hover:text-ink sm:inline-flex"
               >
                 <ShieldCheck className="h-4 w-4" aria-hidden="true" />
                 Admin
@@ -99,7 +109,7 @@ export function Header() {
             {user ? (
               <Link
                 href="/account"
-                className="hidden items-center gap-1.5 rounded-full px-3 py-2 text-sm font-medium text-ink/80 transition-colors hover:bg-sand hover:text-ink sm:inline-flex"
+                className="hidden items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-ink/75 transition-colors hover:bg-cream hover:text-ink sm:inline-flex"
               >
                 <UserRound className="h-4 w-4" aria-hidden="true" />
                 {user.name.split(" ")[0]}
@@ -107,7 +117,7 @@ export function Header() {
             ) : (
               <Link
                 href="/login"
-                className="hidden items-center gap-1.5 rounded-full px-3 py-2 text-sm font-medium text-ink/80 transition-colors hover:bg-sand hover:text-ink sm:inline-flex"
+                className="hidden items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-ink/75 transition-colors hover:bg-cream hover:text-ink sm:inline-flex"
               >
                 <LogIn className="h-4 w-4" aria-hidden="true" />
                 Sign in
@@ -116,15 +126,17 @@ export function Header() {
 
             <Link
               href="/cart"
-              aria-label={`Cart with ${itemCount} item${itemCount === 1 ? "" : "s"}`}
-              className="relative inline-flex h-11 w-11 items-center justify-center rounded-full text-ink transition-colors hover:bg-sand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest"
+              aria-label={`Bag with ${itemCount} item${itemCount === 1 ? "" : "s"}`}
+              className="relative inline-flex h-10 items-center gap-2 rounded-xl border border-[#e6e1d6] bg-white px-3 text-sm font-bold text-ink transition-colors hover:bg-cream focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest"
             >
-              <ShoppingBag className="h-5 w-5" aria-hidden="true" />
-              {itemCount > 0 ? (
-                <span className="absolute -right-0.5 -top-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-forest px-1 text-[11px] font-bold text-lime">
-                  {itemCount > 99 ? "99+" : itemCount}
-                </span>
-              ) : null}
+              <ShoppingBag className="h-[18px] w-[18px]" aria-hidden="true" />
+              <span className="hidden sm:inline">Bag</span>
+              <span
+                aria-live="polite"
+                className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-forest px-1.5 text-[11px] font-bold text-lime"
+              >
+                {itemCount > 99 ? "99+" : itemCount}
+              </span>
             </Link>
 
             <Dialog.Root open={mobileOpen} onOpenChange={setMobileOpen}>
@@ -132,17 +144,17 @@ export function Header() {
                 <button
                   type="button"
                   aria-label="Open menu"
-                  className="inline-flex h-11 w-11 items-center justify-center rounded-full text-ink transition-colors hover:bg-sand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest lg:hidden"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#e6e1d6] bg-white text-ink transition-colors hover:bg-cream focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest xl:hidden"
                 >
                   <Menu className="h-5 w-5" aria-hidden="true" />
                 </button>
               </Dialog.Trigger>
               <Dialog.Portal>
                 <Dialog.Overlay className="fixed inset-0 z-50 bg-ink/40 backdrop-blur-sm" />
-                <Dialog.Content className="fixed right-0 top-0 z-50 flex h-full w-[88%] max-w-sm flex-col gap-6 rounded-l-[32px] bg-cream p-6 shadow-soft">
+                <Dialog.Content className="fixed right-0 top-0 z-50 flex h-full w-[88%] max-w-sm flex-col gap-6 rounded-l-3xl bg-white p-6 shadow-soft">
                   <div className="flex items-center justify-between">
                     <Dialog.Title className="font-display text-xl font-bold tracking-[-0.03em]">
-                      Menu
+                      ShopGrade
                     </Dialog.Title>
                     <Dialog.Description className="sr-only">
                       Site navigation and account links
@@ -151,20 +163,19 @@ export function Header() {
                       <button
                         type="button"
                         aria-label="Close menu"
-                        className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-white text-ink transition-colors hover:bg-sand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest"
+                        className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-cream text-ink transition-colors hover:bg-sand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest"
                       >
                         <X className="h-5 w-5" aria-hidden="true" />
                       </button>
                     </Dialog.Close>
                   </div>
-                  <SearchBar />
-                  <nav aria-label="Mobile" className="flex flex-col gap-1">
+                  <nav aria-label="Mobile" className="flex flex-col gap-0.5">
                     {NAV_LINKS.map((link) => (
                       <Link
                         key={link.href}
                         href={link.href}
                         onClick={() => setMobileOpen(false)}
-                        className="rounded-2xl px-4 py-3 text-base font-semibold text-ink transition-colors hover:bg-sand"
+                        className="rounded-xl px-4 py-3 text-base font-semibold text-ink transition-colors hover:bg-cream"
                       >
                         {link.label}
                       </Link>
@@ -180,6 +191,13 @@ export function Header() {
                         >
                           My account
                         </Link>
+                        <Link
+                          href="/cart"
+                          onClick={() => setMobileOpen(false)}
+                          className={buttonStyles({ variant: "secondary", className: "w-full" })}
+                        >
+                          View bag ({itemCount})
+                        </Link>
                         {canManage ? (
                           <Link
                             href="/admin"
@@ -193,7 +211,7 @@ export function Header() {
                     ) : (
                       <>
                         <Link
-                          href={`/login?next=${encodeURIComponent(pathname)}`}
+                          href={`/login?next=${encodeURIComponent(pathname === "/" ? "/account" : pathname)}`}
                           onClick={() => setMobileOpen(false)}
                           className={buttonStyles({ variant: "primary", className: "w-full" })}
                         >
@@ -214,7 +232,7 @@ export function Header() {
             </Dialog.Root>
           </div>
         </div>
-        <div className="px-4 pb-3 md:hidden">
+        <div className="px-4 pb-3 sm:px-6 md:hidden">
           <SearchBar />
         </div>
       </header>

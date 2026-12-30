@@ -1,411 +1,12 @@
 import "dotenv/config";
-import { PrismaClient, type Prisma, type ProductStatus } from "@prisma/client";
+import { PrismaClient } from "@prisma/client";
 import { hashPassword } from "../src/lib/auth/password";
-import { isMeiliConfigured } from "../src/lib/env";
 import { assertSafeSeedTarget } from "../src/lib/catalog/seed-safety";
+import { closeRedis } from "../src/lib/redis";
+import { importDemoCatalog } from "./lib/catalog-import";
+import { syncSearchIndex } from "./lib/search-sync";
 
 const prisma = new PrismaClient();
-
-interface CategorySeed {
-  name: string;
-  slug: string;
-  description: string;
-  items: string[];
-  variants: string[];
-  minPrice: number;
-  maxPrice: number;
-  warranty: string;
-}
-
-const CATEGORIES: CategorySeed[] = [
-  {
-    name: "Electronics",
-    slug: "electronics",
-    description: "Audio, smart home and everyday gadgets that just work.",
-    items: [
-      "Wireless Noise-Cancelling Headphones",
-      "True Wireless Earbuds",
-      "Bluetooth Party Speaker",
-      "Smart Watch",
-      "Portable Power Bank",
-      "4K Streaming Stick",
-      "Mirrorless Camera Kit",
-      "LED Desk Lamp with Charger",
-    ],
-    variants: ["Midnight Black", "Cloud White", "Graphite", "Ocean Blue"],
-    minPrice: 1499,
-    maxPrice: 24999,
-    warranty: "1 year manufacturer warranty",
-  },
-  {
-    name: "Mobiles & Accessories",
-    slug: "mobiles-accessories",
-    description: "Cases, chargers, cables and accessories built for daily use.",
-    items: [
-      "MagSafe Phone Case",
-      "65W GaN Fast Charger",
-      "Braided USB-C Cable",
-      "Tempered Glass Screen Guard",
-      "Car Phone Mount",
-      "Phone Ring Holder",
-      "Wireless Charging Pad",
-      "Tablet Flip Cover",
-    ],
-    variants: ["Standard", "Pro", "Ultra"],
-    minPrice: 299,
-    maxPrice: 4999,
-    warranty: "6 month replacement warranty",
-  },
-  {
-    name: "Computers & Laptops",
-    slug: "computers-laptops",
-    description: "Reliable computing gear for work, study and play.",
-    items: [
-      "Mechanical Keyboard",
-      "Wireless Ergonomic Mouse",
-      "27-inch QHD Monitor",
-      "USB-C Docking Station",
-      "Laptop Sleeve",
-      "Noise-Cancelling Headset",
-      "Aluminium Laptop Stand",
-      "Portable SSD",
-    ],
-    variants: ["Space Grey", "Silver", "Midnight"],
-    minPrice: 799,
-    maxPrice: 34999,
-    warranty: "1 year manufacturer warranty",
-  },
-  {
-    name: "Home & Kitchen",
-    slug: "home-kitchen",
-    description: "Cookware, storage and small appliances for a calmer home.",
-    items: [
-      "Cast Iron Skillet",
-      "Airtight Storage Jar Set",
-      "Electric Kettle",
-      "Ceramic Dinner Set",
-      "Pour-Over Coffee Maker",
-      "Insulated Lunch Box",
-      "Non-Stick Tawa",
-      "Bamboo Chopping Board",
-    ],
-    variants: ["1 L", "1.5 L", "2 L", "Family"],
-    minPrice: 349,
-    maxPrice: 8999,
-    warranty: "1 year appliance warranty",
-  },
-  {
-    name: "Furniture",
-    slug: "furniture",
-    description: "Solid, easy-to-assemble pieces for every room.",
-    items: [
-      "Oak Study Desk",
-      "Ergonomic Mesh Chair",
-      "3-Seater Fabric Sofa",
-      "Bedside Table",
-      "Bookshelf with Doors",
-      "Shoe Rack",
-      "Coffee Table",
-      "Floor Lamp",
-    ],
-    variants: ["Natural Oak", "Walnut", "Charcoal"],
-    minPrice: 2499,
-    maxPrice: 42999,
-    warranty: "2 year frame warranty",
-  },
-  {
-    name: "Fashion",
-    slug: "fashion",
-    description: "Wardrobe staples in breathable, durable fabrics.",
-    items: [
-      "Oversized Cotton T-Shirt",
-      "Linen Casual Shirt",
-      "Relaxed Fit Jeans",
-      "Merino Wool Sweater",
-      "Everyday Tote Bag",
-      "Canvas Sneakers",
-      "Pleated Midi Skirt",
-      "Denim Jacket",
-    ],
-    variants: ["Small", "Medium", "Large", "X-Large"],
-    minPrice: 599,
-    maxPrice: 4999,
-    warranty: "30 day size exchange",
-  },
-  {
-    name: "Footwear",
-    slug: "footwear",
-    description: "Cushioned, supportive footwear for work and weekends.",
-    items: [
-      "Running Shoes",
-      "Leather Derby Shoes",
-      "Everyday Slides",
-      "Cushioned Walking Sneakers",
-      "Chelsea Boots",
-      "Sports Sandals",
-      "Ballet Flats",
-      "Trail Hiking Shoes",
-    ],
-    variants: ["UK 6", "UK 7", "UK 8", "UK 9", "UK 10"],
-    minPrice: 899,
-    maxPrice: 7999,
-    warranty: "90 day sole warranty",
-  },
-  {
-    name: "Beauty & Personal Care",
-    slug: "beauty-personal-care",
-    description: "Dermat-tested skincare, haircare and grooming essentials.",
-    items: [
-      "Vitamin C Face Serum",
-      "Ceramide Moisturiser",
-      "Gentle Foaming Cleanser",
-      "Argan Hair Oil",
-      "Mineral Sunscreen SPF 50",
-      "Beard Trimmer",
-      "Body Lotion",
-      "Lip Balm Trio",
-    ],
-    variants: ["30 ml", "50 ml", "100 ml"],
-    minPrice: 199,
-    maxPrice: 2499,
-    warranty: "Dermatologist tested",
-  },
-  {
-    name: "Sports & Fitness",
-    slug: "sports-fitness",
-    description: "Gear that helps you move, lift and recover.",
-    items: [
-      "Anti-Slip Yoga Mat",
-      "Adjustable Dumbbell Set",
-      "Resistance Band Kit",
-      "Insulated Sports Bottle",
-      "Cricket Bat",
-      "Badminton Racket",
-      "Skipping Rope",
-      "Foam Roller",
-    ],
-    variants: ["Standard", "Pro", "Competition"],
-    minPrice: 299,
-    maxPrice: 9999,
-    warranty: "6 month warranty",
-  },
-  {
-    name: "Toys & Games",
-    slug: "toys-games",
-    description: "Creative, safe and screen-free fun for all ages.",
-    items: [
-      "Wooden Building Blocks",
-      "Strategy Board Game",
-      "Remote Control Car",
-      "STEM Robotics Kit",
-      "Jigsaw Puzzle 1000 Pieces",
-      "Plush Bear",
-      "Magnetic Tiles Set",
-      "Art Colouring Kit",
-    ],
-    variants: ["Starter", "Classic", "Deluxe"],
-    minPrice: 299,
-    maxPrice: 4999,
-    warranty: "Non-toxic materials certified",
-  },
-  {
-    name: "Baby Care",
-    slug: "baby-care",
-    description: "Soft, gentle and practical essentials for little ones.",
-    items: [
-      "Organic Cotton Onesies",
-      "Baby Feeding Bottle",
-      "Diaper Changing Mat",
-      "Baby Bath Tub",
-      "Muslin Swaddle Wraps",
-      "Silicon Teether Set",
-      "Baby Monitor",
-      "Stroller Organiser",
-    ],
-    variants: ["0-3 months", "3-6 months", "6-12 months"],
-    minPrice: 249,
-    maxPrice: 7999,
-    warranty: "BPA-free and baby-safe",
-  },
-  {
-    name: "Books & Stationery",
-    slug: "books-stationery",
-    description: "Notebooks, pens and reads worth keeping.",
-    items: [
-      "Dotted Hardbound Notebook",
-      "Gel Pen Set",
-      "Weekly Desk Planner",
-      "Fountain Pen",
-      "Watercolour Sketchbook",
-      "Bestselling Fiction Paperback",
-      "Business Strategy Hardback",
-      "Sticky Notes Bundle",
-    ],
-    variants: ["A5", "A4", "B6"],
-    minPrice: 99,
-    maxPrice: 1499,
-    warranty: "Acid-free paper",
-  },
-  {
-    name: "Grocery",
-    slug: "grocery",
-    description: "Pantry staples and everyday essentials, freshly sourced.",
-    items: [
-      "Cold-Pressed Groundnut Oil",
-      "Single-Origin Coffee Beans",
-      "Assam CTC Tea",
-      "Basmati Rice",
-      "Roasted Almonds",
-      "Organic Honey",
-      "Whole Wheat Atta",
-      "Dark Chocolate Bar",
-    ],
-    variants: ["250 g", "500 g", "1 kg"],
-    minPrice: 99,
-    maxPrice: 1299,
-    warranty: "FSSAI certified",
-  },
-  {
-    name: "Health & Wellness",
-    slug: "health-wellness",
-    description: "Supplements and devices to support everyday wellbeing.",
-    items: [
-      "Whey Protein Powder",
-      "Multivitamin Tablets",
-      "Digital BP Monitor",
-      "Pulse Oximeter",
-      "Electric Heating Pad",
-      "Omega-3 Capsules",
-      "Herbal Green Tea",
-      "Posture Corrector",
-    ],
-    variants: ["30 servings", "60 servings", "90 servings"],
-    minPrice: 299,
-    maxPrice: 4999,
-    warranty: "Lab tested",
-  },
-  {
-    name: "Automotive",
-    slug: "automotive",
-    description: "Car and bike care for Indian roads.",
-    items: [
-      "Microfibre Car Cleaning Cloth",
-      "Portable Tyre Inflator",
-      "Car Vacuum Cleaner",
-      "Magnetic Phone Holder",
-      "Emergency Roadside Kit",
-      "Car Perfume Diffuser",
-      "Helmet Cleaning Kit",
-      "Windshield Sunshade",
-    ],
-    variants: ["Standard", "Premium"],
-    minPrice: 199,
-    maxPrice: 4999,
-    warranty: "1 year warranty",
-  },
-  {
-    name: "Pet Supplies",
-    slug: "pet-supplies",
-    description: "Food, toys and comfort for cats and dogs.",
-    items: [
-      "Orthopedic Dog Bed",
-      "Grain-Free Dog Food",
-      "Cat Scratching Post",
-      "Slow Feeder Bowl",
-      "Retractable Leash",
-      "Cat Litter Tray",
-      "Interactive Treat Toy",
-      "Pet Grooming Brush",
-    ],
-    variants: ["Small", "Medium", "Large"],
-    minPrice: 199,
-    maxPrice: 6999,
-    warranty: "Vet approved",
-  },
-];
-
-const BRANDS = [
-  "Aurelia",
-  "Northwind",
-  "Klyra",
-  "Vestara",
-  "Optiva",
-  "Lumen & Co",
-  "Terrabloom",
-  "Zephyr",
-  "Craftora",
-  "Nimbus",
-  "Vireo",
-  "Halcyon",
-  "Mosswood",
-  "Quanta",
-  "Solace",
-  "Brevio",
-  "Fable",
-  "Kestrel",
-  "Orivo",
-  "Palladium",
-  "Verve",
-  "Wovenly",
-  "Yuvara",
-  "Zenova",
-];
-
-const SERIES = [
-  "Series 3",
-  "Series 5",
-  "Series 7",
-  "Pro",
-  "Pro Max",
-  "Lite",
-  "Plus",
-  "Air",
-  "Neo",
-  "Prime",
-  "Classic",
-  "Studio",
-  "Everyday",
-  "Edge",
-  "Essential",
-  "Signature",
-];
-
-function mulberry32(seed: number): () => number {
-  let state = seed >>> 0;
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = state;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-const rand = mulberry32(20261229);
-const randInt = (min: number, max: number): number =>
-  Math.floor(rand() * (max - min + 1)) + min;
-const pick = <T,>(values: readonly T[]): T =>
-  values[Math.floor(rand() * values.length)] as T;
-
-function slugPart(value: string): string {
-  return value
-    .toLowerCase()
-    .replace(/&/g, "and")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-}
-
-function roundRupee(value: number): number {
-  return Math.max(1, Math.round(value));
-}
-
-function chunk<T>(values: T[], size: number): T[][] {
-  const result: T[][] = [];
-  for (let index = 0; index < values.length; index += size) {
-    result.push(values.slice(index, index + size));
-  }
-  return result;
-}
 
 async function seedUsers() {
   const adminPassword = process.env.SEED_ADMIN_PASSWORD || "ShopGrade#2026";
@@ -504,221 +105,52 @@ async function seedUsers() {
   return { adminPassword, demoPassword };
 }
 
-async function seedCategories(): Promise<Map<string, { id: string; seed: CategorySeed }>> {
-  const map = new Map<string, { id: string; seed: CategorySeed }>();
-  for (const [index, seed] of CATEGORIES.entries()) {
-    const id = `sgcat${String(index + 1).padStart(2, "0")}`;
-    const category = await prisma.category.upsert({
-      where: { slug: seed.slug },
-      update: { name: seed.name, description: seed.description },
-      create: { id, name: seed.name, slug: seed.slug, description: seed.description },
-    });
-    map.set(seed.slug, { id: category.id, seed });
-  }
-  return map;
-}
-
-interface SeedSummary {
-  products: number;
-  variants: number;
-  images: number;
-}
-
-async function seedCatalog(
-  count: number,
-  categories: Map<string, { id: string; seed: CategorySeed }>,
-): Promise<SeedSummary> {
-  const existing = await prisma.product.count();
-  if (existing > 0 && process.env.SEED_FORCE !== "true") {
-    console.log(`Catalog already has ${existing} products; skipping product generation (set SEED_FORCE=true to add more).`);
-    return { products: 0, variants: 0, images: 0 };
-  }
-
-  const seedStart = new Date("2026-12-20T12:00:00.000Z").getTime();
-  let variantCounter = 0;
-  let imageCounter = 0;
-  const summary: SeedSummary = { products: 0, variants: 0, images: 0 };
-
-  const categoryList = CATEGORIES.map((seed) => {
-    const entry = categories.get(seed.slug);
-    if (!entry) throw new Error(`Category ${seed.slug} was not created`);
-    return { id: entry.id, seed };
-  });
-
-  for (let batchStart = 0; batchStart < count; batchStart += 400) {
-    const batchEnd = Math.min(count, batchStart + 400);
-    const products: Prisma.ProductCreateManyInput[] = [];
-    const variants: Prisma.ProductVariantCreateManyInput[] = [];
-    const images: Prisma.ProductImageCreateManyInput[] = [];
-
-    for (let index = batchStart; index < batchEnd; index += 1) {
-      const category = categoryList[index % categoryList.length]!;
-      const categorySeed = category.seed;
-      const brand = pick(BRANDS);
-      const item = categorySeed.items[(Math.floor(index / categoryList.length) + randInt(0, categorySeed.items.length - 1)) % categorySeed.items.length]!;
-      const series = pick(SERIES);
-      const productId = `sgprod${String(index + 1).padStart(8, "0")}`;
-      const name = `${brand} ${item} ${series}`.replace(/\s+/g, " ").trim();
-      const slug = `${slugPart(brand)}-${slugPart(item)}-${slugPart(series)}-${index + 1}`.slice(0, 120);
-
-      const roll = rand();
-      const status: ProductStatus = roll < 0.955 ? "ACTIVE" : roll < 0.985 ? "DRAFT" : "ARCHIVED";
-
-      const span = categorySeed.maxPrice - categorySeed.minPrice;
-      const rawPrice = categorySeed.minPrice + Math.round((rand() * span) / 10) * 10;
-      const priceRupees = roundRupee(rawPrice) + (rand() < 0.45 ? 0.99 : 0);
-      const basePrice = Number(priceRupees.toFixed(2));
-
-      const createdAt = new Date(seedStart - randInt(0, 180) * 86_400_000);
-      const rating = "0";
-      const reviewCount = 0;
-
-      const variantCount = 1 + (rand() < 0.45 ? 1 : 0) + (rand() < 0.2 ? 1 : 0);
-      const optionPool = [...categorySeed.variants];
-      const chosenOptions: string[] = [];
-      for (let v = 0; v < variantCount && optionPool.length > 0; v += 1) {
-        const [option] = optionPool.splice(randInt(0, optionPool.length - 1), 1);
-        if (option) chosenOptions.push(option);
-      }
-      if (chosenOptions.length === 0) chosenOptions.push("Default");
-
-      let defaultSku = "";
-      for (let v = 0; v < chosenOptions.length; v += 1) {
-        variantCounter += 1;
-        const variantId = `sgvar${String(variantCounter).padStart(8, "0")}`;
-        const optionName = chosenOptions[v]!;
-        const variantName = chosenOptions.length === 1 ? "Default" : optionName;
-        const variantPrice =
-          v === 0
-            ? basePrice
-            : Number((Math.round(basePrice + (100 + randInt(0, 8) * 50) * v)).toFixed(2));
-        const sku = `SG${String((index % 16) + 1).padStart(2, "0")}${String(index + 1).padStart(6, "0")}V${v + 1}`;
-        if (v === 0) defaultSku = sku;
-        const stockRoll = rand();
-        const stock = stockRoll < 0.04 ? 0 : stockRoll < 0.12 ? randInt(1, 8) : randInt(12, 240);
-        variants.push({
-          id: variantId,
-          productId,
-          sku,
-          name: variantName,
-          attributes: chosenOptions.length > 1 ? { Option: optionName } : {},
-          price: variantPrice.toFixed(2),
-          compareAtPrice: null,
-          stock,
-          reserved: 0,
-          weightGrams: randInt(120, 3200),
-          isActive: true,
-          createdAt,
-          updatedAt: createdAt,
-        });
-      }
-
-      const imageCount = rand() < 0.35 ? 2 : 1;
-      for (let n = 0; n < imageCount; n += 1) {
-        imageCounter += 1;
-        images.push({
-          id: `sgimg${String(imageCounter).padStart(8, "0")}`,
-          productId,
-          url: `https://picsum.photos/seed/${slug}-${n + 1}/800/800`,
-          alt: `${name} — view ${n + 1}`,
-          status: "READY",
-          width: 800,
-          height: 800,
-          position: n,
-          createdAt,
-          updatedAt: createdAt,
-        });
-      }
-
-      products.push({
-        id: productId,
-        name,
-        slug,
-        description: `Synthetic sample listing for ${categorySeed.name}. Replace with the authoritative supplier description before offering this item for sale.`,
-        brand,
-        status,
-        catalogSource: "DEMO",
-        categoryId: category.id,
-        sellerId: index % 3 === 0 ? "sguserseller001" : null,
-        basePrice: basePrice.toFixed(2),
-        currency: "INR",
-        rating,
-        reviewCount,
-        tags: [],
-        specs: {
-          Brand: brand,
-          SKU: defaultSku,
-          Category: categorySeed.name,
-        },
-        createdAt,
-        updatedAt: createdAt,
-      });
-    }
-
-    await prisma.$transaction([
-      prisma.product.createMany({ data: products, skipDuplicates: true }),
-      prisma.productVariant.createMany({ data: variants, skipDuplicates: true }),
-      prisma.productImage.createMany({ data: images, skipDuplicates: true }),
-    ]);
-
-    summary.products += products.length;
-    summary.variants += variants.length;
-    summary.images += images.length;
-    process.stdout.write(
-      `\rSeeded ${summary.products}/${count} products (${summary.variants} variants, ${summary.images} images)`,
-    );
-  }
-  process.stdout.write("\n");
-  return summary;
-}
-
-async function syncSearchIndex(): Promise<void> {
-  if (!isMeiliConfigured()) {
-    console.log("MEILISEARCH_URL not set; skipping search index sync (PostgreSQL full-text fallback is active).");
-    return;
-  }
-  try {
-    const { ensureProductsIndex, syncProductsToSearch } = await import("../src/lib/search/meili");
-    await ensureProductsIndex();
-    const rows = await prisma.product.findMany({
-      where: { status: "ACTIVE" },
-      select: { id: true },
-      orderBy: { createdAt: "asc" },
-    });
-    let synced = 0;
-    for (const ids of chunk(rows.map((row) => row.id), 500)) {
-      synced += await syncProductsToSearch(ids);
-    }
-    console.log(`Meilisearch index synced with ${synced} active products.`);
-  } catch (error) {
-    console.warn(
-      "Meilisearch sync failed; storefront will use PostgreSQL fallback until the next sync:",
-      error instanceof Error ? error.message : String(error),
-    );
-  }
-}
-
 async function main(): Promise<void> {
   assertSafeSeedTarget();
-  const productCount = Math.max(100, Number(process.env.SEED_PRODUCTS || 12000));
   const startedAt = Date.now();
-  console.log("Seeding shopGrade…");
+  console.log("Seeding ShopGrade…");
 
   const credentials = await seedUsers();
-  const categories = await seedCategories();
-  const summary = await seedCatalog(productCount, categories);
-  await syncSearchIndex();
+  const summary = await importDemoCatalog(prisma, {
+    datasetPath: process.env.SEED_DATASET_PATH || undefined,
+    refresh: process.env.SEED_REFRESH !== "false",
+    cleanupLegacy: process.env.SEED_CLEANUP_LEGACY !== "false",
+  });
+  const search = await syncSearchIndex(prisma, { reset: true });
 
-  const [productTotal, variantTotal, activeTotal] = await Promise.all([
+  const [productTotal, variantTotal, activeTotal, demoActive] = await Promise.all([
     prisma.product.count(),
     prisma.productVariant.count(),
     prisma.product.count({ where: { status: "ACTIVE" } }),
+    prisma.product.count({ where: { status: "ACTIVE", catalogSource: "DEMO" } }),
   ]);
 
   console.log("");
-  console.log(`Catalog: ${productTotal.toLocaleString("en-IN")} products (${activeTotal.toLocaleString("en-IN")} active), ${variantTotal.toLocaleString("en-IN")} variants`);
-  console.log(`Created in this run: ${summary.products.toLocaleString("en-IN")} products, ${summary.variants.toLocaleString("en-IN")} variants, ${summary.images.toLocaleString("en-IN")} images`);
-  console.log("Catalog source: generated simulation only; names, descriptions, prices, stock, and images are not supplier data.");
+  console.log(
+    `Catalog: ${productTotal.toLocaleString("en-IN")} products (${activeTotal.toLocaleString("en-IN")} active, ${demoActive.toLocaleString("en-IN")} active dataset-backed DEMO listings), ${variantTotal.toLocaleString("en-IN")} variants`,
+  );
+  console.log(
+    `Dataset: ${summary.datasetProducts.toLocaleString("en-IN")} real products across ${summary.categories} categories from a documented public dataset`,
+  );
+  console.log(
+    `Imported this run: ${summary.productsCreated.toLocaleString("en-IN")} products, ${summary.variantsCreated.toLocaleString("en-IN")} variants, ${summary.imagesCreated.toLocaleString("en-IN")} images (${summary.referencedKept} order-referenced products refreshed in place)`,
+  );
+  if (summary.staleRemoved > 0 || summary.staleArchived > 0) {
+    console.log(
+      `Stale dataset rows removed from the previous import: ${summary.staleRemoved} deleted, ${summary.staleArchived} archived`,
+    );
+  }
+  if (summary.legacyDeleted > 0 || summary.legacyArchived > 0) {
+    console.log(
+      `Legacy synthetic catalog cleaned: ${summary.legacyDeleted.toLocaleString("en-IN")} removed, ${summary.legacyArchived} order-referenced rows archived`,
+    );
+  }
+  console.log(
+    `Search index: ${search ? `${search.synced.toLocaleString("en-IN")} active products synced` : "skipped"}`,
+  );
+  console.log(
+    "Catalog source: real product names, brands, descriptions and imagery from documented public datasets; prices, discounts, ratings, reviews and stock are simulated in INR for this demo and are not supplier-authoritative.",
+  );
   console.log("Local demo accounts:");
   console.log(`  Admin    admin@shopgrade.local    / ${credentials.adminPassword}`);
   console.log(`  Seller   seller@shopgrade.local   / ${credentials.demoPassword}`);
@@ -732,5 +164,6 @@ main()
     process.exitCode = 1;
   })
   .finally(async () => {
+    await closeRedis().catch(() => undefined);
     await prisma.$disconnect();
   });

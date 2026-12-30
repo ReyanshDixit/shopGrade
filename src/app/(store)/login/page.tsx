@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Sign in",
-  description: "Sign in to shopGrade to check out faster and track your orders.",
+  description: "Sign in to ShopGrade to check out faster and track your orders.",
 };
 
 const ERROR_MESSAGES: Record<string, string> = {

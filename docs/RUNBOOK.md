@@ -1,6 +1,6 @@
-# shopGrade runbook
+# ShopGrade runbook
 
-Operational procedures for running shopGrade in development, staging and production-like environments.
+Operational procedures for running ShopGrade in development, staging and production-like environments.
 
 ## 1. Local development
 
@@ -83,7 +83,7 @@ All variables are validated in `src/lib/env.ts`. Missing optional integrations d
 | `LOG_LEVEL`, `OTEL_SERVICE_NAME`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `SENTRY_DSN` | no | Observability exporters |
 | `WORKER_CONCURRENCY`, `WORKER_RATE_LIMIT_MAX`, `WORKER_RATE_LIMIT_DURATION_MS` | no | Defaults 5, 100, 1000 |
 | `RESERVATION_TTL_MINUTES`, `OUTBOX_POLL_INTERVAL_MS`, `RESERVATION_SWEEP_INTERVAL_MS` | no | Defaults 35, 10000, 60000 |
-| `SEED_PRODUCTS`, `SEED_ADMIN_PASSWORD`, `SEED_DEMO_PASSWORD`, `SEED_FORCE` | seed only | Dev-only seed controls |
+| `SEED_REFRESH`, `SEED_CLEANUP_LEGACY`, `SEED_DATASET_PATH`, `SEED_ADMIN_PASSWORD`, `SEED_DEMO_PASSWORD` | seed/catalog import only | Dev-only seed and catalog import controls |
 
 ## 3. Production deployment checklist
 
@@ -143,7 +143,7 @@ Migrations are forward-only SQL files under `prisma/migrations`. For production,
 
 ### Seed / reseed
 
-`pnpm db:seed` is idempotent for users and skips catalog generation when products already exist. `SEED_FORCE=true` re-runs the deterministic generator using fixed IDs and `skipDuplicates`, which fills in missing seed rows without deleting existing ones. For a clean catalog, reset a disposable database. Never run the seed against production customer data.
+`pnpm db:seed` is idempotent: it upserts demo users and addresses, then imports the committed dataset (`data/catalog/shopgrade-demo-catalog.json`) using deterministic ids (`sgc…`), refreshes non-order-referenced rows in place, removes stale dataset rows (archiving order-referenced ones), cleans legacy synthetic `sgprod*` rows and empty legacy categories, purges Redis catalog caches and resets the Meilisearch index. `pnpm catalog:import` runs the catalog part only (`--no-refresh` keeps existing rows and only adds missing ones; `--no-cleanup` skips stale/legacy cleanup). Both refuse production and non-local database hosts unless `SEED_ALLOW_REMOTE_DATABASE=true` is set. For a clean catalog, reset a disposable database. Never run the seed against production customer data.
 
 ### Stripe webhook retries
 

@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { ChevronRight, Star } from "lucide-react";
+import { ChevronRight, Info } from "lucide-react";
 import { ProductGallery } from "@/components/store/product-gallery";
 import { AddToCart } from "@/components/store/add-to-cart";
 import { ProductCard } from "@/components/store/product-card";
-import { Badge } from "@/components/ui/badge";
+import { RatingStars } from "@/components/store/rating-stars";
+import { catalogSourceLabel } from "@/lib/catalog/source";
 import {
   getProductBySlug,
   getRelatedProducts,
@@ -65,11 +66,13 @@ export default async function ProductDetailPage({
   if (!product) notFound();
   const related = await loadRelated(product);
   const specEntries = Object.entries(product.specs);
-  const rating = Number(product.rating);
 
   return (
     <div className="mx-auto max-w-7xl px-4 pt-6 sm:px-6 lg:px-8">
-      <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1 text-xs font-medium text-muted">
+      <nav
+        aria-label="Breadcrumb"
+        className="flex flex-wrap items-center gap-1 text-xs font-medium text-muted"
+      >
         <Link href="/" className="hover:text-ink">
           Home
         </Link>
@@ -88,48 +91,36 @@ export default async function ProductDetailPage({
         <span className="truncate text-ink">{product.name}</span>
       </nav>
 
-      <div className="mt-6 grid items-start gap-10 lg:grid-cols-[1.05fr_1fr] lg:gap-16">
-        <ProductGallery images={product.images} name={product.name} />
+      <div className="mt-6 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-12">
+        <div className="lg:sticky lg:top-28">
+          <ProductGallery images={product.images} name={product.name} />
+        </div>
 
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-5">
           <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge tone="green">{product.brand}</Badge>
-              <Badge tone="neutral">{product.category.name}</Badge>
-              <Badge tone={product.catalogSource === "SUPPLIER" ? "green" : "amber"}>
-                {product.catalogSource === "DEMO"
-                  ? "Simulation: not real catalog data"
-                  : product.catalogSource === "SUPPLIER"
-                    ? "Supplier feed"
-                    : "Unverified catalog"}
-              </Badge>
-              {product.tags.slice(0, 3).map((tag) => (
-                <Link key={tag} href={`/products?tag=${encodeURIComponent(tag)}`}>
-                  <Badge tone="lime">#{tag}</Badge>
-                </Link>
-              ))}
+            <div className="flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-[0.08em]">
+              <Link
+                href={`/products?brand=${encodeURIComponent(product.brand)}`}
+                className="text-moss hover:underline"
+              >
+                {product.brand}
+              </Link>
+              <span className="text-muted/50" aria-hidden="true">
+                /
+              </span>
+              <Link
+                href={`/products?category=${encodeURIComponent(product.category.slug)}`}
+                className="text-muted hover:text-ink"
+              >
+                {product.category.name}
+              </Link>
             </div>
-            <h1 className="mt-4 font-display text-3xl font-extrabold leading-[1.05] tracking-[-0.04em] sm:text-4xl lg:text-[2.75rem]">
+            <h1 className="mt-3 font-display text-3xl font-extrabold leading-[1.08] tracking-[-0.04em] sm:text-4xl">
               {product.name}
             </h1>
-            <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
-              {product.reviewCount > 0 ? (
-                <>
-                  <span className="inline-flex items-center gap-1 font-semibold text-ink">
-                    <Star className="h-4 w-4 fill-[#e7a93b] text-[#e7a93b]" aria-hidden="true" />
-                    {rating.toFixed(1)}
-                  </span>
-                  <span className="text-muted">
-                    {product.reviewCount.toLocaleString("en-IN")} ratings
-                  </span>
-                </>
-              ) : null}
-              <span className="text-muted">·</span>
-              {product.catalogSource !== "SUPPLIER" ? (
-                <span className="font-semibold text-muted">
-                  Inventory not verified
-                </span>
-              ) : product.inStock ? (
+            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+              <RatingStars rating={product.rating} reviewCount={product.reviewCount} size="md" />
+              {product.inStock ? (
                 <span className="font-semibold text-moss">
                   In stock ({product.totalAvailable} available)
                 </span>
@@ -137,15 +128,42 @@ export default async function ProductDetailPage({
                 <span className="font-semibold text-berry">Out of stock</span>
               )}
             </div>
+            {product.tags.length > 0 ? (
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {product.tags.slice(0, 4).map((tag) => (
+                  <Link
+                    key={tag}
+                    href={`/products?tag=${encodeURIComponent(tag)}`}
+                    className="rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-ink/75 shadow-[inset_0_0_0_1px_#e6e1d6] transition-colors hover:bg-cream"
+                  >
+                    #{tag}
+                  </Link>
+                ))}
+              </div>
+            ) : null}
           </div>
 
           <AddToCart
             variants={product.variants}
             currency={product.currency}
-            canPurchase={product.catalogSource === "SUPPLIER"}
+            canPurchase={product.purchasable}
           />
 
-          <section className="rounded-[28px] bg-white p-6">
+          <div className="flex items-start gap-2.5 rounded-xl bg-[#f1eee6] px-4 py-3 text-xs leading-5 text-muted">
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-moss" aria-hidden="true" />
+            <p>
+              <span className="font-semibold text-ink">
+                {catalogSourceLabel(product.catalogSource)}.
+              </span>{" "}
+              {product.catalogSource === "DEMO"
+                ? "Product name, brand and image come from a documented public dataset. Price, discount, ratings and stock are simulated for this demo and are not supplier-authoritative."
+                : product.catalogSource === "SUPPLIER"
+                  ? "Listing data comes from an identified supplier feed."
+                  : "This listing has not been verified against a catalog source and cannot be purchased."}
+            </p>
+          </div>
+
+          <section className="rounded-2xl border border-[#e6e1d6] bg-white p-5 sm:p-6">
             <h2 className="font-display text-lg font-bold tracking-[-0.025em]">
               About this product
             </h2>
@@ -155,42 +173,34 @@ export default async function ProductDetailPage({
           </section>
 
           {specEntries.length > 0 ? (
-            <section className="rounded-[28px] bg-white p-6">
+            <section className="rounded-2xl border border-[#e6e1d6] bg-white p-5 sm:p-6">
               <h2 className="font-display text-lg font-bold tracking-[-0.025em]">
                 Specifications
               </h2>
               <dl className="mt-4 grid gap-x-8 gap-y-3 sm:grid-cols-2">
                 {specEntries.map(([key, value]) => (
-                  <div key={key} className="flex justify-between gap-4 border-b border-line pb-3 text-sm">
-                    <dt className="text-muted">{key}</dt>
+                  <div
+                    key={key}
+                    className="flex justify-between gap-4 border-b border-[#efeae0] pb-3 text-sm last:border-b-0"
+                  >
+                    <dt className="shrink-0 text-muted">{key}</dt>
                     <dd className="text-right font-semibold text-ink">{value}</dd>
                   </div>
                 ))}
               </dl>
             </section>
           ) : null}
-
-          <section className="rounded-[28px] bg-white p-6">
-            <h2 className="font-display text-lg font-bold tracking-[-0.025em]">
-              Order estimate
-            </h2>
-            <ul className="mt-3 space-y-2.5 text-sm leading-6 text-ink/80">
-              <li>Checkout currently estimates shipping using a fixed ₹79 fee below ₹999.</li>
-              <li>The 18% tax estimate is a demo calculation, not a tax determination.</li>
-              <li>Shipping and returns are not connected to a live carrier or returns service.</li>
-            </ul>
-          </section>
         </div>
       </div>
 
       {related.length > 0 ? (
-        <section className="mt-24">
+        <section className="mt-20">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <p className="text-xs font-bold uppercase tracking-[0.16em] text-moss">
                 You may also like
               </p>
-              <h2 className="mt-2 font-display text-3xl font-extrabold tracking-[-0.035em]">
+              <h2 className="mt-1.5 font-display text-2xl font-extrabold tracking-[-0.035em] sm:text-3xl">
                 More from {product.category.name}
               </h2>
             </div>
@@ -201,7 +211,7 @@ export default async function ProductDetailPage({
               View category
             </Link>
           </div>
-          <div className="mt-8 grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-6 lg:grid-cols-4">
+          <div className="mt-6 grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-4">
             {related.slice(0, 4).map((item) => (
               <ProductCard key={item.id} product={item} />
             ))}

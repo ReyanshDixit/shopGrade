@@ -165,6 +165,7 @@ export async function createAdminProduct(
       description: input.description,
       brand: input.brand,
       status: input.status,
+      catalogSource: input.catalogSource,
       categoryId: input.categoryId,
       sellerId: actor.role === "SELLER" ? actor.id : null,
       basePrice: input.price.toFixed(2),
@@ -285,6 +286,7 @@ export async function updateAdminProduct(
         ...(input.brand !== undefined ? { brand: input.brand } : {}),
         ...(input.categoryId !== undefined ? { categoryId: input.categoryId } : {}),
         ...(input.status !== undefined ? { status: input.status } : {}),
+        ...(input.catalogSource !== undefined ? { catalogSource: input.catalogSource } : {}),
         ...(input.tags !== undefined ? { tags: input.tags } : {}),
         ...(nextPrice !== undefined || explicitCompareAt !== undefined
           ? { basePrice: (nextPriceMinor / 100).toFixed(2) }

@@ -12,15 +12,15 @@ export const metadata: Metadata = {
 export default async function CheckoutPage() {
   const user = await requirePageUser("/checkout");
   return (
-    <div className="mx-auto max-w-7xl px-4 pt-8 sm:px-6 lg:px-8">
-      <h1 className="font-display text-4xl font-extrabold tracking-[-0.04em] sm:text-5xl">
+    <div className="mx-auto max-w-7xl px-4 pt-6 sm:px-6 lg:px-8">
+      <h1 className="font-display text-3xl font-extrabold tracking-[-0.04em] sm:text-4xl">
         Checkout
       </h1>
       <p className="mt-2 text-sm text-muted">
         Signed in as <span className="font-semibold text-ink">{user.email}</span>. Delivery details
         below apply to this order.
       </p>
-      <div className="mt-8">
+      <div className="mt-6">
         <CheckoutView />
       </div>
     </div>

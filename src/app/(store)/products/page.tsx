@@ -4,13 +4,9 @@ import { ChevronLeft, ChevronRight, SlidersHorizontal, X } from "lucide-react";
 import { ProductCard } from "@/components/store/product-card";
 import { SortSelect } from "@/components/store/sort-select";
 import { PriceFilter } from "@/components/store/price-filter";
-import { Badge } from "@/components/ui/badge";
 import { buttonStyles } from "@/components/ui/button";
 import { parseProductSearchParams, type RawSearchParams } from "@/lib/search/query";
-import {
-  searchProducts,
-  type SearchResult,
-} from "@/lib/services/search-service";
+import { searchProducts, type SearchResult } from "@/lib/services/search-service";
 import { hasActiveFilters } from "@/lib/search/query";
 import { logger } from "@/lib/logger";
 import type { ProductSearchInput } from "@/lib/validation/schemas";
@@ -19,8 +15,20 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Shop all products",
-  description: "Browse catalog listings and check their source labels before purchase.",
+  description:
+    "Browse 1,000+ products across electronics, fashion, home and more. Demo catalog with clearly simulated INR prices.",
 };
+
+const TAG_LABELS: Record<string, string> = {
+  deal: "Deals",
+  bestseller: "Bestsellers",
+  new: "New arrivals",
+  featured: "Featured",
+};
+
+function tagLabel(tag: string): string {
+  return TAG_LABELS[tag] ?? tag.replace(/-/g, " ");
+}
 
 function toBaseParams(input: ProductSearchInput): Record<string, string> {
   const params: Record<string, string> = {};
@@ -95,13 +103,17 @@ export default async function ProductsPage({
   const chipLabel = input.q
     ? `“${input.q}”`
     : input.category
-      ? result.facets.categories.find((facet: { value: string; label: string; count: number }) => facet.value === input.category)?.label ??
+      ? result.facets.categories.find((facet) => facet.value === input.category)?.label ??
         input.category
-      : null;
+      : input.tag
+        ? tagLabel(input.tag)
+        : null;
+
+  const clearHref = input.q ? `/products?q=${encodeURIComponent(input.q)}` : "/products";
 
   return (
-    <div className="mx-auto max-w-7xl px-4 pt-8 sm:px-6 lg:px-8">
-      <div className="flex flex-col gap-2">
+    <div className="mx-auto max-w-7xl px-4 pt-6 sm:px-6 lg:px-8">
+      <div className="flex flex-col gap-1.5">
         <nav aria-label="Breadcrumb" className="text-xs font-medium text-muted">
           <Link href="/" className="hover:text-ink">
             Home
@@ -109,26 +121,26 @@ export default async function ProductsPage({
           <span className="mx-2">/</span>
           <span className="text-ink">Shop</span>
         </nav>
-        <h1 className="font-display text-4xl font-extrabold tracking-[-0.04em] sm:text-5xl">
+        <h1 className="font-display text-3xl font-extrabold tracking-[-0.04em] sm:text-4xl">
           {chipLabel ?? "All products"}
         </h1>
         <p className="max-w-2xl text-sm text-muted">
           {filtersActive
             ? `${result.total.toLocaleString("en-IN")} matching product${result.total === 1 ? "" : "s"} found.`
-            : "Product source labels distinguish simulated, unverified, and supplier-feed records."}
+            : "Real brand names and product imagery from a documented dataset. Prices, discounts, ratings and stock are simulated in INR for this demo."}
         </p>
       </div>
 
-      <div className="mt-8 grid items-start gap-8 lg:grid-cols-[260px_1fr]">
-        <aside className="flex flex-col gap-4 lg:sticky lg:top-28">
-          <div className="rounded-[28px] bg-white p-5">
+      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[250px_1fr]">
+        <aside className="flex flex-col gap-4 lg:sticky lg:top-24">
+          <div className="rounded-2xl border border-[#e6e1d6] bg-white p-4">
             <div className="flex items-center gap-2">
               <SlidersHorizontal className="h-4 w-4 text-moss" aria-hidden="true" />
-              <h2 className="font-display text-base font-bold tracking-[-0.02em]">Filters</h2>
+              <h2 className="text-sm font-bold tracking-[-0.01em]">Filters</h2>
               {filtersActive ? (
                 <Link
-                  href={input.q ? `/products?q=${encodeURIComponent(input.q)}` : "/products"}
-                  className="ml-auto inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold text-berry transition-colors hover:bg-[#f9dfe5]"
+                  href={clearHref}
+                  className="ml-auto inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-berry transition-colors hover:bg-[#fbecef]"
                 >
                   <X className="h-3 w-3" aria-hidden="true" />
                   Clear all
@@ -137,12 +149,12 @@ export default async function ProductsPage({
             </div>
 
             {result.facets.categories.length > 0 ? (
-              <div className="mt-5">
-                <h3 className="text-xs font-bold uppercase tracking-[0.12em] text-muted">
+              <div className="mt-4">
+                <h3 className="text-[11px] font-bold uppercase tracking-[0.12em] text-muted">
                   Category
                 </h3>
-                <ul className="mt-2.5 flex flex-col gap-0.5">
-                  {result.facets.categories.slice(0, 10).map((facet) => {
+                <ul className="mt-2 flex max-h-72 flex-col gap-0.5 overflow-auto pr-1">
+                  {result.facets.categories.slice(0, 16).map((facet) => {
                     const selected = input.category === facet.value;
                     return (
                       <li key={facet.value}>
@@ -151,16 +163,14 @@ export default async function ProductsPage({
                             category: selected ? undefined : facet.value,
                           })}
                           aria-current={selected ? "true" : undefined}
-                          className={`flex items-center justify-between rounded-xl px-3 py-2 text-sm transition-colors ${
+                          className={`flex items-center justify-between rounded-lg px-2.5 py-1.5 text-sm transition-colors ${
                             selected
                               ? "bg-forest font-semibold text-white"
                               : "text-ink hover:bg-cream"
                           }`}
                         >
                           <span className="truncate">{facet.label}</span>
-                          <span
-                            className={`ml-2 text-xs ${selected ? "text-lime" : "text-muted"}`}
-                          >
+                          <span className={`ml-2 text-xs ${selected ? "text-lime" : "text-muted"}`}>
                             {facet.count}
                           </span>
                         </Link>
@@ -172,12 +182,12 @@ export default async function ProductsPage({
             ) : null}
 
             {result.facets.brands.length > 0 ? (
-              <div className="mt-5 border-t border-line pt-5">
-                <h3 className="text-xs font-bold uppercase tracking-[0.12em] text-muted">
+              <div className="mt-4 border-t border-[#efeae0] pt-4">
+                <h3 className="text-[11px] font-bold uppercase tracking-[0.12em] text-muted">
                   Brand
                 </h3>
-                <ul className="mt-2.5 flex max-h-64 flex-col gap-0.5 overflow-auto pr-1">
-                  {result.facets.brands.slice(0, 20).map((facet) => {
+                <ul className="mt-2 flex max-h-64 flex-col gap-0.5 overflow-auto pr-1">
+                  {result.facets.brands.slice(0, 24).map((facet) => {
                     const selected = input.brand === facet.value;
                     return (
                       <li key={facet.value}>
@@ -186,16 +196,14 @@ export default async function ProductsPage({
                             brand: selected ? undefined : facet.value,
                           })}
                           aria-current={selected ? "true" : undefined}
-                          className={`flex items-center justify-between rounded-xl px-3 py-2 text-sm transition-colors ${
+                          className={`flex items-center justify-between rounded-lg px-2.5 py-1.5 text-sm transition-colors ${
                             selected
                               ? "bg-forest font-semibold text-white"
                               : "text-ink hover:bg-cream"
                           }`}
                         >
                           <span className="truncate">{facet.label}</span>
-                          <span
-                            className={`ml-2 text-xs ${selected ? "text-lime" : "text-muted"}`}
-                          >
+                          <span className={`ml-2 text-xs ${selected ? "text-lime" : "text-muted"}`}>
                             {facet.count}
                           </span>
                         </Link>
@@ -207,11 +215,11 @@ export default async function ProductsPage({
             ) : null}
 
             {result.facets.tags.length > 0 ? (
-              <div className="mt-5 border-t border-line pt-5">
-                <h3 className="text-xs font-bold uppercase tracking-[0.12em] text-muted">
-                  Collection
+              <div className="mt-4 border-t border-[#efeae0] pt-4">
+                <h3 className="text-[11px] font-bold uppercase tracking-[0.12em] text-muted">
+                  Collections
                 </h3>
-                <div className="mt-3 flex flex-wrap gap-2">
+                <div className="mt-2.5 flex flex-wrap gap-1.5">
                   {result.facets.tags.slice(0, 12).map((facet) => {
                     const selected = input.tag === facet.value;
                     return (
@@ -220,13 +228,13 @@ export default async function ProductsPage({
                         href={hrefWith(base, {
                           tag: selected ? undefined : facet.value,
                         })}
-                        className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+                        className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold capitalize transition-colors ${
                           selected
                             ? "bg-forest text-white"
-                            : "bg-sand text-ink hover:bg-line"
+                            : "bg-cream text-ink hover:bg-sand"
                         }`}
                       >
-                        {facet.label}
+                        {tagLabel(facet.value)}
                       </Link>
                     );
                   })}
@@ -234,9 +242,9 @@ export default async function ProductsPage({
               </div>
             ) : null}
 
-            <div className="mt-5 border-t border-line pt-5">
-              <h3 className="mb-3 text-xs font-bold uppercase tracking-[0.12em] text-muted">
-                Price
+            <div className="mt-4 border-t border-[#efeae0] pt-4">
+              <h3 className="mb-2.5 text-[11px] font-bold uppercase tracking-[0.12em] text-muted">
+                Price (₹)
               </h3>
               <PriceFilter
                 baseParams={base}
@@ -248,7 +256,7 @@ export default async function ProductsPage({
         </aside>
 
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-[24px] bg-white px-5 py-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e6e1d6] bg-white px-4 py-2.5">
             <p className="text-sm text-muted" aria-live="polite">
               {result.total > 0 ? (
                 <>
@@ -260,48 +268,36 @@ export default async function ProductsPage({
                 "No products found"
               )}
             </p>
-            <div className="flex items-center gap-3">
-              {input.q ? (
-                <Badge tone="green">Search: {input.q}</Badge>
-              ) : null}
-              <SortSelect value={input.sort} baseParams={base} />
-            </div>
+            <SortSelect value={input.sort} baseParams={base} />
           </div>
 
           {result.products.length > 0 ? (
-            <div className="mt-6 grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-6 lg:grid-cols-3 xl:grid-cols-4">
+            <div className="mt-5 grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4">
               {result.products.map((product, index) => (
-                <ProductCard
-                  key={product.id}
-                  product={product}
-                  priority={index < 4}
-                />
+                <ProductCard key={product.id} product={product} priority={index < 4} />
               ))}
             </div>
           ) : (
-            <div className="mt-6 flex flex-col items-center rounded-[28px] bg-white px-6 py-16 text-center">
+            <div className="mt-5 flex flex-col items-center rounded-2xl border border-[#e6e1d6] bg-white px-6 py-16 text-center">
               <h2 className="font-display text-2xl font-bold tracking-[-0.03em]">
                 Nothing matched that search
               </h2>
               <p className="mt-2 max-w-md text-sm text-muted">
                 Try a broader keyword, remove a filter, or browse the full catalog.
               </p>
-              <Link href="/products" className={buttonStyles({ className: "mt-6" })}>
+              <Link href="/products" className={buttonStyles({ className: "mt-6 rounded-xl" })}>
                 Browse all products
               </Link>
             </div>
           )}
 
           {result.totalPages > 1 ? (
-            <nav
-              aria-label="Pagination"
-              className="mt-12 flex flex-wrap items-center justify-center gap-2"
-            >
+            <nav aria-label="Pagination" className="mt-10 flex flex-wrap items-center justify-center gap-2">
               {result.page > 1 ? (
                 <Link
                   href={hrefWith(base, { page: String(result.page - 1) })}
                   rel="prev"
-                  className="inline-flex h-11 items-center gap-1 rounded-full bg-white px-4 text-sm font-semibold text-ink transition-colors hover:bg-sand"
+                  className="inline-flex h-10 items-center gap-1 rounded-xl border border-[#e6e1d6] bg-white px-4 text-sm font-semibold text-ink transition-colors hover:bg-cream"
                 >
                   <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                   Prev
@@ -312,10 +308,10 @@ export default async function ProductsPage({
                   key={page}
                   href={hrefWith(base, { page: String(page) })}
                   aria-current={page === result.page ? "page" : undefined}
-                  className={`inline-flex h-11 w-11 items-center justify-center rounded-full text-sm font-semibold transition-colors ${
+                  className={`inline-flex h-10 w-10 items-center justify-center rounded-xl text-sm font-semibold transition-colors ${
                     page === result.page
                       ? "bg-forest text-white"
-                      : "bg-white text-ink hover:bg-sand"
+                      : "border border-[#e6e1d6] bg-white text-ink hover:bg-cream"
                   }`}
                 >
                   {page}
@@ -325,7 +321,7 @@ export default async function ProductsPage({
                 <Link
                   href={hrefWith(base, { page: String(result.page + 1) })}
                   rel="next"
-                  className="inline-flex h-11 items-center gap-1 rounded-full bg-white px-4 text-sm font-semibold text-ink transition-colors hover:bg-sand"
+                  className="inline-flex h-10 items-center gap-1 rounded-xl border border-[#e6e1d6] bg-white px-4 text-sm font-semibold text-ink transition-colors hover:bg-cream"
                 >
                   Next
                   <ChevronRight className="h-4 w-4" aria-hidden="true" />

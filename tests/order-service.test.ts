@@ -70,6 +70,42 @@ it("does not mark an order paid when the Stripe amount differs from the order", 
   expect(tx.order.update).not.toHaveBeenCalled();
 });
 
+it("does not mark an order paid when the Stripe currency differs from the order", async () => {
+  tx.$queryRaw.mockResolvedValue([
+    {
+      status: "PAYMENT_PENDING",
+      orderNumber: "SG-ORDER",
+      userId: "user-1",
+      email: "customer@example.com",
+      grandTotal: new Prisma.Decimal("100.00"),
+      currency: "INR",
+    },
+  ]);
+  tx.payment.findFirst.mockResolvedValue({
+    id: "payment-1",
+    amount: new Prisma.Decimal("100.00"),
+    currency: "INR",
+  });
+
+  const result = await markOrderPaid("order-1", {
+    amountMinor: 10000,
+    currency: "usd",
+    providerPaymentIntentId: "pi-1",
+  });
+
+  expect(result).toEqual({
+    applied: false,
+    reason: "payment_mismatch",
+    orderId: "order-1",
+  });
+  expect(tx.payment.update).toHaveBeenCalledWith(
+    expect.objectContaining({
+      data: expect.objectContaining({ status: "FAILED" }),
+    }),
+  );
+  expect(tx.order.update).not.toHaveBeenCalled();
+});
+
 it("does not restock a cancelled unpaid order when a refund event arrives", async () => {
   tx.$queryRaw.mockResolvedValue([
     { status: "CANCELLED", userId: "user-1" },

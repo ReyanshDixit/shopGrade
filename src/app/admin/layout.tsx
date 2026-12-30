@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: {
     default: "Admin",
-    template: "%s · shopGrade Admin",
+    template: "%s · ShopGrade Admin",
   },
   robots: { index: false, follow: false },
 };
