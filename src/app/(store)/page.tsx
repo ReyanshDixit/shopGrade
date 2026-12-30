@@ -26,10 +26,10 @@ interface HomeData {
 async function loadHomeData(): Promise<HomeData> {
   try {
     const [featured, newArrivals, categories, dealsResult] = await Promise.all([
-      getFeaturedProducts(8),
-      getNewArrivals(4),
+      getFeaturedProducts(12),
+      getNewArrivals(8),
       listCategories(),
-      searchProducts({ q: "", tag: "deal", sort: "rating", page: 1, limit: 4 }),
+      searchProducts({ q: "", tag: "deal", sort: "rating", page: 1, limit: 8 }),
     ]);
     return {
       featured,
@@ -71,8 +71,19 @@ const BENEFITS = [
 
 export default async function HomePage() {
   const { featured, newArrivals, deals, categories } = await loadHomeData();
-  const heroProduct = featured[0];
-  const secondaryProduct = deals[0] ?? featured[1];
+  // Keep the hero, deal row, popular picks and new arrivals distinct so the home
+  // page shows a wider slice of the catalog instead of repeating one product.
+  const used = new Set<string>();
+  const pickUnique = (list: ProductCardDto[], count: number) => {
+    const picked = list.filter((product) => !used.has(product.id)).slice(0, count);
+    for (const product of picked) used.add(product.id);
+    return picked;
+  };
+  const heroProduct = pickUnique(featured, 1)[0];
+  const secondaryProduct = pickUnique([...deals, ...featured], 1)[0];
+  const dealProducts = pickUnique(deals, 4);
+  const popularProducts = pickUnique(featured, 8);
+  const arrivalProducts = pickUnique(newArrivals, 4);
   const totalProducts = categories.reduce((sum, category) => sum + category.productCount, 0);
   const topCategories = [...categories]
     .sort((a, b) => b.productCount - a.productCount)
@@ -245,7 +256,7 @@ export default async function HomePage() {
         </section>
       ) : null}
 
-      {deals.length > 0 ? (
+      {dealProducts.length > 0 ? (
         <section className="mt-14">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
@@ -265,7 +276,7 @@ export default async function HomePage() {
             </Link>
           </div>
           <div className="mt-6 grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-4">
-            {deals.map((product) => (
+            {dealProducts.map((product) => (
               <ProductCard key={product.id} product={product} />
             ))}
           </div>
@@ -288,9 +299,9 @@ export default async function HomePage() {
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </div>
-        {featured.length > 0 ? (
+        {popularProducts.length > 0 ? (
           <div className="mt-6 grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-4">
-            {featured.slice(0, 8).map((product, index) => (
+            {popularProducts.map((product, index) => (
               <ProductCard key={product.id} product={product} priority={index < 4} />
             ))}
           </div>
@@ -301,7 +312,7 @@ export default async function HomePage() {
         )}
       </section>
 
-      {newArrivals.length > 0 ? (
+      {arrivalProducts.length > 0 ? (
         <section className="mt-14">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
@@ -319,7 +330,7 @@ export default async function HomePage() {
             </Link>
           </div>
           <div className="mt-6 grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-4">
-            {newArrivals.map((product) => (
+            {arrivalProducts.map((product) => (
               <ProductCard key={product.id} product={product} />
             ))}
           </div>
