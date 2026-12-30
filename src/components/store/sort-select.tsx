@@ -34,7 +34,7 @@ export function SortSelect({
           const query = params.toString();
           router.push(query ? `/products?${query}` : "/products");
         }}
-        className="h-11 rounded-[28px] bg-white px-4 pr-9 text-sm font-semibold text-ink shadow-[inset_0_0_0_1px_var(--color-line)] focus:outline-none focus:shadow-[inset_0_0_0_2px_var(--color-forest)]"
+        className="h-10 rounded-xl border border-[#e6e1d6] bg-white px-3 pr-8 text-sm font-semibold text-ink shadow-[inset_0_0_0_1px_var(--color-line)] focus:outline-none focus:shadow-[inset_0_0_0_2px_var(--color-forest)]"
       >
         {OPTIONS.map((option) => (
           <option key={option.value} value={option.value}>

@@ -61,7 +61,7 @@ function record(name: string, ok: boolean, detail: string): void {
 }
 
 async function main(): Promise<void> {
-  console.log(`shopGrade smoke test against ${BASE_URL}\n`);
+  console.log(`ShopGrade smoke test against ${BASE_URL}\n`);
 
   try {
     const live = await request("/api/health/live");

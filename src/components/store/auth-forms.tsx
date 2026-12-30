@@ -111,7 +111,7 @@ export function LoginForm({ next, googleEnabled }: { next?: string; googleEnable
         </>
       ) : null}
       <p className="mt-6 text-center text-sm text-muted">
-        New to shopGrade?{" "}
+        New to ShopGrade?{" "}
         <Link
           href={`/register${next ? `?next=${encodeURIComponent(next)}` : ""}`}
           className="font-semibold text-moss hover:underline"

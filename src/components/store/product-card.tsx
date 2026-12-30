@@ -1,7 +1,9 @@
 import Link from "next/link";
-import { Star } from "lucide-react";
 import { formatMinor } from "@/lib/money";
 import type { ProductCardDto } from "@/lib/services/product-service";
+import { RatingStars } from "@/components/store/rating-stars";
+import { SafeImage } from "@/components/store/safe-image";
+import { QuickAddButton } from "@/components/store/quick-add-button";
 
 export function ProductCard({
   product,
@@ -18,84 +20,83 @@ export function ProductCard({
       : null;
 
   return (
-    <article className="group">
+    <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-[#e6e1d6] bg-white shadow-[0_1px_2px_rgba(20,32,26,0.04)] transition-shadow duration-200 hover:shadow-card">
       <Link
         href={`/products/${product.slug}`}
-        className="block rounded-[26px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest focus-visible:ring-offset-2 focus-visible:ring-offset-cream"
+        aria-label={`View ${product.name}`}
+        className="relative block aspect-square overflow-hidden bg-white p-3"
       >
-        <div className="relative aspect-square overflow-hidden rounded-[26px] bg-sand">
-          {product.image ? (
-            <img
-              src={product.image}
-              alt={product.imageAlt}
-              loading={priority ? "eager" : "lazy"}
-              decoding="async"
-              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
-            />
-          ) : (
-            <div className="flex h-full w-full items-center justify-center font-display text-4xl font-bold text-muted/40">
-              {product.brand.slice(0, 2).toUpperCase()}
-            </div>
-          )}
-          <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
-            {product.catalogSource === "DEMO" ? (
-              <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-900">
-                Simulation
-              </span>
-            ) : product.catalogSource === "UNVERIFIED" ? (
-              <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-900">
-                Unverified
-              </span>
-            ) : (
-              <span className="rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-bold text-forest">
-                Supplier data
-              </span>
-            )}
-            {discount ? (
-              <span className="rounded-full bg-lime px-2.5 py-1 text-[11px] font-bold text-ink">
-                {discount}% off
-              </span>
-            ) : null}
-            {product.tags.includes("bestseller") ? (
-              <span className="rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-bold text-forest">
-                Bestseller
-              </span>
-            ) : null}
-          </div>
-          {!product.inStock ? (
-            <div className="absolute inset-0 flex items-end p-3">
-              <span className="rounded-full bg-ink/80 px-3 py-1 text-xs font-semibold text-white">
-                Out of stock
-              </span>
-            </div>
-          ) : null}
-        </div>
-        <div className="mt-3.5 flex flex-col gap-1 px-1">
-          <p className="text-xs font-medium text-muted">
-            {product.brand} · {product.categoryName}
-          </p>
-          <h3 className="line-clamp-2 font-display text-[15px] font-semibold leading-snug tracking-[-0.015em] text-ink">
-            {product.name}
-          </h3>
-          {product.reviewCount > 0 ? (
-            <div className="mt-1 flex items-center gap-1.5 text-xs text-muted">
-              <Star className="h-3.5 w-3.5 fill-[#e7a93b] text-[#e7a93b]" aria-hidden="true" />
-              <span className="font-semibold text-ink">{Number(product.rating).toFixed(1)}</span>
-              <span>({product.reviewCount} ratings)</span>
-            </div>
-          ) : null}
-          <div className="mt-1 flex items-baseline gap-2">
-            <span className="font-display text-lg font-bold tracking-[-0.02em] text-ink">
-              {formatMinor(product.priceMinor, product.currency)}
+        <SafeImage
+          src={product.image}
+          alt={product.imageAlt}
+          loading={priority ? "eager" : "lazy"}
+          fetchPriority={priority ? "high" : "auto"}
+          className="h-full w-full object-contain transition-transform duration-300 group-hover:scale-[1.03]"
+        />
+        <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
+          {discount ? (
+            <span className="rounded-md bg-berry px-2 py-0.5 text-[11px] font-bold text-white">
+              {discount}% off
             </span>
-            {product.compareAtPriceMinor ? (
-              <span className="text-sm text-muted line-through">
-                {formatMinor(product.compareAtPriceMinor, product.currency)}
-              </span>
-            ) : null}
-          </div>
+          ) : null}
+          {product.tags.includes("bestseller") ? (
+            <span className="rounded-md bg-lime px-2 py-0.5 text-[11px] font-bold text-ink">
+              Bestseller
+            </span>
+          ) : null}
         </div>
+        {!product.inStock ? (
+          <span className="absolute right-3 top-3 rounded-md bg-ink/85 px-2 py-0.5 text-[11px] font-bold text-white">
+            Out of stock
+          </span>
+        ) : null}
       </Link>
+
+      <div className="flex flex-1 flex-col gap-1.5 px-4 pb-4 pt-2">
+        <p className="truncate text-[11px] font-bold uppercase tracking-[0.08em] text-moss">
+          {product.brand}
+        </p>
+        <Link
+          href={`/products/${product.slug}`}
+          className="line-clamp-2 text-sm font-semibold leading-snug tracking-[-0.01em] text-ink transition-colors hover:text-moss focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest focus-visible:ring-offset-2"
+        >
+          {product.name}
+        </Link>
+        <RatingStars rating={product.rating} reviewCount={product.reviewCount} />
+
+        <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          <span className="text-xl font-extrabold tracking-[-0.03em] text-ink">
+            {formatMinor(product.priceMinor, product.currency)}
+          </span>
+          {product.compareAtPriceMinor ? (
+            <span className="text-xs text-muted line-through">
+              {formatMinor(product.compareAtPriceMinor, product.currency)}
+            </span>
+          ) : null}
+          {discount ? (
+            <span className="text-xs font-bold text-berry">-{discount}%</span>
+          ) : null}
+        </div>
+
+        <p className="text-xs leading-5 text-muted">
+          <span className="font-semibold text-ink">FREE delivery</span> over ₹999
+        </p>
+        <p className="text-[11px] leading-4 text-muted/80">
+          {product.purchasable
+            ? "Demo listing · simulated INR price"
+            : "Unverified listing · not for sale"}
+        </p>
+
+        <div className="mt-auto pt-2.5">
+          <QuickAddButton
+            variantId={product.defaultVariantId}
+            purchasable={product.purchasable}
+            inStock={product.inStock}
+            slug={product.slug}
+            variantCount={product.variantCount}
+          />
+        </div>
+      </div>
     </article>
   );
 }

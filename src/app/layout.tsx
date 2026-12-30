@@ -25,22 +25,23 @@ function metadataBaseUrl(): URL {
 
 export const metadata: Metadata = {
   metadataBase: metadataBaseUrl(),
-  title: { default: "shopGrade", template: "%s · shopGrade" },
+  title: { default: "ShopGrade", template: "%s · ShopGrade" },
   description:
-    "An e-commerce storefront preview. Product source labels identify simulated, unverified and supplier-feed catalog records.",
-  applicationName: "shopGrade",
+    "ShopGrade demo storefront: browse thousands of products with real brand imagery, clearly simulated INR prices, and a complete bag and checkout flow.",
+  applicationName: "ShopGrade",
   robots: { index: true, follow: true },
   openGraph: {
-    title: "shopGrade",
+    title: "ShopGrade",
     description:
-      "An e-commerce storefront preview with explicit catalog source labels.",
+      "Browse products with real brand imagery and clearly simulated INR prices in the ShopGrade demo storefront.",
     type: "website",
-    siteName: "shopGrade",
+    siteName: "ShopGrade",
   },
   twitter: {
     card: "summary_large_image",
-    title: "shopGrade",
-    description: "An e-commerce storefront preview with explicit catalog source labels.",
+    title: "ShopGrade",
+    description:
+      "Browse products with real brand imagery and clearly simulated INR prices in the ShopGrade demo storefront.",
   },
 };
 

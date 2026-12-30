@@ -2,12 +2,12 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "Terms of service",
-  description: "The terms that apply when you shop on shopGrade.",
+  description: "The terms that apply when you shop on ShopGrade.",
 };
 
 const sections = [
   {
-    title: "Using shopGrade",
+    title: "Using ShopGrade",
     body: [
       "By creating an account or placing an order you agree to these terms. You must provide accurate account and delivery information and keep your sign-in credentials secure.",
       "You agree not to misuse the store, attempt to disrupt its operation, scrape it in ways that degrade service, or access accounts and data that are not yours.",
@@ -16,14 +16,14 @@ const sections = [
   {
     title: "Products and pricing",
     body: [
-      "This storefront currently includes synthetic demo listings and unverified catalog records. They are not confirmed products, supplier prices or live inventory and must not be offered for sale.",
+      "Product names, brands, descriptions and images on this storefront come from documented public datasets (Amazon Berkeley Objects, CC BY 4.0, and DummyJSON, MIT) and are adapted for this demo. Prices, discounts, ratings, review counts and stock are simulated in INR and are not supplier-authoritative listings or live inventory. Unverified catalog records cannot be purchased.",
       "Checkout tax and shipping calculations are estimates for demonstration. Product tax rules, jurisdiction-specific rates and live delivery policies are not configured.",
     ],
   },
   {
     title: "Orders and payment",
     body: [
-      "Checkout and payment are available only when an operator configures the required payment service. A demo seed does not represent sellable stock.",
+      "Checkout and payment are available only when an operator configures the required payment service. Demo orders are for demonstration only and do not represent real fulfilment of goods.",
       "Live order, payment and refund terms must be reviewed and supplied by the store operator before accepting real transactions.",
     ],
   },
@@ -37,7 +37,7 @@ const sections = [
   {
     title: "Liability and changes",
     body: [
-      "The store is provided on an as-available basis. To the extent permitted by law, shopGrade is not liable for indirect or consequential losses arising from use of the store.",
+      "The store is provided on an as-available basis. To the extent permitted by law, ShopGrade is not liable for indirect or consequential losses arising from use of the store.",
       "We may update these terms as the store evolves. Material changes will be announced on this page with a new effective date.",
     ],
   },
@@ -50,7 +50,7 @@ export default function TermsPage() {
       <h1 className="mt-2 font-display text-4xl font-extrabold tracking-[-0.04em] sm:text-5xl">
         Terms of service
       </h1>
-      <p className="mt-3 text-sm text-muted">Last updated: 29 December 2026</p>
+      <p className="mt-3 text-sm text-muted">Last updated: 30 December 2026</p>
       <p className="mt-4 rounded-2xl bg-[#fbefd2] p-4 text-sm text-[#6d4a0d]" role="note">
         Development template only. Replace with operator-specific, legally reviewed terms before enabling live transactions.
       </p>

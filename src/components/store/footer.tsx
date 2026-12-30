@@ -2,41 +2,49 @@ import Link from "next/link";
 
 const shopLinks = [
   { href: "/products", label: "All products" },
+  { href: "/products?tag=deal", label: "Deals" },
   { href: "/products?sort=newest", label: "New arrivals" },
   { href: "/products?category=electronics", label: "Electronics" },
   { href: "/products?category=fashion", label: "Fashion" },
+  { href: "/products?category=home-kitchen", label: "Home & Kitchen" },
 ];
 
-const companyLinks = [
-  { href: "/#why-shopgrade", label: "Why shopGrade" },
+const helpLinks = [
+  { href: "/account", label: "Your orders" },
+  { href: "/cart", label: "Your bag" },
   { href: "/privacy", label: "Privacy policy" },
   { href: "/terms", label: "Terms of service" },
-  { href: "/account", label: "Track orders" },
 ];
 
 export function Footer() {
   return (
-    <footer className="mt-24 bg-forest text-cream">
-      <div className="mx-auto grid max-w-7xl gap-12 px-4 py-16 sm:px-6 lg:grid-cols-[1.4fr_1fr_1fr_1fr] lg:px-8">
+    <footer className="mt-20 border-t border-[#e6e1d6] bg-white">
+      <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 lg:grid-cols-[1.4fr_1fr_1fr_1.2fr] lg:px-8">
         <div className="max-w-sm">
-          <p className="font-display text-2xl font-extrabold tracking-[-0.04em]">
-            shop<span className="text-lime">Grade</span>
-          </p>
-          <p className="mt-4 text-sm leading-6 text-cream/75">
-            Product source labels distinguish simulated data, unverified listings and supplier-feed records.
-          </p>
-          <p className="mt-6 text-xs leading-5 text-cream/55">
-            The seeded catalog is synthetic. Tax, shipping, fulfillment and returns are not live integrations.
+          <div className="flex items-center gap-2">
+            <span
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-forest font-display text-lg font-extrabold text-lime"
+              aria-hidden="true"
+            >
+              S
+            </span>
+            <span className="font-display text-2xl font-extrabold tracking-[-0.04em] text-ink">
+              ShopGrade
+            </span>
+          </div>
+          <p className="mt-4 text-sm leading-6 text-muted">
+            Everyday products from the brands you know, with clear prices and a
+            bag that just works.
           </p>
         </div>
         <div>
-          <h2 className="font-display text-sm font-bold uppercase tracking-[0.14em] text-lime">
+          <h2 className="text-xs font-bold uppercase tracking-[0.14em] text-moss">
             Shop
           </h2>
           <ul className="mt-4 space-y-2.5 text-sm">
             {shopLinks.map((link) => (
               <li key={link.href}>
-                <Link href={link.href} className="text-cream/80 transition-colors hover:text-white">
+                <Link href={link.href} className="text-ink/75 transition-colors hover:text-ink">
                   {link.label}
                 </Link>
               </li>
@@ -44,13 +52,13 @@ export function Footer() {
           </ul>
         </div>
         <div>
-          <h2 className="font-display text-sm font-bold uppercase tracking-[0.14em] text-lime">
-            Company
+          <h2 className="text-xs font-bold uppercase tracking-[0.14em] text-moss">
+            Help
           </h2>
           <ul className="mt-4 space-y-2.5 text-sm">
-            {companyLinks.map((link) => (
+            {helpLinks.map((link) => (
               <li key={link.href}>
-                <Link href={link.href} className="text-cream/80 transition-colors hover:text-white">
+                <Link href={link.href} className="text-ink/75 transition-colors hover:text-ink">
                   {link.label}
                 </Link>
               </li>
@@ -58,20 +66,41 @@ export function Footer() {
           </ul>
         </div>
         <div>
-          <h2 className="font-display text-sm font-bold uppercase tracking-[0.14em] text-lime">
-            Before launch
+          <h2 className="text-xs font-bold uppercase tracking-[0.14em] text-moss">
+            About this demo catalog
           </h2>
-          <ul className="mt-4 space-y-2.5 text-sm text-cream/80">
-            <li>Provide an authoritative supplier catalog</li>
-            <li>Configure tax and shipping policies</li>
-            <li>Publish reviewed legal and support details</li>
-          </ul>
+          <p className="mt-4 text-sm leading-6 text-muted">
+            Product names, brands and images come from documented public
+            datasets, adapted for this demo. Prices, discounts, ratings and
+            stock are simulated in INR and are not supplier-authoritative.
+          </p>
+          <p className="mt-3 text-xs leading-5 text-muted/80">
+            Product data:{" "}
+            <a
+              href="https://amazon-berkeley-objects.s3.amazonaws.com/index.html"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline decoration-moss/40 underline-offset-2 hover:text-ink"
+            >
+              Amazon Berkeley Objects
+            </a>{" "}
+            (CC BY 4.0) and{" "}
+            <a
+              href="https://dummyjson.com/docs/products"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline decoration-moss/40 underline-offset-2 hover:text-ink"
+            >
+              DummyJSON
+            </a>{" "}
+            (MIT). Payments run through Stripe test mode when configured.
+          </p>
         </div>
       </div>
-      <div className="border-t border-white/10">
-        <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-6 text-xs text-cream/55 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
-          <p>© {new Date().getFullYear()} shopGrade. All rights reserved.</p>
-          <p>Built for scale with Next.js, PostgreSQL, Redis, Meilisearch and Stripe.</p>
+      <div className="border-t border-[#e6e1d6]">
+        <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-5 text-xs text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
+          <p>© {new Date().getFullYear()} ShopGrade. All rights reserved.</p>
+          <p>Demo storefront · simulated prices and stock · not live supplier data</p>
         </div>
       </div>
     </footer>

@@ -1,218 +1,330 @@
 import Link from "next/link";
-import { ArrowRight, PackageCheck, ShieldCheck } from "lucide-react";
+import { ArrowRight, BadgeCheck, PackageCheck, ShieldCheck, Truck } from "lucide-react";
 import { buttonStyles } from "@/components/ui/button";
 import { ProductCard } from "@/components/store/product-card";
+import { SafeImage } from "@/components/store/safe-image";
 import { formatMinor } from "@/lib/money";
 import {
   getFeaturedProducts,
+  getNewArrivals,
   listCategories,
   type CategoryDto,
   type ProductCardDto,
 } from "@/lib/services/product-service";
+import { searchProducts } from "@/lib/services/search-service";
 import { logger } from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
 
-async function loadHomeData(): Promise<{
+interface HomeData {
   featured: ProductCardDto[];
+  newArrivals: ProductCardDto[];
+  deals: ProductCardDto[];
   categories: CategoryDto[];
-}> {
+}
+
+async function loadHomeData(): Promise<HomeData> {
   try {
-    const [featured, categories] = await Promise.all([
+    const [featured, newArrivals, categories, dealsResult] = await Promise.all([
       getFeaturedProducts(8),
+      getNewArrivals(4),
       listCategories(),
+      searchProducts({ q: "", tag: "deal", sort: "rating", page: 1, limit: 4 }),
     ]);
-    return { featured, categories };
+    return {
+      featured,
+      newArrivals,
+      deals: dealsResult.products,
+      categories: categories.filter((category) => category.productCount > 0),
+    };
   } catch (error) {
     logger.warn(
       { err: error instanceof Error ? error.message : String(error) },
       "home page could not load catalog data",
     );
-    return { featured: [], categories: [] };
+    return { featured: [], newArrivals: [], deals: [], categories: [] };
   }
 }
 
-const categoryTones = [
-  "bg-[#dcefe4] text-forest",
-  "bg-[#fbe8dc] text-clay",
-  "bg-[#e8e4f6] text-[#40317a]",
-  "bg-[#fbefd2] text-[#7a5410]",
-  "bg-[#f9dfe5] text-berry",
-  "bg-[#dcecf5] text-[#1b5677]",
+const BENEFITS = [
+  {
+    icon: Truck,
+    title: "Free delivery over ₹999",
+    copy: "Flat ₹79 below ₹999 in this demo storefront.",
+  },
+  {
+    icon: BadgeCheck,
+    title: "Real brands, real imagery",
+    copy: "Names, brands and photos come from a documented public dataset.",
+  },
+  {
+    icon: PackageCheck,
+    title: "Clearly simulated prices",
+    copy: "INR prices, discounts, ratings and stock are demo values.",
+  },
+  {
+    icon: ShieldCheck,
+    title: "Secure test checkout",
+    copy: "Stripe-hosted payment when configured; stock is reserved at checkout.",
+  },
 ];
 
 export default async function HomePage() {
-  const { featured, categories } = await loadHomeData();
+  const { featured, newArrivals, deals, categories } = await loadHomeData();
   const heroProduct = featured[0];
+  const secondaryProduct = deals[0] ?? featured[1];
+  const totalProducts = categories.reduce((sum, category) => sum + category.productCount, 0);
+  const topCategories = [...categories]
+    .sort((a, b) => b.productCount - a.productCount)
+    .slice(0, 7);
 
   return (
-    <div className="mx-auto max-w-7xl px-4 pt-6 sm:px-6 lg:px-8 lg:pt-10">
-      <section className="relative overflow-hidden rounded-[36px] bg-forest text-cream">
-        <div className="grain pointer-events-none absolute inset-0 opacity-30" aria-hidden="true" />
-        <div className="relative grid gap-10 p-8 sm:p-12 lg:grid-cols-[1.1fr_0.9fr] lg:items-center lg:p-16">
+    <div className="mx-auto max-w-7xl px-4 pt-6 sm:px-6 lg:px-8 lg:pt-8">
+      <section className="relative overflow-hidden rounded-3xl border border-[#e6e1d6] bg-white">
+        <div
+          className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-lime/50 blur-3xl"
+          aria-hidden="true"
+        />
+        <div
+          className="pointer-events-none absolute -bottom-32 left-1/3 h-72 w-72 rounded-full bg-[#dcefe4] blur-3xl"
+          aria-hidden="true"
+        />
+        <div className="relative grid gap-10 p-6 sm:p-10 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:p-14">
           <div>
-            <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-1.5 text-xs font-semibold tracking-[0.02em] text-lime">
-              Catalog preview · simulated entries are labeled
+            <span className="inline-flex items-center gap-2 rounded-full bg-cream px-3.5 py-1.5 text-xs font-bold text-forest">
+              {totalProducts > 0
+                ? `${totalProducts.toLocaleString("en-IN")}+ products · demo catalog`
+                : "Demo catalog"}
             </span>
-            <h1 className="mt-6 max-w-2xl font-display text-5xl font-extrabold leading-[0.96] tracking-[-0.045em] text-white sm:text-6xl lg:text-7xl">
-              A storefront built for real catalog data.
+            <h1 className="mt-5 max-w-xl font-display text-4xl font-extrabold leading-[1.02] tracking-[-0.045em] text-ink sm:text-5xl lg:text-6xl">
+              Big brands. Clear prices. One easy bag.
             </h1>
-            <p className="mt-6 max-w-lg text-base leading-7 text-cream/80">
-              Seeded product names, images, prices, and stock are simulations, not supplier data.
-              Product badges identify simulated and unverified listings.
+            <p className="mt-5 max-w-lg text-base leading-7 text-muted">
+              Shop electronics, fashion, home and more with real brand imagery,
+              straightforward simulated INR prices, and a bag that keeps every
+              item and total in view.
             </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="/products" className={buttonStyles({ variant: "accent", size: "lg" })}>
-                Browse catalog
+            <div className="mt-7 flex flex-wrap gap-3">
+              <Link href="/products" className={buttonStyles({ variant: "primary", size: "lg", className: "rounded-xl" })}>
+                Shop all products
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
-              <Link href="#categories" className={buttonStyles({ variant: "secondary", size: "lg" })}>
-                Explore categories
+              <Link href="/products?tag=deal" className={buttonStyles({ variant: "secondary", size: "lg", className: "rounded-xl border border-[#e6e1d6]" })}>
+                See today&apos;s deals
               </Link>
             </div>
+            <ul className="mt-7 flex flex-wrap gap-x-5 gap-y-2 text-sm text-ink/80">
+              <li className="inline-flex items-center gap-1.5">
+                <Truck className="h-4 w-4 text-moss" aria-hidden="true" />
+                Free delivery over ₹999
+              </li>
+              <li className="inline-flex items-center gap-1.5">
+                <BadgeCheck className="h-4 w-4 text-moss" aria-hidden="true" />
+                Demo prices labelled on every listing
+              </li>
+            </ul>
           </div>
 
-          <div className="relative mx-auto w-full max-w-sm lg:max-w-md">
-            <div className="absolute -right-6 -top-6 h-28 w-28 rounded-full bg-lime/90" aria-hidden="true" />
-            <div className="relative overflow-hidden rounded-[32px] bg-cream shadow-soft">
-              <div className="aspect-[4/5] w-full bg-sand">
-                {heroProduct?.image ? (
-                  <img
-                    src={heroProduct.image}
-                    alt={heroProduct.imageAlt}
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <div className="flex h-full w-full items-center justify-center font-display text-6xl font-extrabold text-moss/30">
-                    sG
-                  </div>
-                )}
-              </div>
-              <div className="flex items-center justify-between gap-4 p-5 text-ink">
-                <div className="min-w-0">
-                  <p className="text-xs font-semibold text-muted">Featured listing</p>
-                  <p className="mt-0.5 truncate font-display text-base font-bold tracking-[-0.02em]">
-                    {heroProduct?.name ?? "The shopGrade edit"}
-                  </p>
-                </div>
-                {heroProduct ? (
-                  <span className="shrink-0 rounded-full bg-forest px-3.5 py-2 text-sm font-bold text-lime">
-                    {formatMinor(heroProduct.priceMinor, heroProduct.currency)}
-                  </span>
+          <div className="mx-auto flex w-full max-w-sm flex-col gap-4">
+            {heroProduct ? (
+              <>
+                <ProductCard product={heroProduct} priority />
+                {secondaryProduct ? (
+                  <Link
+                    href={`/products/${secondaryProduct.slug}`}
+                    className="flex w-full items-center gap-3 rounded-2xl border border-[#e6e1d6] bg-white p-3 shadow-[0_1px_2px_rgba(20,32,26,0.04)] transition-colors hover:border-moss focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest focus-visible:ring-offset-2"
+                  >
+                    <span className="block h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-[#efeae0] bg-white p-1">
+                      <SafeImage
+                        src={secondaryProduct.image}
+                        alt={secondaryProduct.imageAlt}
+                        className="h-full w-full object-contain"
+                      />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-[11px] font-bold uppercase tracking-[0.08em] text-moss">
+                        Deal pick
+                      </span>
+                      <span className="mt-0.5 line-clamp-2 block text-xs font-semibold leading-snug text-ink">
+                        {secondaryProduct.name}
+                      </span>
+                      <span className="mt-1 block text-sm font-extrabold text-ink">
+                        {formatMinor(secondaryProduct.priceMinor, secondaryProduct.currency)}
+                      </span>
+                    </span>
+                  </Link>
                 ) : null}
+              </>
+            ) : (
+              <div className="flex aspect-square items-center justify-center rounded-2xl border border-dashed border-[#d9d3c6] bg-cream p-8 text-center text-sm text-muted">
+                No active products yet. Run the catalog import to populate the storefront.
               </div>
-            </div>
+            )}
           </div>
         </div>
       </section>
 
-      <section id="categories" className="mt-20 scroll-mt-28">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-moss">Browse the edit</p>
-            <h2 className="mt-2 font-display text-3xl font-extrabold tracking-[-0.035em] sm:text-4xl">
-              Shop by category
-            </h2>
+      <section aria-label="Store benefits" className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {BENEFITS.map((item) => (
+          <div
+            key={item.title}
+            className="flex items-start gap-3 rounded-2xl border border-[#e6e1d6] bg-white p-4"
+          >
+            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cream text-moss">
+              <item.icon className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div>
+              <h2 className="text-sm font-bold tracking-[-0.01em] text-ink">{item.title}</h2>
+              <p className="mt-0.5 text-xs leading-5 text-muted">{item.copy}</p>
+            </div>
           </div>
-          <Link href="/products" className="inline-flex items-center gap-1.5 text-sm font-semibold text-moss hover:underline">
-            View all products
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </Link>
-        </div>
-        {categories.length > 0 ? (
-          <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-            {categories.map((category, index) => (
+        ))}
+      </section>
+
+      {topCategories.length > 0 ? (
+        <section id="categories" className="mt-14 scroll-mt-28">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.16em] text-moss">
+                Browse the aisles
+              </p>
+              <h2 className="mt-1.5 font-display text-2xl font-extrabold tracking-[-0.035em] sm:text-3xl">
+                Shop by category
+              </h2>
+            </div>
+            <Link
+              href="/products"
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-moss hover:underline"
+            >
+              View all products
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          </div>
+          <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+            {topCategories.map((category) => (
               <Link
                 key={category.id}
                 href={`/products?category=${encodeURIComponent(category.slug)}`}
-                className="group rounded-[28px] bg-white p-5 shadow-card transition-transform duration-200 hover:-translate-y-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest focus-visible:ring-offset-2 focus-visible:ring-offset-cream"
+                className="group overflow-hidden rounded-2xl border border-[#e6e1d6] bg-white transition-shadow hover:shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest focus-visible:ring-offset-2"
               >
-                <span
-                  className={`inline-flex h-11 w-11 items-center justify-center rounded-2xl font-display text-lg font-extrabold ${categoryTones[index % categoryTones.length]}`}
-                  aria-hidden="true"
-                >
-                  {category.name.charAt(0)}
-                </span>
-                <h3 className="mt-4 font-display text-base font-bold leading-tight tracking-[-0.02em]">
-                  {category.name}
-                </h3>
-                <p className="mt-1 text-xs text-muted">{category.productCount} products</p>
+                <div className="aspect-[5/3] bg-[#faf9f6] p-4">
+                  <SafeImage
+                    src={category.image}
+                    alt={category.imageAlt}
+                    className="h-full w-full object-contain transition-transform duration-300 group-hover:scale-[1.04]"
+                  />
+                </div>
+                <div className="flex items-center justify-between gap-2 border-t border-[#efeae0] px-4 py-3">
+                  <h3 className="truncate text-sm font-bold tracking-[-0.01em] text-ink">
+                    {category.name}
+                  </h3>
+                  <span className="shrink-0 text-xs text-muted">
+                    {category.productCount.toLocaleString("en-IN")}
+                  </span>
+                </div>
               </Link>
             ))}
+            <Link
+              href="/products"
+              className="group flex flex-col justify-between rounded-2xl bg-forest p-5 text-white transition-colors hover:bg-moss focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest focus-visible:ring-offset-2"
+            >
+              <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-lime text-ink">
+                <ArrowRight className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <span>
+                <span className="block font-display text-lg font-extrabold tracking-[-0.02em]">
+                  All products
+                </span>
+                <span className="mt-0.5 block text-xs text-cream/75">
+                  {totalProducts.toLocaleString("en-IN")} items across{" "}
+                  {categories.length} categories
+                </span>
+              </span>
+            </Link>
           </div>
-        ) : (
-          <div className="mt-8 rounded-[28px] bg-white p-8 text-sm text-muted">
-            No categories are available yet.
-          </div>
-        )}
-      </section>
+        </section>
+      ) : null}
 
-      <section className="mt-20">
+      {deals.length > 0 ? (
+        <section className="mt-14">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.16em] text-berry">
+                Price drops
+              </p>
+              <h2 className="mt-1.5 font-display text-2xl font-extrabold tracking-[-0.035em] sm:text-3xl">
+                Deals worth a look
+              </h2>
+            </div>
+            <Link
+              href="/products?tag=deal"
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-moss hover:underline"
+            >
+              All deals
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          </div>
+          <div className="mt-6 grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-4">
+            {deals.map((product) => (
+              <ProductCard key={product.id} product={product} />
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      <section className="mt-14">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-moss">Catalog</p>
-            <h2 className="mt-2 font-display text-3xl font-extrabold tracking-[-0.035em] sm:text-4xl">
-              Featured listings
+            <h2 className="mt-1.5 font-display text-2xl font-extrabold tracking-[-0.035em] sm:text-3xl">
+              Popular picks
             </h2>
           </div>
-          <Link href="/products" className="inline-flex items-center gap-1.5 text-sm font-semibold text-moss hover:underline">
-            Browse all
+          <Link
+            href="/products?sort=rating"
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-moss hover:underline"
+          >
+            Browse top rated
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </div>
         {featured.length > 0 ? (
-          <div className="mt-8 grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-6 lg:grid-cols-4">
-            {featured.map((product, index) => (
-              <ProductCard key={product.id} product={product} priority={index < 2} />
+          <div className="mt-6 grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-4">
+            {featured.slice(0, 8).map((product, index) => (
+              <ProductCard key={product.id} product={product} priority={index < 4} />
             ))}
           </div>
         ) : (
-          <div className="mt-8 rounded-[28px] bg-white p-8 text-sm text-muted">
-            No active products are available.
+          <div className="mt-6 rounded-2xl border border-[#e6e1d6] bg-white p-8 text-sm text-muted">
+            No active products are available yet.
           </div>
         )}
       </section>
 
-      <section id="why-shopgrade" className="mt-24 scroll-mt-28">
-        <div className="rounded-[36px] bg-white p-8 sm:p-12 lg:p-14">
-          <div className="max-w-2xl">
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-moss">Platform workflows</p>
-            <h2 className="mt-2 font-display text-3xl font-extrabold tracking-[-0.035em] sm:text-4xl">
-              Catalog data stays explicit.
-            </h2>
+      {newArrivals.length > 0 ? (
+        <section className="mt-14">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.16em] text-moss">Just in</p>
+              <h2 className="mt-1.5 font-display text-2xl font-extrabold tracking-[-0.035em] sm:text-3xl">
+                New arrivals
+              </h2>
+            </div>
+            <Link
+              href="/products?sort=newest"
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-moss hover:underline"
+            >
+              See what&apos;s new
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
           </div>
-          <div className="mt-10 grid gap-8 md:grid-cols-3">
-            {[
-              {
-                icon: ShieldCheck,
-                title: "Catalog source labels",
-                copy: "Listings distinguish generated demo data from unverified records and supplier-feed records.",
-              },
-              {
-                icon: PackageCheck,
-                title: "Stock you can trust",
-                copy: "Checkout uses conditional inventory reservations; the demo seed is not live warehouse stock.",
-              },
-              {
-                icon: ShieldCheck,
-                title: "Payment verification",
-                copy: "Signed Stripe webhooks are required before an order is marked paid; no live payment is initiated by the seed.",
-              },
-            ].map((item, index) => (
-              <div key={item.title} className="rounded-[28px] bg-cream p-6">
-                <div className="flex items-center justify-between">
-                  <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-forest text-lime">
-                    <item.icon className="h-5 w-5" aria-hidden="true" />
-                  </span>
-                  <span className="font-display text-sm font-bold text-muted/60">0{index + 1}</span>
-                </div>
-                <h3 className="mt-5 font-display text-xl font-bold tracking-[-0.025em]">{item.title}</h3>
-                <p className="mt-2 text-sm leading-6 text-muted">{item.copy}</p>
-              </div>
+          <div className="mt-6 grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-4">
+            {newArrivals.map((product) => (
+              <ProductCard key={product.id} product={product} />
             ))}
           </div>
-        </div>
-      </section>
+        </section>
+      ) : null}
     </div>
   );
 }

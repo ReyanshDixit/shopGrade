@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "Privacy policy",
-  description: "How shopGrade collects, uses, stores and protects your personal data.",
+  description: "How ShopGrade collects, uses, stores and protects your personal data.",
 };
 
 const sections = [
@@ -10,7 +10,7 @@ const sections = [
     title: "What we collect",
     body: [
       "Account details: your name, email address and a securely hashed password (Argon2id) when you register. If you sign in with Google, we receive your name and email address.",
-      "Order details: delivery addresses, phone number, order contents, and payment status. Card details are entered on Stripe's hosted checkout and never touch shopGrade servers.",
+      "Order details: delivery addresses, phone number, order contents, and payment status. Card details are entered on Stripe's hosted checkout and never touch ShopGrade servers.",
       "Usage data: essential cookies for sign-in sessions and your cart. No third-party analytics integration is currently configured.",
     ],
   },

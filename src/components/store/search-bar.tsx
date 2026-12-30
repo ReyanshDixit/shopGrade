@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Loader2, Search, X } from "lucide-react";
 import { formatMinor } from "@/lib/money";
 import { apiFetch } from "@/lib/api-client";
+import { catalogSourceShortLabel } from "@/lib/catalog/source";
 
 interface Suggestion {
   id: string;
@@ -83,7 +84,7 @@ export function SearchBar({ className = "" }: { className?: string }) {
       <form onSubmit={submit} role="search" className="relative">
         <Search
           aria-hidden="true"
-          className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
+          className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
         />
         <input
           type="search"
@@ -95,7 +96,7 @@ export function SearchBar({ className = "" }: { className?: string }) {
           onFocus={() => setOpen(true)}
           placeholder="Search products, brands and more"
           aria-label="Search products"
-          className="h-11 w-full rounded-[28px] bg-white pl-11 pr-10 text-sm text-ink shadow-[inset_0_0_0_1px_var(--color-line)] placeholder:text-muted/70 focus:outline-none focus:shadow-[inset_0_0_0_2px_var(--color-forest)]"
+          className="h-10 w-full rounded-xl border border-[#e6e1d6] bg-cream/60 pl-10 pr-10 text-sm text-ink placeholder:text-muted/70 focus:border-forest focus:bg-white focus:outline-none"
         />
         {query ? (
           <button
@@ -113,7 +114,7 @@ export function SearchBar({ className = "" }: { className?: string }) {
       </form>
 
       {showDropdown ? (
-        <div className="absolute left-0 right-0 top-[calc(100%+8px)] z-50 overflow-hidden rounded-3xl bg-white p-2 shadow-soft">
+        <div className="absolute left-0 right-0 top-[calc(100%+8px)] z-50 overflow-hidden rounded-2xl border border-[#e6e1d6] bg-white p-2 shadow-soft">
           {loading ? (
             <div className="flex items-center gap-2 px-4 py-3 text-sm text-muted">
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -130,15 +131,16 @@ export function SearchBar({ className = "" }: { className?: string }) {
                   <button
                     type="button"
                     onClick={() => goToProduct(item.slug)}
-                    className="flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition-colors hover:bg-cream focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest"
+                    className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-cream focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest"
                   >
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-sand text-xs font-semibold text-muted">
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[#efeae0] bg-white p-1 text-xs font-semibold text-muted">
                       {item.image ? (
+                        // eslint-disable-next-line @next/next/no-img-element -- thumbnails come from remote dataset/CDN or presigned S3 hosts not known at build time
                         <img
                           src={item.image}
                           alt=""
                           loading="lazy"
-                          className="h-full w-full object-cover"
+                          className="h-full w-full object-contain"
                         />
                       ) : (
                         item.brand.slice(0, 2).toUpperCase()
@@ -149,12 +151,7 @@ export function SearchBar({ className = "" }: { className?: string }) {
                         {item.name}
                       </span>
                       <span className="block text-xs text-muted">
-                        {item.brand} ·{" "}
-                        {item.catalogSource === "DEMO"
-                          ? "simulation"
-                          : item.catalogSource === "SUPPLIER"
-                            ? "supplier feed"
-                            : "unverified"}
+                        {item.brand} · {catalogSourceShortLabel(item.catalogSource)}
                       </span>
                     </span>
                     <span className="text-sm font-semibold text-ink">
@@ -170,7 +167,7 @@ export function SearchBar({ className = "" }: { className?: string }) {
                     setOpen(false);
                     router.push(`/products?q=${encodeURIComponent(query.trim())}`);
                   }}
-                  className="w-full rounded-full py-2 text-center text-sm font-semibold text-moss transition-colors hover:bg-cream"
+                  className="w-full rounded-lg py-2 text-center text-sm font-semibold text-moss transition-colors hover:bg-cream"
                 >
                   View all results
                 </button>

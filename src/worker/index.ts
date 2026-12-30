@@ -124,7 +124,7 @@ async function main(): Promise<void> {
   }
 
   await scheduleRepeatableJobs();
-  logger.info("shopGrade worker ready");
+  logger.info("ShopGrade worker ready");
 }
 
 async function shutdown(signal: string): Promise<void> {

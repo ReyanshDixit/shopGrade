@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Create account",
-  description: "Create a shopGrade account for faster checkout and order tracking.",
+  description: "Create a ShopGrade account for faster checkout and order tracking.",
 };
 
 export default async function RegisterPage({
