@@ -1,8 +1,8 @@
-# shopGrade architecture
+# ShopGrade architecture
 
 ## Shape of the system
 
-shopGrade is one Next.js 15 App Router application plus one standalone BullMQ worker that share the same PostgreSQL database, Redis instance, Meilisearch index and S3 bucket.
+ShopGrade is one Next.js 15 App Router application plus one standalone BullMQ worker that share the same PostgreSQL database, Redis instance, Meilisearch index and S3 bucket.
 
 ```text
 Browser / Admin SPA
@@ -38,7 +38,7 @@ Every external dependency except PostgreSQL has an explicit degraded path or a d
 
 Money is stored as PostgreSQL `Decimal(12, 2)` and converted at service boundaries to integer minor units (`src/lib/money.ts`). Prices on order items, totals, currency, addresses and notes are snapshotted so later catalog edits never mutate historical orders.
 
-`Product.catalogSource` distinguishes generated `DEMO` records, `UNVERIFIED` records and intended `SUPPLIER` records. Seed rows are synthetic; a supplier importer/exporter is not implemented.
+`Product.catalogSource` distinguishes dataset-backed `DEMO` records, `UNVERIFIED` records and intended `SUPPLIER` records. `DEMO` listings use real names, brands, descriptions and images from documented public datasets (ABO CC BY 4.0, DummyJSON MIT) with deterministically simulated INR price, discount, rating, review count and stock; they are purchasable in the demo but clearly labelled as simulated. `UNVERIFIED` listings cannot be added to a cart or checked out, and `SUPPLIER` is reserved for verified supplier feeds (importer not implemented yet). The rules live in `src/lib/catalog/source.ts` and are enforced by cart and checkout services.
 
 ### Inventory
 

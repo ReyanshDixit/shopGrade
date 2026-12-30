@@ -243,12 +243,13 @@ async function getAdminProduct(admin: Client, productId: string): Promise<AdminP
 }
 
 async function main(): Promise<void> {
-  console.log(`shopGrade API end-to-end test against ${BASE_URL}\n`);
+  console.log(`ShopGrade API end-to-end test against ${BASE_URL}\n`);
   const suffix = `e2e${Date.now().toString(36)}`;
   const admin = new Client();
   const buyer = new Client();
   const seller = new Client();
   let productId = "";
+  let exclusiveProductId = "";
   let variantId = "";
   let slug = "";
   let orderId = "";
@@ -294,6 +295,7 @@ async function main(): Promise<void> {
       brand: "ShopGrade Labs",
       categoryId,
       status: "DRAFT",
+      catalogSource: "DEMO",
       tags: ["e2e"],
       price: 1299.5,
       compareAtPrice: 1599,
@@ -498,6 +500,8 @@ async function main(): Promise<void> {
           object: "checkout.session",
           payment_status: "paid",
           payment_intent: `pi_${suffix}`,
+          amount_total: totalMinor,
+          currency: "inr",
           client_reference_id: orderId,
           metadata: { orderId, orderNumber },
         },
@@ -627,6 +631,7 @@ async function main(): Promise<void> {
       brand: "ShopGrade Labs",
       categoryId: categories.body.categories[0]!.id,
       status: "ACTIVE",
+      catalogSource: "DEMO",
       tags: ["e2e", "race"],
       price: 499,
       stock: 1,
@@ -634,6 +639,7 @@ async function main(): Promise<void> {
     });
     ensure(created.status === 201, `Exclusive product create returned ${created.status}`);
     const exclusiveId = created.body.product.id;
+    exclusiveProductId = exclusiveId;
     const exclusiveVariantId = created.body.product.variants[0]!.id;
 
     const buyerTwo = new Client();
@@ -707,6 +713,19 @@ async function main(): Promise<void> {
     ensure(me.status === 401, `Logged-out /me should return 401, got ${me.status}`);
     const orders = await buyer.get("/api/orders");
     ensure(orders.status === 401, `Logged-out orders should return 401, got ${orders.status}`);
+  });
+
+  await step("e2e fixtures are archived after verification", async () => {
+    // Orders reference the created products, so archive them instead of deleting.
+    // Keeps the seeded 1,666-product demo catalog count stable across e2e runs.
+    for (const id of [productId, exclusiveProductId]) {
+      if (!id) continue;
+      const archived = await admin.patch<{ product: AdminProduct }>(`/api/admin/products/${id}`, {
+        status: "ARCHIVED",
+      });
+      ensure(archived.status === 200, `Archiving e2e product ${id} returned ${archived.status}`);
+      ensure(archived.body.product.status === "ARCHIVED", "E2E product was not archived");
+    }
   });
 }
 

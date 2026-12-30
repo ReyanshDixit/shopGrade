@@ -1,4 +1,4 @@
-# shopGrade API reference
+# ShopGrade API reference
 
 All endpoints are JSON over HTTP under `/api`. Prices in responses are integer minor units (paise for INR) unless noted; admin product create/update accept decimal major units (`price`, `compareAtPrice`).
 
@@ -52,7 +52,7 @@ Query parameters (all optional):
 | `page` | integer 1..500, default 1 |
 | `limit` | integer 1..48, default 12 |
 
-Response: `{ products: ProductCard[], total, page, limit, pages, backend: "meilisearch" | "postgres", facets: { categories, brands, tags, price }, query }`. Product cards include `catalogSource` (`DEMO`, `UNVERIFIED` or `SUPPLIER`); only supplier-verified listings are purchasable. Rate limit 120/min/IP.
+Response: `{ products: ProductCard[], total, page, limit, pages, backend: "meilisearch" | "postgres", facets: { categories, brands, tags, price }, query }`. Product cards include `catalogSource` (`DEMO`, `UNVERIFIED` or `SUPPLIER`) and `purchasable`. `DEMO` (dataset-backed demo listing with simulated INR commercial fields) and `SUPPLIER` listings are purchasable; `UNVERIFIED` listings are not. Rate limit 120/min/IP.
 
 ### `GET /api/products/:slug`
 
@@ -60,11 +60,11 @@ Returns `{ product: ProductDetail }` for `ACTIVE` products; `404` for drafts/arc
 
 ### `GET /api/search/products?q=`
 
-Typeahead; returns `{ results: [{ id, slug, name, brand, priceMinor, currency, catalogSource, image, inStock }] }` up to 5 items. Rate limit 90/min/IP.
+Typeahead; returns `{ results: [{ id, slug, name, brand, priceMinor, currency, catalogSource, image }] }` up to 5 items. Rate limit 90/min/IP.
 
 ## Cart
 
-Cart responses wrap a `cart` object: `{ id, itemCount, subtotalMinor, discountMinor, shippingMinor, taxMinor, totalMinor, currency, freeShippingRemainingMinor, freeShippingThresholdMinor, items: [{ id, variantId, productId, slug, name, variantName, image, imageAlt, catalogSource, unitPriceMinor, compareAtPriceMinor, quantity, available, maxQuantity, lineTotalMinor, purchasable }] }`. `purchasable` is true only for in-stock supplier-verified products. Demo and unverified listings cannot be added to a cart or checked out. Guest carts get the `sg_cart` httpOnly cookie on first request.
+Cart responses wrap a `cart` object: `{ id, itemCount, subtotalMinor, discountMinor, shippingMinor, taxMinor, totalMinor, currency, freeShippingRemainingMinor, freeShippingThresholdMinor, items: [{ id, variantId, productId, slug, name, variantName, image, imageAlt, catalogSource, unitPriceMinor, compareAtPriceMinor, quantity, available, maxQuantity, lineTotalMinor, purchasable }] }`. An item's `purchasable` is true for `DEMO` and `SUPPLIER` listings (with available stock); `UNVERIFIED` listings cannot be added to a cart or checked out. Guest carts get the `sg_cart` httpOnly cookie on first request.
 
 ### `GET /api/cart`
 
@@ -222,7 +222,7 @@ Stripe-signed webhook endpoint. Requires raw JSON body and `Stripe-Signature` he
 - `checkout.session.completed` / `payment_intent.succeeded`: marks order `PAID` and payment `SUCCEEDED`, consumes reservations and reduces physical stock. Late payment for a cancelled order triggers a compensating refund.
 - `checkout.session.expired`: cancels an unpaid `PAYMENT_PENDING` order and releases reservations.
 - `payment_intent.payment_failed`: records the failed attempt; order remains payable until expiry or cancellation.
-- `charge.refunded`: marks the order/payment `REFUNDED` and restocks once for a full refund.
+- `charge.refunded`: marks the order/payment `REFUNDED` and restocks once for a full refund; this does not verify physical return or inspection, and a returns/RMA workflow is not implemented.
 
 Response: `200 { received: true, duplicate: boolean, result: string }`; duplicate event IDs are acknowledged without side effects. Processing failures return `500` so Stripe retries.
 

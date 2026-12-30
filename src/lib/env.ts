@@ -63,7 +63,7 @@ const envSchema = z.object({
     .transform((value) => value === "true"),
   CDN_URL_PREFIX: optionalUrl,
   RESEND_API_KEY: optionalString,
-  EMAIL_FROM: z.string().min(3).default("shopGrade <orders@shopgrade.local>"),
+  EMAIL_FROM: z.string().min(3).default("ShopGrade <orders@shopgrade.local>"),
   OTEL_SERVICE_NAME: z.string().min(1).default("shopgrade"),
   OTEL_EXPORTER_OTLP_ENDPOINT: optionalUrl,
   SENTRY_DSN: optionalString,
@@ -75,7 +75,6 @@ const envSchema = z.object({
   OUTBOX_POLL_INTERVAL_MS: intFromEnv(10000, 1000),
   RESERVATION_SWEEP_INTERVAL_MS: intFromEnv(60000, 5000),
   RATE_LIMIT_FAIL_CLOSED: optionalFlag,
-  SEED_PRODUCTS: intFromEnv(12000, 100),
   SEED_ADMIN_PASSWORD: optionalString,
   SEED_DEMO_PASSWORD: optionalString,
 });

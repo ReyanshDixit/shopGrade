@@ -21,6 +21,7 @@
     "db:migrate": "prisma migrate deploy",
     "db:migrate:dev": "prisma migrate dev",
     "db:seed": "tsx scripts/seed.ts",
+    "catalog:import": "tsx scripts/import-catalog.ts",
     "db:studio": "prisma studio",
     "smoke": "tsx scripts/smoke.ts",
     "e2e": "tsx scripts/e2e.ts",

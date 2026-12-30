@@ -1,4 +1,4 @@
-# shopGrade security
+# ShopGrade security
 
 This document describes the controls implemented in the codebase and the deployment responsibilities that remain with the operator.
 
