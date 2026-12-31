@@ -78,11 +78,11 @@ export function Footer() {
             About ShopGrade
           </h2>
           <p className="mt-4 text-sm leading-6 text-muted">
-            A curated fashion catalog across Men, Women, Boys and Girls, plus
-            Grade, the ShopGrade Concierge. Grade searches the live catalog,
-            estimates delivery from shipping rules and can place a real demo
-            order with status demo_placed. No payment is collected for demo
-            orders.
+            A 2,000-product catalog across fashion, electronics, grocery,
+            furniture, home, beauty, fitness and more, plus Grade, the
+            ShopGrade Concierge. Grade searches the live catalog, estimates
+            delivery from shipping rules and can place a real demo order with
+            status demo_placed. No payment is collected for demo orders.
           </p>
           <p className="mt-3 text-xs leading-5 text-muted/80">
             Payments run through Stripe or Razorpay test mode when configured,
@@ -94,7 +94,7 @@ export function Footer() {
         <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-5 text-xs text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
           <p>© {new Date().getFullYear()} ShopGrade. All rights reserved.</p>
           <p>
-            ShopGrade fashion storefront ·{" "}
+            ShopGrade storefront ·{" "}
             <Link href="/policies" className="underline-offset-2 hover:text-ink hover:underline">
               Policies & help
             </Link>

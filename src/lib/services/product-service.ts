@@ -321,6 +321,7 @@ export async function invalidateProductCache(slugs: (string | null | undefined)[
       .filter((slug): slug is string => Boolean(slug))
       .map((slug) => cacheDelete([`product:${slug}`])),
     cacheDeleteByPrefix("products:"),
+    cacheDeleteByPrefix("search:"),
     cacheDeleteByPrefix("facets:"),
     cacheDeleteByPrefix("home:"),
     cacheDeleteByPrefix("categories:"),

@@ -144,8 +144,11 @@ export function resolveParsedQuery(
     overrides.wantsBestRated ?? (overrides.wantsCheapest ? false : previous.wantsBestRated);
   return {
     ...previous,
-    raw: normalizedMessage,
-    normalized: normalizedMessage.toLowerCase(),
+    // Keep the previous product wording as the retrieval query so the
+    // refinement ("size L", "under ₹500", "cheaper ones") never erases the
+    // product/category context from the search.
+    raw: previous.raw,
+    normalized: previous.normalized,
     size: overrides.size ?? previous.size,
     ...(overrides.budget
       ? {

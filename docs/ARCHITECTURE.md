@@ -17,15 +17,15 @@ shopGrade/
 │   ├── auth/                 Auth.js (Google), JWT/refresh cookies, sessions, RBAC, Google ID-token verification
 │   ├── search/               Meilisearch adapter, hierarchical fashion query parser, pgvector hybrid search
 │   ├── services/             Product, search, cart, checkout, orders, shipping rules, admin, auth
-│   ├── catalog/              Fashion catalog schema/validator and source rules
+│   ├── catalog/              Catalog schema/validator and source rules
 │   ├── queue/                BullMQ queues and processors
 │   ├── storage/              S3 presign + optional Supabase Storage adapter
 │   └── policies/             Policy markdown retrieval
 ├── src/worker/               BullMQ worker entrypoint
 ├── prisma/                   Schema, migrations (incl. 20261231000000_grade_agent)
-├── data/catalog/             Committed 160-product fashion catalog (source of truth)
+├── data/catalog/             Committed 2,000-product catalog (source of truth)
 ├── content/policies/         Customer-facing policy library
-├── scripts/                  Seed, catalog generator/import/embed, smoke, e2e
+├── scripts/                  Seed, catalog import/embed, Grade eval, smoke, e2e
 ├── tests/                    Vitest unit/contract tests
 ├── docs/                     Architecture, Assistant, Catalog, Migration, Security, Runbook, API
 └── platform/                 Audit platform monorepo (separate package, CI workflow)
@@ -68,7 +68,9 @@ Money is stored as PostgreSQL `Decimal(12, 2)` and converted at service boundari
 
 ### Catalog and pgvector
 
-The catalog is a clean, normalized fashion tree: `fashion` → `Men`, `Women`, `Boys`, `Girls` → `tops`, `bottoms`, `dresses`, `outerwear`, `footwear`, `accessories` (27 categories; dresses only for Women and Girls). `data/catalog/fashion-catalog.json` holds 160 deterministic products (`sgf0001`–`sgf0160`) validated by `src/lib/catalog/fashion-catalog.ts`. See [CATALOG.md](CATALOG.md).
+The catalog has 13 top-level aisles plus a normalized fashion tree: `fashion` → `Men`, `Women`, `Boys`, `Girls` → `tops`, `bottoms`, `dresses`, `outerwear`, `footwear`, `accessories` (39 category nodes; dresses only for Women and Girls). `data/catalog/shopgrade-demo-catalog.json` holds 2,000 authentic dataset products (`sgc` + 12 hex id chars) validated by `src/lib/catalog/catalog.ts`. See [CATALOG.md](CATALOG.md).
+
+Grade conversation state: `src/lib/ai/grade/session.ts` issues HMAC-signed conversation tokens (`sgc1.<payload>.<sig>`) binding an opaque conversation key to a keyed fingerprint of the caller's principal (signed-in user id and/or HttpOnly `sg_vid` visitor cookie). `/api/agent` validates the token before any tool runs, rejects tampered/expired/foreign tokens with `403 FORBIDDEN`, and stores bounded history in Redis under `agent:conv:v1:<key>` (with client history as a fallback when Redis is absent). Public search results are cached in Redis (`search:v1:` for storefront listings, `search:grade:v1:` for Grade's `search_products` tool) and purged on catalog import.
 
 `ProductEmbedding` stores one row per product embedding: `embedding vector(768)` (pgvector, created by migration `20261231000000_grade_agent`), `model`, `dimensions` and `contentHash`. `pnpm catalog:embed` (`scripts/embed-catalog.ts`) embeds changed products through Ollama `nomic-embed-text` and skips rows whose content hash and model are unchanged.
 
@@ -207,7 +209,7 @@ If Ollama chat times out or fails, Grade logs a warning and falls back to the de
 3. `POST /api/admin/products/:id/images/finalize` creates a `PROCESSING` `ProductImage` row and enqueues an `image-processing` job.
 4. The worker downloads the original, uses sharp to produce 320/640/1280 px AVIF and WebP derivatives, stores them, marks the image `READY` and invalidates product caches. Failed jobs mark the image `FAILED` and leave the original key for inspection.
 
-Public URLs come from `CDN_URL_PREFIX`, then the optional Supabase storage public URL, then `S3_PUBLIC_BASE_URL`. Demo catalog images are served by `/api/catalog/image?slug=<slug>&view=1|2`, which renders deterministic SVG artwork for the product's category, colour and name from PostgreSQL (no third-party image hosts). The LocalStack policy allows public reads on the whole bucket for convenience, which also exposes originals; restrict production bucket reads to processed-derivative prefixes or serve them through signed CDN URLs.
+Public URLs come from `CDN_URL_PREFIX`, then the optional Supabase storage public URL, then `S3_PUBLIC_BASE_URL`. Catalog products store their authentic dataset image URLs (`ProductImage.url`, e.g. `m.media-amazon.com` for ABO and `cdn.dummyjson.com` for DummyJSON); the old `/api/catalog/image` SVG route was removed. The LocalStack policy allows public reads on the whole bucket for convenience, which also exposes originals; restrict production bucket reads to processed-derivative prefixes or serve them through signed CDN URLs.
 
 ### Optional Supabase storage adapter
 

@@ -8,7 +8,11 @@ import {
   toProductCard,
   type ProductCardDto,
 } from "@/lib/services/product-service";
-import { parseFashionQuery, type FashionQueryIntent } from "@/lib/search/fashion-query";
+import {
+  parseCatalogQuery,
+  parseFashionQuery,
+  type FashionQueryIntent,
+} from "@/lib/search/fashion-query";
 import {
   DEFAULT_EMBED_MODEL,
   embedText,
@@ -115,7 +119,7 @@ async function hybridRank(input: HybridSearchInput, intent: FashionQueryIntent):
   const queryText = tokens.length > 0 ? tokens.join(" ") : input.query.trim();
 
   let vector: number[] | null = null;
-  if (queryText || intent.isFashion) {
+  if (queryText || intent.isScoped) {
     vector = await embedText(input.query.trim() || queryText, input.embeddingOptions);
   }
 
@@ -143,7 +147,7 @@ async function hybridRank(input: HybridSearchInput, intent: FashionQueryIntent):
               coalesce(p."description", '') || ' ' || array_to_string(p."tags", ' ') || ' ' ||
               coalesce(c."name", '')
             ),
-            websearch_to_tsquery('english', ${queryText || "fashion"})
+            websearch_to_tsquery('english', ${queryText || input.query.trim() || "products"})
           ) AS "text_score",
           CASE WHEN e."embedding" IS NOT NULL
             THEN 1 - (e."embedding" <=> ${literal}::vector)
@@ -161,7 +165,7 @@ async function hybridRank(input: HybridSearchInput, intent: FashionQueryIntent):
               coalesce(p."description", '') || ' ' || array_to_string(p."tags", ' ') || ' ' ||
               coalesce(c."name", '')
             ),
-            websearch_to_tsquery('english', ${queryText || "fashion"})
+            websearch_to_tsquery('english', ${queryText || input.query.trim() || "products"})
           ), 0), 0) * 4.0
           + 0.55 * COALESCE(CASE WHEN e."embedding" IS NOT NULL THEN 1 - (e."embedding" <=> ${literal}::vector) ELSE 0 END, 0)
         ) DESC, p."rating" DESC, p."reviewCount" DESC
@@ -220,7 +224,7 @@ async function hybridRank(input: HybridSearchInput, intent: FashionQueryIntent):
 
 export async function hybridSearchProducts(input: HybridSearchInput): Promise<HybridSearchResult> {
   const started = performance.now();
-  const intent = parseFashionQuery(input.query);
+  const intent = parseCatalogQuery(input.query);
   const limit = Math.max(1, Math.min(60, input.limit ?? 12));
   const offset = Math.max(0, input.offset ?? 0);
   const { rows, embeddingUsed } = await hybridRank({ ...input, limit, offset }, intent);
@@ -256,9 +260,9 @@ export async function hybridRankedIds(input: HybridSearchInput): Promise<{
   embeddingUsed: boolean;
   intent: FashionQueryIntent;
 }> {
-  const intent = parseFashionQuery(input.query);
+  const intent = parseCatalogQuery(input.query);
   const { rows, embeddingUsed } = await hybridRank(input, intent);
   return { ids: rows.map((row) => row.id), embeddingUsed, intent };
 }
 
-export { parseFashionQuery, decimalToMinor };
+export { parseCatalogQuery, parseFashionQuery, decimalToMinor };

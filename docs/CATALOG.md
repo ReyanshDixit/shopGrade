@@ -1,9 +1,10 @@
-# Fashion catalog and import path
+# Catalog and import path
 
 ## Current state
 
-The storefront ships with a clean, normalized **160-product fashion catalog**
-across the hierarchy:
+The storefront ships with a **2,000-product catalog** in
+`data/catalog/shopgrade-demo-catalog.json` across 13 top-level aisles and a
+fashion subtree:
 
 ```text
 fashion
@@ -13,113 +14,95 @@ fashion
 └── girls    (tops, bottoms, dresses, outerwear, footwear, accessories)
 ```
 
-That is 27 categories: the `fashion` root, four branches and 22 leaves (dresses
-exist only in Women and Girls). The committed source of truth is
-`data/catalog/fashion-catalog.json`; it is generated deterministically by
-`scripts/generate-fashion-catalog.mjs` and validated at runtime by
-`src/lib/catalog/fashion-catalog.ts`.
+Together with the 13 top-level aisles that is 39 category nodes. Dresses exist
+only in Women and Girls. Product counts per aisle:
 
-Each product record exposes `id`, `name`, `slug`, `brand`, `categorySlug`,
-`categoryPath`, `priceMinor`, `currency`, `images`, `description`, `stock`,
-`attributes`, plus rating/review metadata and size variants. Product ids are
-`sgf0001`–`sgf0160`.
+| Aisle | Products |
+| --- | ---: |
+| fashion | 375 |
+| electronics | 274 |
+| grocery | 237 |
+| furniture | 210 |
+| home-decor | 210 |
+| home-kitchen | 155 |
+| beauty-personal-care | 138 |
+| health-wellness | 104 |
+| sports-fitness | 77 |
+| books-stationery | 64 |
+| tools-hardware | 63 |
+| automotive | 50 |
+| pet-supplies | 43 |
 
-All product records use `catalogSource = DEMO` (the only other values are
-`SUPPLIER`, reserved for verified supplier feeds, and `UNVERIFIED`, which is not
-purchasable). The catalog contains no marketplace provenance labels such as
-"sourced from" or "picked from"; storefront labels are simply **ShopGrade
-catalog** / **Supplier listing** / **Unverified listing**.
+## Source data
 
-### Images
+Every product keeps its authentic name, brand, description/bullets and image
+URL from a documented public dataset. Provenance and attribution live in the
+catalog's `attribution` block:
 
-Catalog image URLs point at `/api/catalog/image?slug=<slug>&view=1|2`. The route
-renders deterministic SVG artwork from the product's category, colour and name
-(tops, bottoms, dresses, outerwear, footwear, accessories), so the catalog has
-no third-party image hosts and works offline. The route validates the slug,
-loads the active product from PostgreSQL and falls back to a slug-derived
-artwork if the product is unavailable.
+- **ABO (Amazon Berkeley Objects)** — 1,895 products, CC BY 4.0.
+- **DummyJSON** — 105 consumer/fashion products, MIT.
 
-### What is real and what is demo
+Each product records `source`, `sourceId`, `sourceUrl`, `sourceCategory`,
+`category` (top-level aisle), `categoryPath` (slash-joined node slugs),
+`imageUrl`, `bullets`, optional `color` and `tags`.
 
-- Real in this repository: product structure, categories, variants, prices,
-  stock levels in PostgreSQL, hybrid search and Grade tool results.
-- Demo: the product names/colours are generated and ratings/review counts are
-  deterministic demo fields, not collected reviews. The catalog is not a
-  supplier-authoritative feed. See [MIGRATION.md](MIGRATION.md) for the phased
-  path to real supplier data.
+Deterministic product ids are `sgc` + the first 12 hex characters of
+`SHA-1("<source>:<sourceId>")`, preserving stable ids/slugs for the original
+catalog entries.
 
-## Importing and refreshing
+Prices, discounts, ratings, review counts, stock, weights, tags and timestamps
+are simulated deterministically per product so re-imports are reproducible.
+Names, brands, descriptions and images are real dataset content, not
+supplier-authoritative listings.
 
-```bash
-pnpm db:seed         # seeds users, shipping rules, this catalog and Meilisearch
-pnpm catalog:import  # refreshes only the catalog (no users), resets Meilisearch
-pnpm catalog:embed   # backfills 768-dim Ollama embeddings (needs OLLAMA_BASE_URL)
-```
+## Validation
 
-What the importer (`scripts/lib/catalog-import.ts`) does:
+`src/lib/catalog/catalog.ts` defines the Zod schema and validator used by the
+importer and tests:
 
-1. Validates the catalog (`validateFashionCatalog`): 100–200 products, exactly
-   the 27-category tree, valid `categoryPath`/`categorySlug` pairs and no
-   Men/Boys dresses, unique ids and slugs, positive prices and stock.
-2. Upserts the category tree and refreshes products by deterministic id
-   (`sgf…`), variant (`<id>-<size>`) and image (`<id>-img-N`). Rows referenced
-   by an `OrderItem` are updated in place so order history stays intact.
-3. Removes rows that are no longer in the file (or archives them when
-   order-referenced), plus legacy `sgc*`/`sgprod*` catalog rows and empty legacy
-   categories.
-4. Purges catalog caches and resets the Meilisearch index with all `ACTIVE`
-   products.
-5. `pnpm catalog:embed` then hashes each active product's embedding text,
-   embeds changed rows through Ollama `nomic-embed-text` and stores the vectors
-   in `ProductEmbedding.embedding` (`vector(768)` via pgvector). Run it after
-   every import or product edit; rows whose content hash and model are
-   unchanged are skipped.
+- exactly 2,000 products, 2,000 unique ids, slugs and source keys
+- 13 top-level categories, 39 category nodes in total
+- every fashion product has a valid `fashion/<branch>/<subcategory>` path and
+  dresses never appear under Men or Boys
+- every product has at least one image URL
 
-Both import commands are idempotent and guarded by `assertSafeSeedTarget()`
-(`src/lib/catalog/seed-safety.ts`), which refuses production and non-local
-database hosts unless `SEED_ALLOW_REMOTE_DATABASE=true` is explicitly set.
+Run the catalog checks with `pnpm test` (`tests/demo-catalog.test.ts` covers
+these invariants).
 
-Controls (environment or CLI flags):
+## Import and search
 
-| Control | Default | Effect |
-| --- | --- | --- |
-| `SEED_REFRESH=false`, `--no-refresh` | refresh on | Keep existing catalog rows, only add missing ones |
-| `SEED_CLEANUP_LEGACY=false`, `--no-cleanup` | cleanup on | Skip stale and legacy cleanup |
-| `SEED_DATASET_PATH` | committed file | Import a different catalog JSON with the same schema |
-| `npx tsx scripts/embed-catalog.ts --force` | hash check on | Re-embed every active product even when the content hash is fresh |
+`pnpm catalog:import` (and `pnpm db:seed`) calls
+`scripts/lib/catalog-import.ts`:
 
-Regenerate the committed JSON after editing the generator:
+1. Upserts the 13 aisles, fashion branches and leaves as a category tree.
+2. Upserts all 2,000 products, real image rows, size variants for apparel,
+   specs and deterministic commercial fields; order-referenced rows are
+   updated in place and legacy `sgf`/`sgc`/`sgprod` rows no longer in the
+   dataset are archived.
+3. Purges Redis caches with the `product:`, `products:`, `search:`, `facets:`,
+   `home:`, `categories:` and `agent:` prefixes.
+4. Syncs the Meilisearch index when configured.
 
-```bash
-node scripts/generate-fashion-catalog.mjs
-pnpm catalog:import
-pnpm catalog:embed
-```
+Search (`src/lib/search/fashion-query.ts`, generalized to `parseCatalogQuery`)
+understands all 13 aisles, the fashion hierarchy, product nouns, brands,
+colours, sizes, budgets and Hinglish queries. `src/lib/search/hybrid-search.ts`
+combines PostgreSQL full-text with pgvector similarity (Ollama
+`nomic-embed-text`) and a lexical fallback. `src/lib/services/search-service.ts`
+adds faceted filters, category-subtree expansion (`resolveCategorySlugs`) and
+Redis cache-aside under `search:v1:` with a short TTL, purged on import.
 
-## Search hierarchy
+## Retrieval quality
 
-`src/lib/search/fashion-query.ts` parses hierarchy and attributes:
+`pnpm agent:eval` runs the offline evaluation suite
+(`src/lib/ai/grade/evaluation.ts`) against the committed catalog and reports
+hit rate, MRR and category-scope precision over aisle, fashion-hierarchy and
+attribute queries. The same suite runs in `pnpm test`
+(`tests/rag-eval.test.ts`) and fails below the configured thresholds.
 
-| Query | Category intent | Slugs |
-| --- | --- | --- |
-| `fashion` | whole tree | `fashion` + all branches and leaves |
-| `boys clothes` | Boys only | `boys`, `boys-*` |
-| `girls dresses` | Girls > Dresses | `girls-dresses` |
-| `men dresses` | nonexistent leaf | no products (honest empty result) |
-| `warm jacket for a 10-year-old boy` | Boys > Outerwear | `boys-outerwear`, tokens `warm jacket`, age 10 |
+## Regenerating
 
-`src/lib/search/hybrid-search.ts` runs PostgreSQL full-text ranking
-(`ts_rank_cd` over name, brand, description, tags and category) blended 45/55
-with pgvector cosine similarity for queries when an embedding is available. If
-Ollama is not configured or fails, it falls back to a lexical scorer over
-hierarchy-filtered candidates (and then to PostgreSQL full-text in the search
-service). `src/lib/services/search-service.ts` uses this hybrid path as primary
-when `OLLAMA_BASE_URL` is set, and Meilisearch otherwise; both have fallbacks.
-
-## Supplier feed (future)
-
-Keep PostgreSQL as the system of record. A supplier feed should be CSV or JSONL
-with one record per sellable variant, stable supplier ids, authoritative
-price/stock and image rights, and a dry-run report before any upsert. Accepted
-rows must be marked `SUPPLIER`, never silently promoted from `DEMO`. The
-executable phases are in [MIGRATION.md](MIGRATION.md).
+The committed JSON is the source of truth; re-run `pnpm catalog:import` to
+apply it to a database. `data/catalog/fashion-catalog.json` and the old
+fashion-only generator were removed. Historical migration notes are in
+[docs/MIGRATION.md](MIGRATION.md); the path to supplier-authoritative data
+remains: import a verified supplier feed and flip listings to `SUPPLIER`.

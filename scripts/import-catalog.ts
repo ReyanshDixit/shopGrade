@@ -2,13 +2,13 @@ import "dotenv/config";
 import { PrismaClient } from "@prisma/client";
 import { assertSafeSeedTarget } from "../src/lib/catalog/seed-safety";
 import { closeRedis } from "../src/lib/redis";
-import { importFashionCatalog } from "./lib/catalog-import";
+import { importCatalog } from "./lib/catalog-import";
 import { syncSearchIndex } from "./lib/search-sync";
 
 const prisma = new PrismaClient();
 
 /**
- * Imports / refreshes the curated ShopGrade fashion catalog.
+ * Imports / refreshes the 2,000-product ShopGrade catalog across all aisles.
  *
  * Usage:
  *   pnpm catalog:import                 refresh catalog + clean superseded rows
@@ -19,7 +19,7 @@ async function main(): Promise<void> {
   assertSafeSeedTarget();
   const args = new Set(process.argv.slice(2));
   const startedAt = Date.now();
-  const summary = await importFashionCatalog(prisma, {
+  const summary = await importCatalog(prisma, {
     datasetPath: process.env.SEED_DATASET_PATH || undefined,
     refresh: !args.has("--no-refresh") && process.env.SEED_REFRESH !== "false",
     cleanupLegacy: !args.has("--no-cleanup") && process.env.SEED_CLEANUP_LEGACY !== "false",

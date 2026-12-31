@@ -14,7 +14,7 @@ export const assistantRequestSchema = z.object({
   conversationId: z
     .string()
     .trim()
-    .regex(/^[a-zA-Z0-9_-]{6,64}$/, "Invalid conversation id")
+    .regex(/^[a-zA-Z0-9._~-]{8,512}$/, "Invalid conversation id")
     .optional(),
   history: z.array(assistantHistoryMessageSchema).max(12).optional().default([]),
 });

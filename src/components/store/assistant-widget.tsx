@@ -71,7 +71,7 @@ export function AssistantWidget() {
         >
           <Dialog.Title className="sr-only">Grade · ShopGrade Concierge</Dialog.Title>
           <Dialog.Description className="sr-only">
-            Ask Grade for fashion, shipping estimates, demo orders, policy answers or your own order status. Answers are grounded in ShopGrade data.
+            Ask Grade about any product in the 2,000-product catalog, shipping estimates, demo orders, policy answers or your own order status. Answers are grounded in ShopGrade data.
           </Dialog.Description>
           <AssistantChat mode="widget" onClose={() => setOpen(false)} />
         </Dialog.Content>

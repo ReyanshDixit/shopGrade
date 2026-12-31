@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import { cookies } from "next/headers";
 import type { NextRequest } from "next/server";
 import { getCartToken, getSessionUser } from "@/lib/auth/session";
 import type { SessionUser } from "@/lib/auth/types";
@@ -8,9 +10,18 @@ import {
   runAssistant,
   type AssistantCartSummary,
 } from "@/lib/ai/assistant-service";
+import {
+  VISITOR_COOKIE,
+  VISITOR_COOKIE_MAX_AGE_SECONDS,
+  principalForUser,
+  principalForVisitor,
+  resolveConversation,
+} from "@/lib/ai/grade/session";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function POST(request: NextRequest) {
   return withApi(
@@ -27,6 +38,20 @@ export async function POST(request: NextRequest) {
           "assistant could not resolve session; continuing as guest",
         );
       }
+
+      // Same signed, principal-bound conversation protocol as /api/agent so a
+      // caller can never resume another user's or visitor's session here.
+      const cookieStore = await cookies();
+      const existingVisitor = cookieStore.get(VISITOR_COOKIE)?.value;
+      const visitorId = existingVisitor && UUID_RE.test(existingVisitor) ? existingVisitor : randomUUID();
+      const sessionPrincipals = [
+        ...(user ? [principalForUser(user.id)] : []),
+        principalForVisitor(visitorId),
+      ];
+      const conversation = resolveConversation({
+        conversationId: body.conversationId,
+        principals: sessionPrincipals,
+      });
 
       let cart: AssistantCartSummary | null = null;
       try {
@@ -53,13 +78,23 @@ export async function POST(request: NextRequest) {
 
       const result = await runAssistant({
         message: body.message,
-        conversationId: body.conversationId,
+        conversationId: conversation.conversationId,
         history: body.history,
         user,
         cart,
       });
 
-      return withNoStore(ok(result));
+      const response = withNoStore(ok({ ...result, conversationId: conversation.conversationId }));
+      if (existingVisitor !== visitorId) {
+        response.cookies.set(VISITOR_COOKIE, visitorId, {
+          httpOnly: true,
+          sameSite: "lax",
+          secure: process.env.NODE_ENV === "production",
+          path: "/",
+          maxAge: VISITOR_COOKIE_MAX_AGE_SECONDS,
+        });
+      }
+      return response;
     },
     {
       route: "/api/assistant",

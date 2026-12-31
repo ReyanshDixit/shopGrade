@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import { cookies } from "next/headers";
 import type { NextRequest } from "next/server";
 import { getCartToken, getSessionUser } from "@/lib/auth/session";
 import type { SessionUser } from "@/lib/auth/types";
@@ -5,9 +7,17 @@ import { ok, parseJsonBody, parseWithSchema, withApi, withNoStore } from "@/lib/
 import { getCartDto } from "@/lib/services/cart-service";
 import { agentRequestSchema } from "@/lib/validation/agent";
 import { runGradeAgent } from "@/lib/ai/grade/agent";
+import {
+  VISITOR_COOKIE,
+  VISITOR_COOKIE_MAX_AGE_SECONDS,
+  principalForUser,
+  principalForVisitor,
+} from "@/lib/ai/grade/session";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function POST(request: NextRequest) {
   return withApi(
@@ -24,6 +34,18 @@ export async function POST(request: NextRequest) {
           "Grade could not resolve session; continuing as guest",
         );
       }
+
+      // Stable, HttpOnly visitor identity for guests. Together with the signed
+      // conversation token this prevents one visitor from resuming another's
+      // conversation, and lets a guest thread carry over after sign-in on the
+      // same browser only.
+      const cookieStore = await cookies();
+      const existingVisitor = cookieStore.get(VISITOR_COOKIE)?.value;
+      const visitorId = existingVisitor && UUID_RE.test(existingVisitor) ? existingVisitor : randomUUID();
+      const sessionPrincipals = [
+        ...(user ? [principalForUser(user.id)] : []),
+        principalForVisitor(visitorId),
+      ];
 
       let cart: {
         itemCount: number;
@@ -57,9 +79,20 @@ export async function POST(request: NextRequest) {
         history: body.history,
         user,
         cart,
+        sessionPrincipals,
       });
 
-      return withNoStore(ok(result));
+      const response = withNoStore(ok(result));
+      if (existingVisitor !== visitorId) {
+        response.cookies.set(VISITOR_COOKIE, visitorId, {
+          httpOnly: true,
+          sameSite: "lax",
+          secure: process.env.NODE_ENV === "production",
+          path: "/",
+          maxAge: VISITOR_COOKIE_MAX_AGE_SECONDS,
+        });
+      }
+      return response;
     },
     {
       route: "/api/agent",

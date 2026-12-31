@@ -13,12 +13,12 @@ import { buttonStyles } from "@/components/ui/button";
 export const metadata: Metadata = {
   title: "Grade · ShopGrade Concierge",
   description:
-    "Ask Grade, the ShopGrade Concierge, for fashion across Men, Women, Boys and Girls, shipping estimates from rules, demo orders and your own order status.",
+    "Ask Grade, the ShopGrade Concierge, about 2,000 products across fashion, electronics, grocery, furniture, home, beauty and more, plus shipping estimates, demo orders and your own order status.",
   alternates: { canonical: "/assistant" },
   openGraph: {
     title: "Grade · ShopGrade Concierge",
     description:
-      "Hybrid fashion search, deterministic shipping estimates, demo orders and real order status in one place.",
+      "Hybrid catalog search, deterministic shipping estimates, demo orders and real order status in one place.",
     url: "/assistant",
   },
 };
@@ -26,8 +26,8 @@ export const metadata: Metadata = {
 const CAPABILITIES = [
   {
     icon: ScanSearch,
-    title: "Hybrid fashion search",
-    body: "Keyword + semantic search across Men, Women, Boys and Girls. Try “warm jacket for a 10-year-old boy”.",
+    title: "Hybrid catalog search",
+    body: "Keyword + semantic search across 13 aisles and the full fashion tree. Try “headphones under ₹2,000” or “warm jacket for a 10-year-old boy”.",
   },
   {
     icon: Truck,
@@ -66,13 +66,13 @@ export default async function AssistantPage({
           <h1 className="mt-4 font-display text-4xl font-extrabold leading-[1.05] tracking-[-0.045em] text-white sm:text-5xl">
             Meet Grade, your ShopGrade Concierge.
             <br />
-            Fashion picks, delivery and demo orders.
+            Catalog picks, delivery and demo orders.
           </h1>
           <p className="mt-4 max-w-2xl text-base leading-7 text-cream/80">
-            Looking for a warm jacket for a 10-year-old boy, girls dresses or boys clothes?
-            Ask Grade in English or Hinglish. Grade searches the live fashion catalog,
-            estimates shipping from real rules, places demo orders with status demo_placed
-            and checks your own order status.
+            Looking for headphones, a sofa, coffee, vitamins or a warm jacket for a
+            10-year-old boy? Ask Grade in English or Hinglish. Grade searches the live
+            2,000-product catalog, estimates shipping from real rules, places demo orders
+            with status demo_placed and checks your own order status.
           </p>
           <div className="mt-6 flex flex-wrap items-center gap-3">
             <Link href="/policies" className={buttonStyles({ variant: "accent" })}>

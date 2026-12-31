@@ -16,7 +16,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Shop all products",
   description:
-    "Browse 160 fashion products for Men, Women, Boys and Girls across tops, bottoms, dresses, outerwear, footwear and accessories.",
+    "Browse 2,000 products across fashion, electronics, grocery, furniture, home decor, beauty, health, sports, pet supplies, books, automotive and tools.",
 };
 
 const TAG_LABELS: Record<string, string> = {

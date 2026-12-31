@@ -42,10 +42,10 @@ const MAX_STORED_MESSAGES = 24;
 const MAX_HISTORY_MESSAGES = 8;
 
 const STARTER_PROMPTS = [
-  "Show me warm jackets for a 10-year-old boy",
+  "Show me headphones under ₹2,000",
   "Show girls dresses",
-  "Show boys clothes",
-  "Estimate shipping to 560001 for sgf0015",
+  "Show grocery snacks",
+  "Estimate delivery to 560001 for a sofa",
   "Where is my last order?",
 ];
 
@@ -613,9 +613,10 @@ function EmptyState({
         Hi, I&apos;m Grade. What can I help you find?
       </h2>
       <p className="mt-2 max-w-md text-sm leading-6 text-muted">
-        I&apos;m the ShopGrade Concierge. Ask in English or Hinglish for fashion across Men,
-        Women, Boys and Girls, delivery estimates, policy answers, or a demo order. I can
-        check your real orders when you are signed in.
+        I&apos;m the ShopGrade Concierge. Ask in English or Hinglish for anything in our
+        2,000-product catalog — fashion, electronics, grocery, furniture, home, beauty and
+        more — plus delivery estimates, policy answers or a demo order. I can check your
+        real orders when you are signed in.
       </p>
       <div className="mt-5 flex w-full flex-col gap-2">
         {prompts.map((prompt) => (
@@ -751,14 +752,31 @@ export function AssistantChat({
     setMessages(nextMessages);
 
     try {
-      const response = await apiFetch<AssistantResponse>("/api/agent", {
-        method: "POST",
-        json: {
-          message: text,
-          ...(conversationIdRef.current ? { conversationId: conversationIdRef.current } : {}),
-          history,
-        },
-      });
+      const requestAgent = () =>
+        apiFetch<AssistantResponse>("/api/agent", {
+          method: "POST",
+          json: {
+            message: text,
+            ...(conversationIdRef.current ? { conversationId: conversationIdRef.current } : {}),
+            history,
+          },
+        });
+      let response: AssistantResponse;
+      try {
+        response = await requestAgent();
+      } catch (error) {
+        const status = (error as { status?: number }).status;
+        // An expired token or a browser that switched accounts should recover
+        // cleanly: drop the stale token and continue as a fresh, verified
+        // conversation instead of stranding the thread.
+        if (status === 403 && conversationIdRef.current) {
+          conversationIdRef.current = undefined;
+          setConversationId(undefined);
+          response = await requestAgent();
+        } else {
+          throw error;
+        }
+      }
       if (response.conversationId) {
         conversationIdRef.current = response.conversationId;
         setConversationId(response.conversationId);
@@ -853,7 +871,7 @@ export function AssistantChat({
             <p className="font-display text-base font-extrabold leading-tight tracking-[-0.03em] text-white">
               Grade
             </p>
-            <p className="text-[11px] text-cream/70">ShopGrade Concierge · fashion, delivery, orders</p>
+            <p className="text-[11px] text-cream/70">ShopGrade Concierge · catalog, delivery, orders</p>
           </div>
           <Link
             href="/assistant"
@@ -963,7 +981,7 @@ export function AssistantChat({
             maxLength={1000}
             onChange={handleInputChange}
             onKeyDown={handleKeyDown}
-            placeholder="Ask Grade for fashion, delivery, a demo order or your order status..."
+            placeholder="Ask Grade about any product, delivery, a demo order or your order status..."
             className="max-h-32 min-h-10 flex-1 resize-none bg-transparent px-3 py-2 text-sm leading-6 text-ink placeholder:text-muted/80 focus:outline-none"
             autoComplete="off"
             enterKeyHint="send"

@@ -18,6 +18,8 @@ import {
 } from "@/lib/services/shipping-service";
 import { statusLabel } from "@/lib/domain/orders";
 import { enforceRateLimit } from "@/lib/rate-limit";
+import { cacheAside } from "@/lib/cache";
+import { resolveCategorySlugs } from "@/lib/services/search-service";
 import type { SessionUser } from "@/lib/auth/types";
 import type { AssistantOrder, AssistantProduct } from "@/lib/ai/types";
 
@@ -47,12 +49,18 @@ export const GRADE_TOOL_DEFINITIONS: GradeToolDefinition[] = [
     function: {
       name: "search_products",
       description:
-        "Search the ShopGrade fashion catalog with hybrid lexical + vector retrieval. Understands hierarchy such as 'fashion', 'boys clothes' and 'girls dresses'.",
+        "Search the full 2,000-product ShopGrade catalog with hybrid lexical + vector retrieval. Understands aisles (electronics, grocery, furniture, beauty, etc.) and fashion hierarchy such as 'fashion', 'boys clothes' and 'girls dresses'.",
       parameters: {
         type: "object",
         properties: {
           query: { type: "string", description: "Natural language product query" },
           limit: { type: "integer", minimum: 1, maximum: 8, default: 4 },
+          category: {
+            type: "string",
+            description: "Optional category slug filter (for example electronics, fashion, boys-outerwear)",
+          },
+          min_price: { type: "number", minimum: 0, description: "Optional minimum price in INR" },
+          max_price: { type: "number", minimum: 0, description: "Optional maximum price in INR" },
         },
         required: ["query"],
       },
@@ -65,7 +73,7 @@ export const GRADE_TOOL_DEFINITIONS: GradeToolDefinition[] = [
       description: "Get full details for one product by its id or slug.",
       parameters: {
         type: "object",
-        properties: { product_id: { type: "string", description: "Product id (e.g. sgf0015) or slug" } },
+        properties: { product_id: { type: "string", description: "Product id (e.g. sgc1a2b3c4d5e6f) or slug" } },
         required: ["product_id"],
       },
     },
@@ -591,6 +599,9 @@ export function orderRecordToAssistantOrder(order: Awaited<ReturnType<typeof get
 const searchArgsSchema = z.object({
   query: z.string().trim().min(1).max(300),
   limit: z.coerce.number().int().min(1).max(8).optional(),
+  category: z.string().trim().min(1).max(80).optional(),
+  min_price: z.coerce.number().min(0).max(10_000_000).optional(),
+  max_price: z.coerce.number().min(0).max(10_000_000).optional(),
 });
 const productArgsSchema = z.object({ product_id: z.string().trim().min(1).max(160) });
 const placeOrderArgsSchema = z.object({
@@ -620,35 +631,66 @@ export async function executeGradeTool(
     switch (name) {
       case "search_products": {
         const args = searchArgsSchema.parse(rawArgs);
-        const result = await hybridSearchProducts({ query: args.query, limit: args.limit ?? 4, inStockOnly: false });
-        const details = await Promise.all(
-          result.hits.slice(0, args.limit ?? 4).map(async (hit) => {
-            const detail = await getProductBySlug(hit.product.slug);
-            if (!detail) return null;
-            const reason =
-              hit.vectorScore > 0
-                ? "Semantic catalog match"
-                : result.intent.categoryPath
-                  ? `Matches ${result.intent.categoryPath.replace(/\//g, " > ")}`
-                  : "Catalog match";
+        const limit = args.limit ?? 4;
+        const minPriceMinor = args.min_price !== undefined ? Math.round(args.min_price * 100) : undefined;
+        const maxPriceMinor = args.max_price !== undefined ? Math.round(args.max_price * 100) : undefined;
+        // Search is public catalog retrieval, so a short Redis cache-aside layer
+        // is safe. The `search:` prefix is purged by every catalog/product write.
+        const cacheKey = `search:grade:v1:${JSON.stringify({
+          q: args.query.trim().toLowerCase().replace(/\s+/g, " "),
+          limit,
+          category: args.category?.trim().toLowerCase() ?? null,
+          minPriceMinor: minPriceMinor ?? null,
+          maxPriceMinor: maxPriceMinor ?? null,
+        })}`;
+        const data = await cacheAside(cacheKey, 60, async () => {
+          const categorySlugs = args.category
+            ? await resolveCategorySlugs(args.category.toLowerCase())
+            : undefined;
+          if (categorySlugs && categorySlugs.length === 0) {
             return {
-              ...detailToAssistantProduct(detail, reason),
-              score: Math.round(hit.score * 1000) / 1000,
-              textScore: Math.round(hit.textScore * 1000) / 1000,
-              vectorScore: Math.round(hit.vectorScore * 1000) / 1000,
+              query: args.query,
+              categoryPath: args.category ?? null,
+              embeddingUsed: false,
+              backend: "lexical" as const,
+              products: [],
             };
-          }),
-        );
-        return {
-          ok: true,
-          data: {
+          }
+          const result = await hybridSearchProducts({
+            query: args.query,
+            limit,
+            inStockOnly: false,
+            categorySlugs,
+            minPriceMinor,
+            maxPriceMinor,
+          });
+          const details = await Promise.all(
+            result.hits.slice(0, limit).map(async (hit) => {
+              const detail = await getProductBySlug(hit.product.slug);
+              if (!detail) return null;
+              const reason =
+                hit.vectorScore > 0
+                  ? "Semantic catalog match"
+                  : result.intent.categoryPath
+                    ? `Matches ${result.intent.categoryPath.replace(/\//g, " > ")}`
+                    : "Catalog match";
+              return {
+                ...detailToAssistantProduct(detail, reason),
+                score: Math.round(hit.score * 1000) / 1000,
+                textScore: Math.round(hit.textScore * 1000) / 1000,
+                vectorScore: Math.round(hit.vectorScore * 1000) / 1000,
+              };
+            }),
+          );
+          return {
             query: args.query,
             categoryPath: result.intent.categoryPath,
             embeddingUsed: result.embeddingUsed,
             backend: result.backend,
-            products: details.filter(Boolean),
-          },
-        };
+            products: details.filter((item): item is NonNullable<typeof item> => Boolean(item)),
+          };
+        });
+        return { ok: true, data };
       }
       case "get_product_details": {
         const args = productArgsSchema.parse(rawArgs);

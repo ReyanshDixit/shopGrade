@@ -27,7 +27,8 @@
     "smoke": "tsx scripts/smoke.ts",
     "e2e": "tsx scripts/e2e.ts",
     "search:reindex": "tsx scripts/reindex.ts",
-    "catalog:embed": "tsx scripts/embed-catalog.ts"
+    "catalog:embed": "tsx scripts/embed-catalog.ts",
+    "agent:eval": "tsx scripts/eval-grade.ts"
   },
   "prisma": {
     "seed": "tsx scripts/seed.ts"

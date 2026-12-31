@@ -6,6 +6,13 @@ turn the demo catalog into supplier-authoritative commerce data. Each completed
 phase ends with an executable check; the phases are ordered so the application
 stays deployable after every step.
 
+> **Current state (2026-12-31):** the catalog is now the 2,000-product dataset
+> in `data/catalog/shopgrade-demo-catalog.json` across 13 top-level aisles and
+> 39 category nodes, with authentic images restored from ABO/DummyJSON. It
+> supersedes the interim 160-product fashion-only generator described in the
+> historical Phase 1 notes below. Grade adds signed conversation sessions,
+> Redis history/search caching and the offline RAG evaluation (`pnpm agent:eval`).
+
 ## Phase 0 — Baseline and guardrails (done)
 
 1. Confirm the baseline commit and a green CI run before touching data:
@@ -58,7 +65,7 @@ Exit check:
 ```bash
 docker exec shopgrade-postgres-1 psql -U shopgrade -d shopgrade -tAc \
   "select count(*) from \"Category\"; select count(*) from \"Product\" where status='ACTIVE'; select count(*) from \"ShippingRule\";"
-# expect: 27 | 160 | 3
+# current catalog: 39 category nodes (13 top-level aisles + 26 fashion nodes) | 2000 active products | 3
 ```
 
 ## Phase 2 — Hierarchical + hybrid search (done)
@@ -83,9 +90,11 @@ for q in "fashion" "boys%20clothes" "girls%20dresses" "warm%20jacket%20for%20a%2
 done
 ```
 
-- `fashion` → 160 active products.
-- `boys clothes` → 40 products, every `categorySlug` starts with `boys`.
-- `girls dresses` → 10 products, all `girls-dresses`.
+- `fashion` → 375 active products, plus electronics (274), grocery (237) and
+  the other nine aisles; 2,000 active products in total.
+- `boys clothes` → only products whose category is under Boys.
+- `girls dresses` → products under `girls-dresses`.
+- `headphones under 2000` → electronics products within ₹2,000.
 - `warm jacket for a 10-year-old boy` → top hit is the Boys warm outerwear
   jacket; backend `postgres`.
 
@@ -113,7 +122,7 @@ curl -s -c /tmp/sg.jar -H 'Content-Type: application/json' -H 'Origin: http://lo
   -d '{"email":"customer@shopgrade.local","password":"ShopGrade#2026"}' \
   http://localhost:3000/api/auth/login >/dev/null
 curl -s -b /tmp/sg.jar -H 'Content-Type: application/json' -H 'Origin: http://localhost:3000' \
-  -d '{"message":"Place a demo order for sgf0098 quantity 1 to 560001"}' \
+  -d '{"message":"Place a demo order for the Blue Frock quantity 1 to 560001"}' \
   http://localhost:3000/api/agent
 ```
 
@@ -210,15 +219,15 @@ pushed commit. Never commit `.env`, `demo/` or secrets.
    SUPPLIER`, keep `DEMO` rows untouched, never promote `DEMO → SUPPLIER`
    without an explicit batch approval, and audit each batch. Preserve order
    snapshots and inventory reservations (update order-referenced rows in place).
-3. **Real imagery.** Replace `/api/catalog/image` SVG artwork for supplier rows
-   with approved product photography on the S3/CDN pipeline; keep the generated
-   route only for the demo catalog.
+3. **Real imagery.** Import approved product photography for supplier rows on
+   the S3/CDN pipeline; demo catalog rows keep their authentic dataset image
+   URLs from ABO/DummyJSON.
 4. **Embeddings for new data.** After each supplier import run `pnpm catalog:embed`
    (or enqueue per-product embedding jobs) so search stays hybrid; verify the
    content-hash skip path keeps the run incremental.
-5. **Industry-grade charts.** Replace `/api/catalog/image` SVG artwork for supplier rows
-   with approved product photography on the S3/CDN pipeline; keep the generated
-   route only for the demo catalog.
+5. **Industry-grade charts.** Publish a supplier-authoritative price/stock
+   history chart set once supplier feeds are live; until then storefront cards
+   and order summaries stay the only commercial surfaces.
 6. **Fulfilment.** Connect real carrier rate/ETA APIs behind the existing
    `ShippingRule` interface for production zones, and reconcile Cash on Delivery
    remittances. Grade's `estimate_shipping` must keep deterministic output from

@@ -717,7 +717,7 @@ async function main(): Promise<void> {
 
   await step("e2e fixtures are archived after verification", async () => {
     // Orders reference the created products, so archive them instead of deleting.
-    // Keeps the seeded 1,666-product demo catalog count stable across e2e runs.
+    // Keeps the seeded 2,000-product demo catalog count stable across e2e runs.
     for (const id of [productId, exclusiveProductId]) {
       if (!id) continue;
       const archived = await admin.patch<{ product: AdminProduct }>(`/api/admin/products/${id}`, {

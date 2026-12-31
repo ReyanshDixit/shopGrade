@@ -11,9 +11,13 @@ import {
   maxPageFor,
 } from "@/lib/search/query";
 import { getMeiliClient, productsIndexUid } from "@/lib/search/meili";
-import { parseFashionQuery, type FashionQueryIntent } from "@/lib/search/fashion-query";
+import {
+  parseCatalogQuery,
+  type FashionQueryIntent,
+} from "@/lib/search/fashion-query";
 import { hybridRankedIds } from "@/lib/search/hybrid-search";
 import type { ProductSearchInput } from "@/lib/validation/schemas";
+import { cacheAside, searchCacheTtl } from "@/lib/cache";
 
 export interface FacetValue {
   value: string;
@@ -115,7 +119,7 @@ export async function resolveSearchCategorySlugs(
   intent: FashionQueryIntent,
 ): Promise<string[] | null> {
   const explicit = input.category ? await resolveCategorySlugs(input.category) : null;
-  const fromQuery = intent.isFashion && intent.categorySlugs.length > 0 ? intent.categorySlugs : null;
+  const fromQuery = intent.categorySlugs.length > 0 ? intent.categorySlugs : null;
   if (explicit && fromQuery) {
     return explicit.filter((slug) => fromQuery.includes(slug));
   }
@@ -140,7 +144,7 @@ async function searchMeili(
     filters.push(categorySlugs.length === 1 ? escaped : `(${escaped})`);
   }
   const sort = buildMeiliSort(input.sort, Boolean(input.q));
-  const query = intent.isFashion ? intent.searchText : input.q;
+  const query = intent.isScoped ? intent.searchText : input.q;
 
   const [response, categoryNames] = await Promise.all([
     index.search<{ id: string }>(query, {
@@ -264,7 +268,7 @@ async function searchPostgres(
   const base = baseWhere(input, categorySlugs);
   let matchedIds: string[] | null = null;
   const trimmedQuery = input.q.trim();
-  const hierarchyOnly = intent.isFashion && intent.searchText.length === 0;
+  const hierarchyOnly = intent.isScoped && intent.searchText.length === 0;
   if (trimmedQuery && !hierarchyOnly) {
     // Hybrid BM25/full-text + pgvector ranking. Falls back to lexical matching
     // inside hybridRankedIds when Ollama embeddings are not available.
@@ -402,8 +406,23 @@ async function searchPostgres(
   };
 }
 
-export async function searchProducts(input: ProductSearchInput): Promise<SearchResult> {
-  const intent = parseFashionQuery(input.q);
+function searchCacheKey(input: ProductSearchInput): string {
+  const normalized = {
+    q: input.q.trim().toLowerCase().replace(/\s+/g, " "),
+    category: input.category ?? null,
+    brand: input.brand?.trim().toLowerCase() ?? null,
+    tag: input.tag?.trim().toLowerCase() ?? null,
+    minPrice: input.minPrice ?? null,
+    maxPrice: input.maxPrice ?? null,
+    sort: input.sort,
+    page: input.page,
+    limit: input.limit,
+  };
+  return `search:v1:${JSON.stringify(normalized)}`;
+}
+
+async function runSearch(input: ProductSearchInput): Promise<SearchResult> {
+  const intent = parseCatalogQuery(input.q);
   const categorySlugs = await resolveSearchCategorySlugs(input, intent);
 
   // When Ollama embeddings are configured, PostgreSQL hybrid retrieval
@@ -436,6 +455,15 @@ export async function searchProducts(input: ProductSearchInput): Promise<SearchR
     }
   }
   return searchPostgres(input, categorySlugs, intent);
+}
+
+/**
+ * Faceted catalog search with a short Redis cache-aside layer. Search results
+ * are public and safe to cache; catalog/product writes purge the `search:`
+ * prefix so shoppers never see stale prices or stock.
+ */
+export async function searchProducts(input: ProductSearchInput): Promise<SearchResult> {
+  return cacheAside(searchCacheKey(input), searchCacheTtl(), () => runSearch(input));
 }
 
 export async function typeaheadProducts(

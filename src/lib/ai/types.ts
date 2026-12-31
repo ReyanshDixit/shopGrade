@@ -9,6 +9,8 @@ export type AssistantIntent =
   | "checkout_help"
   | "greeting"
   | "help"
+  | "clarification"
+  | "smalltalk"
   | "fallback";
 
 export interface AssistantProductVariant {

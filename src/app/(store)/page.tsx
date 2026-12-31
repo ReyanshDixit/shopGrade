@@ -56,8 +56,8 @@ const BENEFITS = [
   },
   {
     icon: BadgeCheck,
-    title: "Fashion for everyone",
-    copy: "160 hand-picked styles across Men, Women, Boys and Girls.",
+    title: "13 aisles, 2,000 products",
+    copy: "Fashion, electronics, grocery, furniture, home, beauty, fitness and more.",
   },
   {
     icon: PackageCheck,
@@ -97,7 +97,7 @@ export default async function HomePage() {
     name: "ShopGrade",
     url: absoluteUrl("/"),
     description:
-      "ShopGrade is an India-focused fashion storefront with Grade, the ShopGrade Concierge that searches the live catalog, estimates shipping and places demo orders grounded in real order data.",
+      "ShopGrade is an India-focused online storefront with Grade, the ShopGrade Concierge that searches the live 2,000-product catalog, estimates shipping and places demo orders grounded in real order data.",
     contactPoint: [
       {
         "@type": "ContactPoint",
@@ -139,17 +139,17 @@ export default async function HomePage() {
           <div>
             <span className="inline-flex items-center gap-2 rounded-full bg-cream px-3.5 py-1.5 text-xs font-bold text-forest">
               {totalProducts > 0
-                ? `${totalProducts.toLocaleString("en-IN")} products · Men, Women, Boys & Girls`
-                : "Fashion for the whole family"}
+                ? `${totalProducts.toLocaleString("en-IN")} products across ${categories.length} categories`
+                : "Fashion, electronics, home and more"}
             </span>
             <h1 className="mt-5 max-w-xl font-display text-4xl font-extrabold leading-[1.02] tracking-[-0.045em] text-ink sm:text-5xl lg:text-6xl">
               Big brands. Clear prices. One easy bag.
             </h1>
             <p className="mt-5 max-w-lg text-base leading-7 text-muted">
-              Shop tops, bottoms, dresses, outerwear, footwear and accessories
-              for Men, Women, Boys and Girls. Grade, your ShopGrade Concierge,
-              helps you find the right piece and estimates delivery before you
-              order.
+              Shop fashion for Men, Women, Boys and Girls, plus electronics,
+              grocery, furniture, home, beauty, fitness and more. Grade, your
+              ShopGrade Concierge, helps you find the right product and
+              estimates delivery before you order.
             </p>
             <div className="mt-7 flex flex-wrap gap-3">
               <Link href="/products" className={buttonStyles({ variant: "primary", size: "lg", className: "rounded-xl" })}>

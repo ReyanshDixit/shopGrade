@@ -1,24 +1,24 @@
 # ShopGrade
 
-ShopGrade is a commerce demo platform plus a Shopify storefront audit platform. The storefront is a Next.js 15 application (TypeScript, PostgreSQL + pgvector, Prisma, Redis, BullMQ, Meilisearch, Stripe and optional Razorpay, Supabase and Ollama) with a clean 160-product fashion catalog, **Grade — the ShopGrade Concierge** agent, Google sign-in via Auth.js, server-side RBAC, checkout and observability. The audit platform (`platform/`) is a separate monorepo with the shared audit engine, extension, web app, CLI and backend. Catalog and fulfillment data are demo-grade: authoritative supplier data, tax rules, carrier tracking and returns workflows still need to be supplied before a commercial launch.
+ShopGrade is a commerce demo platform plus a Shopify storefront audit platform. The storefront is a Next.js 15 application (TypeScript, PostgreSQL + pgvector, Prisma, Redis, BullMQ, Meilisearch, Stripe and optional Razorpay, Supabase and Ollama) with a clean 2,000-product catalog across 13 aisles, **Grade — the ShopGrade Concierge** agent, Google sign-in via Auth.js, server-side RBAC, checkout and observability. The audit platform (`platform/`) is a separate monorepo with the shared audit engine, extension, web app, CLI and backend. Catalog and fulfillment data are demo-grade: authoritative supplier data, tax rules, carrier tracking and returns workflows still need to be supplied before a commercial launch.
 
 ## What is included
 
-- **Storefront**: home page, hierarchical fashion catalog, product detail, guest cart, cart merge on login/register, guest and account checkout, order confirmation, account order history (honest empty state; no seeded fake orders), dashboard, privacy, terms and cookie consent.
-- **Grade — ShopGrade Concierge**: named RAG/tool agent (own icon, system prompt and `/api/agent` route) with `search_products`, `get_product_details`, `place_demo_order`, `get_order_status` and `estimate_shipping` tools. Embeddings come from local Ollama `nomic-embed-text` stored in PostgreSQL pgvector; an optional local chat model plans tool calls and always falls back to the deterministic grounded loop. Demo orders are real `DEMO_PLACED` orders in the database, scoped to the signed-in account. See [docs/ASSISTANT.md](docs/ASSISTANT.md).
-- **Fashion catalog**: 160 clean products across `Men`, `Women`, `Boys`, `Girls` and `tops`, `bottoms`, `dresses`, `outerwear`, `footwear`, `accessories` (27 categories), with hierarchical + hybrid BM25/full-text + vector search (`fashion`, `boys clothes`, `girls dresses`, `warm jacket for a 10-year-old boy`). Records expose id, name, slug, category path, price, currency, images, description, stock and attributes. See [docs/CATALOG.md](docs/CATALOG.md).
+- **Storefront**: home page, multi-category catalog (fashion plus 12 other aisles), product detail, guest cart, cart merge on login/register, guest and account checkout, order confirmation, account order history (honest empty state; no seeded fake orders), dashboard, privacy, terms and cookie consent.
+- **Grade — ShopGrade Concierge**: named conversational RAG/tool agent (own icon, system prompt and `/api/agent` route) with `search_products`, `get_product_details`, `place_demo_order`, `get_order_status` and `estimate_shipping` tools. It handles greetings, thanks, follow-ups, missing/ambiguous context and prompt-injection attempts; conversations use signed tokens bound to the signed-in user or an HttpOnly visitor cookie, plus Redis-backed history and search caching (`search:grade:v1:`). Embeddings come from local Ollama `nomic-embed-text` stored in PostgreSQL pgvector; an optional local chat model plans tool calls and always falls back to the deterministic grounded loop. Demo orders are real `DEMO_PLACED` orders in the database, scoped to the signed-in account. Offline retrieval/grounding evaluation runs via `pnpm agent:eval`. See [docs/ASSISTANT.md](docs/ASSISTANT.md).
+- **Catalog**: 2,000 products across 13 top-level categories (fashion 375 across Men/Women/Boys/Girls and six subcategories, electronics 274, grocery 237, furniture 210, home decor 210, home & kitchen 155, beauty & personal care 138, health & wellness 104, sports & fitness 77, books & stationery 64, tools & hardware 63, automotive 50, pet supplies 43; 39 category nodes) with hierarchical + hybrid full-text + vector search (`headphones under ₹2,000`, `fashion`, `boys clothes`, `girls dresses`, `warm jacket for a 10-year-old boy`). Records expose id, name, slug, category path, price, currency, authentic images, description, stock and attributes. See [docs/CATALOG.md](docs/CATALOG.md).
 - **Policy library**: 11 customer-facing policy documents (refund, cancellation, returns, shipping, payments, account, privacy, terms, warranty, cookies, FAQ) under `/policies`, with section excerpts cited by Grade.
 - **Admin dashboard**: revenue/order metrics, order search and fulfilment transitions, product list/create/edit, and presigned multi-image upload with async processing. Every `/admin/*` page and `/api/admin/*` route enforces `CUSTOMER` < `SELLER` < `ADMIN` RBAC server-side (`403` for authenticated non-admins).
 - **Identity**: email/password with Argon2id, JWT access cookies, opaque rotating refresh cookies with reuse detection, **Google sign-in via Auth.js v5** (branded "Continue with Google" button, server-side Google ID-token verification, HTTP-only session cookies, role in session), RBAC for `CUSTOMER`, `SELLER` and `ADMIN`. Self-service password reset, email verification, password change, saved addresses and customer account deletion are built in.
 - **Audit platform** (`platform/`): shared 28-check audit engine, React UI kit + Storybook, web app/PWA, Chrome/Firefox extension (manifest permissions narrowed to `storage`, `activeTab`, `scripting`; collector injected into the active tab only), CLI, Fastify + tRPC backend.
 - **Inventory**: row-level conditional SQL reservations, reservation lifecycle, expiry sweeper, cancel/release, consume on verified payment, restock on full refund.
 - **Payments**: card checkout through Stripe hosted Checkout, UPI through Razorpay Payment Links (optional keys), and Cash on Delivery without any provider keys. Raw-body webhook verification, `WebhookEvent` deduplication, checkout idempotency keys, guest confirmation tokens and automatic refund for late payments on cancelled orders.
-- **Search**: hierarchical fashion query parser + hybrid PostgreSQL full-text (`ts_rank_cd`) and pgvector cosine similarity over Ollama embeddings when Ollama is configured; Meilisearch with facets/sort/typeahead otherwise; automatic lexical/PostgreSQL fallbacks.
+- **Search**: multi-category hierarchical query parser + hybrid PostgreSQL full-text (`ts_rank_cd`) and pgvector cosine similarity over Ollama embeddings when Ollama is configured; Redis cache-aside for search results and Grade retrieval; Meilisearch with facets/sort/typeahead otherwise; automatic lexical/PostgreSQL fallbacks.
 - **Media**: S3-compatible presigned uploads, sharp processing into 320/640/1280 px AVIF and WebP variants, CDN-ready public URLs. An optional Supabase Storage adapter takes over presign/upload/download/public URLs when `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and `SUPABASE_STORAGE_BUCKET` are set; local S3 remains the default.
 - **Reliability**: BullMQ worker queues for email, search sync, image processing, outbox relay and reservation expiry; Redis cache-aside with in-process fallback.
 - **Observability**: Pino structured logs with request IDs, Prometheus metrics, OpenTelemetry OTLP traces and Sentry exception capture.
 - **Security**: strict security headers/CSP, same-origin mutation checks, Redis/memory sliding-window rate limits, Zod validation, audit logs, httpOnly cookies.
-- **Demo catalog**: 160 deterministic fashion products in `data/catalog/fashion-catalog.json` (27 categories: `fashion` → Men/Women/Boys/Girls → tops/bottoms/dresses/outerwear/footwear/accessories). Images are deterministic SVGs served from `/api/catalog/image`; no third-party image hosts or marketplace provenance labels. Demo merchandise, not supplier-authoritative.
+- **Demo catalog**: 2,000 products in `data/catalog/shopgrade-demo-catalog.json` with authentic names, brands, descriptions and image URLs from Amazon Berkeley Objects (CC BY 4.0, 1,895 products) and DummyJSON (MIT, 105 products). Thirteen top-level aisles plus the fashion subtree (39 category nodes). Prices, discounts, ratings, stock and badges are deterministic demo fields; see `data/catalog/README.md` and [docs/CATALOG.md](docs/CATALOG.md).
 
 ## Stack
 
@@ -46,7 +46,7 @@ openssl rand -base64 48
 pnpm install
 docker compose up -d postgres redis meilisearch localstack
 pnpm db:migrate
-pnpm db:seed # local demo users, shipping rules + 160-product fashion catalog; refuses production and remote databases by default
+pnpm db:seed # local demo users, shipping rules + 2,000-product catalog; refuses production and remote databases by default
 # optional: local embeddings + Grade tool planning via Ollama
 # ollama pull nomic-embed-text && ollama pull llama3.2:3b
 # set OLLAMA_BASE_URL=http://localhost:11434 in .env, then:
@@ -81,9 +81,9 @@ These accounts and their default passwords exist only for local development. Do 
 | Seller | `seller@shopgrade.local` | `ShopGrade#2026` |
 | Customer | `customer@shopgrade.local` | `ShopGrade#2026` |
 
-Override seed passwords with `SEED_ADMIN_PASSWORD` and `SEED_DEMO_PASSWORD` before running the seed. `pnpm db:seed` imports/refreshes the 160-product fashion catalog and 3 shipping rules, resets the search index and does not create any orders. `pnpm catalog:import` refreshes only the catalog, and `pnpm catalog:embed` backfills 768-dim pgvector embeddings for changed products. Re-running is idempotent (order-referenced rows are updated in place). Use `SEED_REFRESH=false` / `SEED_CLEANUP_LEGACY=false` (or `--no-refresh` / `--no-cleanup` on `pnpm catalog:import`) to change refresh behaviour. The seed blocks `NODE_ENV=production` and non-local database hosts unless `SEED_ALLOW_REMOTE_DATABASE=true` is explicitly set for an intentional non-production demo database.
+Override seed passwords with `SEED_ADMIN_PASSWORD` and `SEED_DEMO_PASSWORD` before running the seed. `pnpm db:seed` imports/refreshes the 2,000-product catalog and 3 shipping rules, resets the search index and does not create any orders. `pnpm catalog:import` refreshes only the catalog, and `pnpm catalog:embed` backfills 768-dim pgvector embeddings for changed products. Re-running is idempotent (order-referenced rows are updated in place). Use `SEED_REFRESH=false` / `SEED_CLEANUP_LEGACY=false` (or `--no-refresh` / `--no-cleanup` on `pnpm catalog:import`) to change refresh behaviour. The seed blocks `NODE_ENV=production` and non-local database hosts unless `SEED_ALLOW_REMOTE_DATABASE=true` is explicitly set for an intentional non-production demo database.
 
-The catalog is a clean, normalized demo fashion assortment generated by `scripts/generate-fashion-catalog.mjs`; ratings, review counts and badges are demo fields. Do not present it as supplier-authoritative until an authoritative supplier feed is imported; the path to real data is in [docs/CATALOG.md](docs/CATALOG.md) and [docs/MIGRATION.md](docs/MIGRATION.md).
+The catalog contains authentic dataset product names, brands, descriptions and images (see attribution in `data/catalog/README.md`); prices, discounts, ratings, review counts, stock and badges are deterministic demo fields. Do not present it as supplier-authoritative until an authoritative supplier feed is imported; the path to real data is in [docs/CATALOG.md](docs/CATALOG.md) and [docs/MIGRATION.md](docs/MIGRATION.md).
 
 ## Payments
 
@@ -123,12 +123,14 @@ Checkout accepts `paymentMethod`: `card` (Stripe, default), `upi` (Razorpay Paym
 
 Open `/assistant` (or the floating **Ask Grade** button) and ask in English or Hinglish, for example:
 
+- "Show me headphones under ₹2,000" / "Show grocery snacks" / "Show sofas"
 - "Show me boys clothes" / "Show girls dresses" / "warm jacket for a 10-year-old boy"
-- "Estimate shipping for sgf0015 to 560001"
-- "Place a demo order for sgf0098 quantity 1 to 560001" (signed in)
+- "Estimate shipping for a sofa to 560001" / "Estimate shipping for sgc1a2b3c4d5e6f to 560001"
+- "Place a demo order for the Blue Frock quantity 1 to 560001" (signed in)
 - "Where is my last order?" / "What is your refund timeline?"
+- Follow-ups such as "under ₹500", "size L" or "show cheaper ones" keep the previous product context.
 
-`fashion` returns all 160 products; `boys clothes` filters to Boys; `girls dresses` filters to Girls > Dresses. Grade searches with hierarchical filters and hybrid full-text + pgvector similarity (Ollama `nomic-embed-text`), estimates shipping from the `ShippingRule` table, and places real `DEMO_PLACED` orders (stock decremented, no payment) or reads order status only for the signed-in account. It works fully without a chat model; when Ollama chat planning is enabled it can only call the five structured tools and its final text is rejected if it invents rupee amounts or order numbers. Policy documents live in `content/policies/` and are served at `/policies` and `/policies/<slug>` (`/privacy` and `/terms` redirect there). Full details, API contract, tool definitions and RAG pipeline: [docs/ASSISTANT.md](docs/ASSISTANT.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+`fashion` scopes to all 375 fashion products; `boys clothes` filters to Boys; `girls dresses` filters to Girls > Dresses; `electronics`/`headphones under 2000` scopes to the electronics aisle. Grade searches with hierarchical filters and hybrid full-text + pgvector similarity (Ollama `nomic-embed-text`), estimates shipping from the `ShippingRule` table, and places real `DEMO_PLACED` orders (stock decremented, no payment) or reads order status only for the signed-in account. Conversation tokens are HMAC-signed and bound to the signed-in user or the HttpOnly `sg_vid` visitor cookie; presenting another user's token returns `403 FORBIDDEN`. It works fully without a chat model; when Ollama chat planning is enabled it can only call the five structured tools and its final text is rejected if it invents rupee amounts or order numbers. Policy documents live in `content/policies/` and are served at `/policies` and `/policies/<slug>` (`/privacy` and `/terms` redirect there). Full details, API contract, tool definitions and RAG pipeline: [docs/ASSISTANT.md](docs/ASSISTANT.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Google sign-in (Auth.js)
 
@@ -154,9 +156,10 @@ Without both Google variables the button is hidden and `/api/auth/providers` ret
 | `pnpm test` | Vitest unit tests |
 | `pnpm prisma validate` | Validate Prisma schema |
 | `pnpm db:migrate` | Apply committed migrations (`prisma migrate deploy`) |
-| `pnpm db:seed` | Seed local demo users, shipping rules, import the 160-product fashion catalog and reset the search index |
-| `pnpm catalog:import` | Refresh only the fashion catalog and search index (`--no-refresh`, `--no-cleanup`) |
+| `pnpm db:seed` | Seed local demo users, shipping rules, import the 2,000-product catalog and reset the search index |
+| `pnpm catalog:import` | Refresh only the catalog and search index (`--no-refresh`, `--no-cleanup`) |
 | `pnpm catalog:embed` | Backfill 768-dim Ollama embeddings into pgvector for changed products |
+| `pnpm agent:eval` | Offline Grade RAG evaluation (hit rate, MRR, category-scope precision) |
 | `pnpm search:reindex` | Rebuild the Meilisearch index from PostgreSQL |
 | `pnpm smoke` | HTTP smoke test against a running server |
 | `pnpm e2e` | Full API end-to-end flow, including signed webhooks |
@@ -230,7 +233,7 @@ These are deliberate caps, not unlimited capacity claims. Raise them only with l
 
 | Budget | Default |
 | --- | --- |
-| Demo catalog | 160 products across 27 categories (fashion → Men/Women/Boys/Girls → 6 subcategories); demo prices, ratings and stock in PostgreSQL |
+| Demo catalog | 2,000 products across 13 top-level aisles plus the fashion subtree (39 category nodes); authentic dataset names/descriptions/images, simulated prices, ratings and stock in PostgreSQL |
 | Meilisearch result window | 20,000 hits (`maxTotalHits`) |
 | PostgreSQL fallback query window | 1,000 full-text matches, 2,000 tag rows scanned, 1,000 candidates for relevance sort |
 | Facet values per dimension | 30 returned, 100 indexed in Meilisearch |
@@ -259,14 +262,14 @@ src/lib/queue/           BullMQ client and processors
 src/lib/search/          Meilisearch adapter and query builders
 src/lib/ai/grade/        Grade identity, system prompt, tool schemas/executor, Ollama plan loop, embeddings
 src/lib/ai/              Legacy deterministic assistant (parser, catalog ranking, order grounding, LLM adapter)
-src/lib/search/          Meilisearch adapter, fashion query parser, pgvector hybrid search
+src/lib/search/          Meilisearch adapter, multi-category query parser, pgvector hybrid search
 src/lib/policies/        Policy markdown loader, retrieval and excerpts
 src/lib/storage/         S3 presign, object I/O, optional Supabase Storage adapter
 content/policies/        Customer-facing policy documents (markdown)
 src/instrumentation.ts   Sentry + OpenTelemetry bootstrap
-src/lib/catalog/         Fashion catalog schema/validator and source rules
+src/lib/catalog/         Catalog schema/validator and source rules
 src/worker/              Standalone worker entrypoint
-data/catalog/            Committed 160-product fashion catalog and README
+data/catalog/            Committed 2,000-product catalog and README
 prisma/                  Schema and SQL migrations (incl. pgvector + Grade)
 scripts/                 Seed, catalog import, smoke, end-to-end
 tests/                   Vitest unit tests

@@ -52,11 +52,7 @@ Query parameters (all optional):
 | `page` | integer 1..500, default 1 |
 | `limit` | integer 1..48, default 12 |
 
-Response: `{ products: ProductCard[], total, page, limit, pages, backend: "meilisearch" | "postgres", facets: { categories, brands, tags, price }, query }`. Product cards include `catalogSource` (`DEMO`, `UNVERIFIED` or `SUPPLIER`) and `purchasable`. `DEMO` (the committed ShopGrade fashion catalog) and `SUPPLIER` listings are purchasable; `UNVERIFIED` listings are not. Hierarchical queries are parsed by `parseFashionQuery`: `q=fashion` lists all 160 products, `q=boys clothes` only Boys (40), `q=girls dresses` only Girls > Dresses (10), `q=warm jacket for a 10-year-old boy` ranks Boys outerwear with pgvector + full-text when Ollama is configured. Rate limit 120/min/IP.
-
-### `GET /api/catalog/image?slug=&view=`
-
-Deterministic SVG artwork for a catalog product (`view=1|2`). Loads the active product from PostgreSQL when present and falls back to a slug-derived drawing; safe for `<img>` hosts, returns `400` for invalid slugs.
+Response: `{ products: ProductCard[], total, page, limit, pages, backend: "meilisearch" | "postgres", facets: { categories, brands, tags, price }, query }`. Product cards include `catalogSource` (`DEMO`, `UNVERIFIED` or `SUPPLIER`) and `purchasable`. `DEMO` (the committed ShopGrade catalog) and `SUPPLIER` listings are purchasable; `UNVERIFIED` listings are not. Hierarchical queries are parsed by `parseCatalogQuery` (alias `parseFashionQuery`): `q=fashion` lists all 375 fashion products, `q=boys clothes` only Boys, `q=girls dresses` only Girls > Dresses, `q=headphones under 2000` scopes to electronics with a ₹2,000 budget, `q=warm jacket for a 10-year-old boy` ranks Boys outerwear with pgvector + full-text when Ollama is configured. Results are cached in Redis (`search:v1:`) for a short TTL and purged on catalog import. Rate limit 120/min/IP.
 
 ### `GET /api/products/:slug`
 
@@ -68,15 +64,17 @@ Typeahead product suggestions; returns `{ products }` limited to compact card fi
 
 ### `POST /api/agent` (Grade — ShopGrade Concierge)
 
-Body: `{ "message": "warm jacket for a 10-year-old boy", "conversationId": "optional", "history": [{ "role": "user" | "assistant", "content": "..." }] }`. `message` is 1–1000 characters; `history` is optional and capped at 12 entries. Session and cart are resolved server-side from cookies; no order, user or cart identifiers are accepted from the client. Same-origin CSRF applies.
+Body: `{ "message": "warm jacket for a 10-year-old boy", "conversationId": "optional signed token", "history": [{ "role": "user" | "assistant", "content": "..." }] }`. `message` is 1–1000 characters; `history` is optional and capped at 12 entries. Session and cart are resolved server-side from cookies; no order, user or cart identifiers are accepted from the client. Same-origin CSRF applies.
 
-Returns `{ reply, intent, grounded, aiGenerated, products, policies, orders, actions, suggestions, filters, conversationId, agent: { name: "Grade", title: "ShopGrade Concierge", icon: "grade" }, toolCalls[], retrieval? }` with `Cache-Control: no-store`. Intents: `product_search | shipping_estimate | order_placed | order_status | order_history | policy | cart_help | checkout_help | greeting | help | fallback`.
+The first response sets an HttpOnly `sg_vid` visitor cookie and returns a signed `conversationId` (`sgc1.<payload>.<hmac>`) bound to the signed-in user and/or that visitor id. Send the returned `conversationId` on later turns. Tokens that are tampered, expired (12 h) or belong to another user/visitor are rejected with `403 FORBIDDEN` before any retrieval or tool call; a valid token keeps bounded recent history server-side in Redis. When Redis is unavailable the client `history` (sanitized to user/assistant text, last 12 messages) is used instead.
+
+Returns `{ reply, intent, grounded, aiGenerated, products, policies, orders, actions, suggestions, filters, conversationId, agent: { name: "Grade", title: "ShopGrade Concierge", icon: "grade" }, toolCalls[], retrieval? }` with `Cache-Control: no-store`. Intents: `product_search | shipping_estimate | order_placed | order_status | order_history | policy | cart_help | checkout_help | greeting | smalltalk | clarification | help | fallback`.
 
 Tools executed server-side: `search_products`, `get_product_details`, `place_demo_order`, `get_order_status`, `estimate_shipping`. `place_demo_order` and `get_order_status` require a signed-in session; guests receive a sign-in action instead of order data. A demo order writes a real `Order` with status `DEMO_PLACED`, decrements stock and returns an `SG-…` order number; no payment is collected. Another account asking for that order number receives "not found". Rate limit 20/min/IP; 5 demo orders per 5 minutes per account inside the tool. See [ASSISTANT.md](ASSISTANT.md) for tool schemas, RAG pipeline and grounding rules.
 
 ### `POST /api/assistant` (legacy)
 
-Same request body as `/api/agent`; deterministic product/policy/cart/checkout/greeting/help endpoint kept for compatibility. Returns `{ reply, intent, grounded, aiGenerated, products, policies, orders, actions, suggestions, filters, conversationId, relaxed? }` with `Cache-Control: no-store`. Rate limit 30/min/IP.
+Similar request body; deterministic product/policy/cart/checkout/greeting/help endpoint kept for compatibility and reused by Grade for policy, cart and checkout branches. Returns `{ reply, intent, grounded, aiGenerated, products, policies, orders, actions, suggestions, filters, conversationId, relaxed? }` with `Cache-Control: no-store`. Rate limit 30/min/IP.
 
 Typeahead; returns `{ results: [{ id, slug, name, brand, priceMinor, currency, catalogSource, image }] }` up to 5 items. Rate limit 90/min/IP.
 

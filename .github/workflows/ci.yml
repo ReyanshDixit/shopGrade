@@ -61,7 +61,7 @@ jobs:
       S3_SECRET_ACCESS_KEY: test
       S3_PUBLIC_BASE_URL: http://localhost:4566/shopgrade-media
       S3_FORCE_PATH_STYLE: "true"
-      SEED_PRODUCTS: "400"
+      SEED_PRODUCTS: "2000"
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

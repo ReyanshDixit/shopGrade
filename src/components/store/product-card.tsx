@@ -33,26 +33,28 @@ export function ProductCard({
           fetchPriority={priority ? "high" : "auto"}
           className="h-full w-full object-contain transition-transform duration-300 group-hover:scale-[1.03]"
         />
-        <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
-          {discount ? (
-            <span className="rounded-md bg-berry px-2 py-0.5 text-[11px] font-bold text-white">
-              {discount}% off
-            </span>
-          ) : null}
-          {product.tags.includes("bestseller") ? (
-            <span className="rounded-md bg-lime px-2 py-0.5 text-[11px] font-bold text-ink">
-              Bestseller
-            </span>
-          ) : null}
-        </div>
-        {!product.inStock ? (
-          <span className="absolute right-3 top-3 rounded-md bg-ink/85 px-2 py-0.5 text-[11px] font-bold text-white">
-            Out of stock
-          </span>
-        ) : null}
       </Link>
 
       <div className="flex flex-1 flex-col gap-1.5 px-4 pb-4 pt-2">
+        {discount || product.tags.includes("bestseller") || !product.inStock ? (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {discount ? (
+              <span className="rounded-md bg-berry px-2 py-0.5 text-[11px] font-bold leading-4 text-white">
+                {discount}% off
+              </span>
+            ) : null}
+            {product.tags.includes("bestseller") ? (
+              <span className="rounded-md bg-lime px-2 py-0.5 text-[11px] font-bold leading-4 text-ink">
+                Bestseller
+              </span>
+            ) : null}
+            {!product.inStock ? (
+              <span className="rounded-md bg-ink/85 px-2 py-0.5 text-[11px] font-bold leading-4 text-white">
+                Out of stock
+              </span>
+            ) : null}
+          </div>
+        ) : null}
         <p className="truncate text-[11px] font-bold uppercase tracking-[0.08em] text-moss">
           {product.brand}
         </p>

@@ -3,7 +3,7 @@ import { PrismaClient } from "@prisma/client";
 import { hashPassword } from "../src/lib/auth/password";
 import { assertSafeSeedTarget } from "../src/lib/catalog/seed-safety";
 import { closeRedis } from "../src/lib/redis";
-import { importFashionCatalog } from "./lib/catalog-import";
+import { importCatalog } from "./lib/catalog-import";
 import { seedShippingRules } from "../src/lib/services/shipping-service";
 import { syncSearchIndex } from "./lib/search-sync";
 
@@ -112,7 +112,7 @@ async function main(): Promise<void> {
   console.log("Seeding ShopGrade…");
 
   const credentials = await seedUsers();
-  const summary = await importFashionCatalog(prisma, {
+  const summary = await importCatalog(prisma, {
     datasetPath: process.env.SEED_DATASET_PATH || undefined,
     refresh: process.env.SEED_REFRESH !== "false",
     cleanupLegacy: process.env.SEED_CLEANUP_LEGACY !== "false",
@@ -131,7 +131,7 @@ async function main(): Promise<void> {
     `Catalog: ${productTotal.toLocaleString("en-IN")} products (${activeTotal.toLocaleString("en-IN")} active), ${variantTotal.toLocaleString("en-IN")} variants`,
   );
   console.log(
-    `Fashion catalog: ${summary.datasetProducts} products across ${summary.categories} categories (Men, Women, Boys, Girls)`,
+    `Catalog dataset: ${summary.datasetProducts} authentic products across ${summary.categories} categories`,
   );
   console.log(
     `Imported this run: ${summary.productsCreated} products, ${summary.variantsCreated} variants, ${summary.imagesCreated} images (${summary.referencedKept} order-referenced products refreshed in place)`,

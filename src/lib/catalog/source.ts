@@ -3,7 +3,7 @@ import type { CatalogSource } from "@prisma/client";
 /**
  * Catalog listing states.
  *
- * - DEMO: curated ShopGrade fashion catalog product. Purchasable in the demo
+ * - DEMO: ShopGrade catalog product. Purchasable in the demo
  *   storefront; demo orders never collect real payment.
  * - UNVERIFIED: manually entered record awaiting review. Hidden from purchase.
  * - SUPPLIER: record imported from a connected supplier feed. Purchasable.
