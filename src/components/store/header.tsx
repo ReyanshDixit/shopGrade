@@ -57,7 +57,7 @@ export function Header() {
   });
 
   const itemCount = cart?.itemCount ?? 0;
-  const canManage = user?.role === "ADMIN" || user?.role === "SELLER";
+  const canManage = user?.role === "ADMIN";
 
   return (
     <>
