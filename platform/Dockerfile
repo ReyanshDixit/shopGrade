@@ -9,6 +9,9 @@ WORKDIR /app
 
 # --- Build workspace --------------------------------------------------------
 FROM base AS build
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends zip \
+  && rm -rf /var/lib/apt/lists/*
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json tsconfig.json tsconfig.base.json ./
 COPY packages ./packages
 COPY e2e/package.json ./e2e/package.json
