@@ -9,7 +9,7 @@
  *   2. Installs dependencies when node_modules is missing.
  *   3. Starts PostgreSQL (pgvector), Redis, Meilisearch and LocalStack via Docker Compose
  *      and waits until they are healthy.
- *   4. Applies Prisma migrations and seeds the demo users / 160-product fashion catalog
+ *   4. Applies Prisma migrations and seeds the demo users / 2,400-product fashion catalog
  *      when the catalog is not populated yet (the seed is idempotent).
  *   5. Backfills Grade embeddings when OLLAMA_BASE_URL is configured and Ollama is reachable.
  *   6. Starts the BullMQ worker and the Next.js dev server, waits for /api/health/live
@@ -175,7 +175,7 @@ async function ensureDatabase() {
     log(`Catalog already seeded (${activeProducts} active products); skipping seed.`);
     return;
   }
-  log("Seeding demo users, shipping rules and the 160-product fashion catalog...");
+  log("Seeding demo users, shipping rules and the 2,400-product fashion catalog...");
   run("pnpm", ["db:seed"]);
 }
 

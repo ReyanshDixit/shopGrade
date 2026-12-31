@@ -4,7 +4,7 @@ import { z } from "zod";
  * Curated ShopGrade fashion catalog.
  *
  * One clean, normalized fashion catalog replaces the earlier mixed dataset:
- * 160 products across Men, Women, Boys and Girls and their subcategories
+ * 2,400 products across Men, Women, Boys and Girls and their subcategories
  * (tops, bottoms, dresses, outerwear, footwear, accessories).
  */
 
@@ -128,8 +128,8 @@ export function validateFashionCatalog(input: unknown): string[] {
   }
   const catalog = parsed.data;
   const errors: string[] = [];
-  if (catalog.products.length < 100 || catalog.products.length > 200) {
-    errors.push(`catalog must contain 100-200 products (found ${catalog.products.length})`);
+  if (catalog.products.length < 2000 || catalog.products.length > 3000) {
+    errors.push(`catalog must contain 2000-3000 products (found ${catalog.products.length})`);
   }
   const categorySlugs = new Set<string>();
   for (const category of catalog.categories) {

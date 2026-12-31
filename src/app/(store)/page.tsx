@@ -57,7 +57,7 @@ const BENEFITS = [
   {
     icon: BadgeCheck,
     title: "Fashion for everyone",
-    copy: "160 hand-picked styles across Men, Women, Boys and Girls.",
+    copy: "2,400 hand-picked styles across Men, Women, Boys and Girls.",
   },
   {
     icon: PackageCheck,
