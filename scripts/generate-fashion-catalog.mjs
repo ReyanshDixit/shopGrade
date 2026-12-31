@@ -286,12 +286,29 @@ const LEAVES = [
   },
 ];
 
+const STYLE_VARIANTS = [
+  "Classic", "Essential", "Signature", "Heritage", "Studio", "Everyday", "Premium",
+  "Urban", "Vintage", "Minimal", "Bold", "Relaxed", "Tailored", "Weekend", "Seasonal",
+];
+const IMAGE_POOL = [
+  "1441986300917-64674bd600d8", "1445205170230-053b83016050", "1483985988355-763728e1935b",
+  "1523381210434-271e8be1f52b", "1490481651871-ab68de25d43d", "1487222477894-8943e31ef7b2",
+  "1496747611176-843222e1e57c", "1509631179647-0177331693ae", "1515886657613-9f3515b0c78f",
+  "1529139574466-a303027c1d8b", "1539109136881-3be0616acf4b", "1542272604-787c3835535d",
+  "1549298916-b41d501d3772", "1552346154-21d32810aba3", "1556905055-8f358a7a47b2",
+  "1576566588028-4147f3842f27", "1591047139829-d91aecb6caea", "1594633312681-425c7b97ccd1",
+  "1595777457583-95e059d581b8", "1434389677669-e08b4cac3105", "1442512595331-e89e73853f31",
+  "1475178626620-a4d074967452", "1489987707025-afc232f7ea0f", "1495385794356-15371f348c31",
+];
+const imageUrl = (offset) =>
+  `https://images.unsplash.com/photo-${IMAGE_POOL[offset % IMAGE_POOL.length]}?auto=format&fit=crop&w=900&q=80`;
+
 const products = [];
 let serial = 0;
 for (const leaf of LEAVES) {
   const [minPrice, maxPrice] = leaf.priceBand;
   const branch = BRANCHES[leaf.branch];
-  for (let index = 0; index < leaf.count; index += 1) {
+  for (let index = 0; index < leaf.count * STYLE_VARIANTS.length; index += 1) {
     const template = leaf.templates[index % leaf.templates.length];
     const color = COLORS[(index + serial + fnv1a(leaf.slug)) % COLORS.length];
     const brand = BRANDS[(serial * 5 + index * 3) % BRANDS.length];
@@ -303,11 +320,13 @@ for (const leaf of LEAVES) {
         ? `${branch.label} Warm Fleece-Lined Winter ${template.noun}`
         : `${branch.label} ${color} ${template.noun}`
       : `${branch.label} ${color} ${template.noun}`;
-    const name = template.highlight
+    const style = STYLE_VARIANTS[Math.floor(index / leaf.count) % STYLE_VARIANTS.length];
+    const baseName = template.highlight
       ? index === 0
         ? `${branch.label} Warm Fleece-Lined Winter ${template.noun}`
         : `${branch.label} ${color} Warm Fleece-Lined Winter ${template.noun}`
       : namePrefix;
+    const name = index < leaf.count ? baseName : `${branch.label} ${style} ${baseName.slice(branch.label.length + 1)}`;
     const baseSlug = slugify(name);
     const slug = `${baseSlug}-${serial + 1}`;
     const id = `sgf${String(serial + 1).padStart(4, "0")}`;
@@ -369,10 +388,7 @@ for (const leaf of LEAVES) {
       priceMinor,
       compareAtPriceMinor,
       currency: "INR",
-      images: [
-        `/api/catalog/image?slug=${encodeURIComponent(slug)}&view=1`,
-        `/api/catalog/image?slug=${encodeURIComponent(slug)}&view=2`,
-      ],
+      images: [imageUrl(serial + fnv1a(leaf.slug)), imageUrl(serial + fnv1a(leaf.slug) + 7)],
       description,
       stock: totalStock,
       rating: rating.toFixed(1),
@@ -395,16 +411,23 @@ for (const leaf of LEAVES) {
   });
 }
 
+const branches = ["men", "women", "boys", "girls"];
 const document = {
   schemaVersion: 2,
   generatedAt: "2026-12-31T00:00:00.000Z",
   title: "ShopGrade Fashion Catalog",
   description:
-    "Curated 160-product fashion catalog covering Men, Women, Boys and Girls across tops, bottoms, dresses, outerwear, footwear and accessories.",
+    "Curated 2,400-product fashion catalog covering Men, Women, Boys and Girls across tops, bottoms, dresses, outerwear, footwear and accessories. Products are split per branch into men.json, women.json, boys.json and girls.json in this directory.",
   categories: CATEGORIES,
-  products,
+  branches,
+  products: [],
 };
 
-const target = path.join(process.cwd(), "data/catalog/fashion-catalog.json");
-writeFileSync(target, `${JSON.stringify(document, null, 2)}\n`);
-console.log(`Wrote ${products.length} products across ${CATEGORIES.length} categories to ${target}`);
+const dir = path.join(process.cwd(), "data/catalog");
+writeFileSync(path.join(dir, "fashion-catalog.json"), `${JSON.stringify(document, null, 2)}\n`);
+for (const branch of branches) {
+  const branchProducts = products.filter((product) => product.categoryPath.startsWith(`fashion/${branch}/`));
+  writeFileSync(path.join(dir, `${branch}.json`), JSON.stringify({ branch, products: branchProducts }));
+  console.log(`Wrote ${branchProducts.length} ${branch} products`);
+}
+console.log(`Wrote ${products.length} products across ${CATEGORIES.length} categories to ${dir}`);
