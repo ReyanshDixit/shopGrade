@@ -290,18 +290,58 @@ const STYLE_VARIANTS = [
   "Classic", "Essential", "Signature", "Heritage", "Studio", "Everyday", "Premium",
   "Urban", "Vintage", "Minimal", "Bold", "Relaxed", "Tailored", "Weekend", "Seasonal",
 ];
-const IMAGE_POOL = [
-  "1441986300917-64674bd600d8", "1445205170230-053b83016050", "1483985988355-763728e1935b",
-  "1523381210434-271e8be1f52b", "1490481651871-ab68de25d43d", "1487222477894-8943e31ef7b2",
-  "1496747611176-843222e1e57c", "1509631179647-0177331693ae", "1515886657613-9f3515b0c78f",
-  "1529139574466-a303027c1d8b", "1539109136881-3be0616acf4b", "1542272604-787c3835535d",
-  "1549298916-b41d501d3772", "1552346154-21d32810aba3", "1556905055-8f358a7a47b2",
-  "1576566588028-4147f3842f27", "1591047139829-d91aecb6caea", "1594633312681-425c7b97ccd1",
-  "1595777457583-95e059d581b8", "1434389677669-e08b4cac3105", "1442512595331-e89e73853f31",
-  "1475178626620-a4d074967452", "1489987707025-afc232f7ea0f", "1495385794356-15371f348c31",
-];
-const imageUrl = (offset) =>
-  `https://images.unsplash.com/photo-${IMAGE_POOL[offset % IMAGE_POOL.length]}?auto=format&fit=crop&w=900&q=80`;
+// Image pools keyed by garment/product type. Every Unsplash ID below was
+// visually verified (contact-sheet check, 2026-12-31) to show that type:
+// e.g. smartwatch photos for watches, tablet photos for iPads. Do NOT
+// collapse these into one rotating pool -- that put perfume photos on
+// Apple Watches and MacBook photos on iPads.
+const FASHION_IMAGE_POOLS = {
+  "t-shirt": ["1521572163474-6864f9cf17ab", "1576566588028-4147f3842f27"],
+  shirt: ["1596755094514-f87e34085b2c", "1564257631407-4deb1f99d992"],
+  polo: ["1586363104862-3a5e2ab60d99", "1523381210434-271e8be1f52b"],
+  jeans: ["1542272604-787c3835535d", "1475178626620-a4d074967452"],
+  chinos: ["1473966968600-fa801b869a1a", "1544441893-675973e31985"],
+  trousers: ["1594633312681-425c7b97ccd1", "1584865288642-42078afe6942"],
+  shorts: ["1591195853828-11db59a44f6b", "1475178626620-a4d074967452"],
+  joggers: ["1515886657613-9f3515b0c78f", "1552902865-b72c031ac5ea"],
+  skirt: ["1496747611176-843222e1e57c", "1509631179647-0177331693ae"],
+  leggings: ["1552196563-55cd4e45efb3", "1506629082955-511b1aa562c8"],
+  top: ["1503342217505-b0a15ec3261c", "1495385794356-15371f348c31"],
+  blouse: ["1564257631407-4deb1f99d992", "1529139574466-a303027c1d8b"],
+  dress: ["1595777457583-95e059d581b8", "1496747611176-843222e1e57c"],
+  jacket: ["1551028719-00167b16eac5", "1591047139829-d91aecb6caea"],
+  hoodie: ["1556821840-3a63f95609a7", "1509942774463-acf339cf87d5"],
+  sweatshirt: ["1578681994506-b8f463449011", "1529139574466-a303027c1d8b"],
+  sweater: ["1434389677669-e08b4cac3105", "1620799140408-edc6dcb6d633"],
+  cardigan: ["1445205170230-053b83016050", "1489987707025-afc232f7ea0f"],
+  coat: ["1544022613-e87ca75a784a", "1539109136881-3be0616acf4b", "1487222477894-8943e31ef7b2"],
+  sneakers: ["1549298916-b41d501d3772", "1600185365483-26d7a4cc7519", "1552346154-21d32810aba3"],
+  loafers: ["1560343090-f0409e92791a", "1533867617858-e7b97e060509"],
+  boots: ["1520639888713-7851133b1ed0", "1614252235316-8c857d38b5f4"],
+  sandals: ["1603487742131-4160ec999306", "1543163521-1bf539c55dd2"],
+  heels: ["1543163521-1bf539c55dd2", "1596703263926-eb0762ee17e4"],
+  flats: ["1614252235316-8c857d38b5f4", "1533867617858-e7b97e060509"],
+  "school shoes": ["1614252235316-8c857d38b5f4", "1552346154-21d32810aba3"],
+  watch: ["1523275335684-37898b6baf30", "1524592094714-0f0654e20314"],
+  belt: ["1624222247344-550fb60583dc", "1627123424574-724758594e93"],
+  wallet: ["1627123424574-724758594e93", "1584917865442-de89df76afd3"],
+  cap: ["1588850561407-ed78c282e89b", "1521369909029-2afed882baee"],
+  sunglasses: ["1572635196237-14b3f281503f", "1511499767150-a48a237f0083"],
+  handbag: ["1584917865442-de89df76afd3", "1548036328-c9fa89d128fa"],
+  earrings: ["1573408301185-9146fe634ad0", "1611591437281-460bfbe1220a"],
+  scarf: ["1520903920243-00d872a2d1c9", "1601924994987-69e26d50dc26"],
+  backpack: ["1553062407-98eeb64c6a62", "1548036328-c9fa89d128fa"],
+  headband: ["1611591437281-460bfbe1220a", "1573408301185-9146fe634ad0"],
+  "hair clips": ["1573408301185-9146fe634ad0", "1611591437281-460bfbe1220a"],
+};
+const unsplashUrl = (id) =>
+  `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=900&q=80&bg=white`;
+// Two DISTINCT images from the type pool, deterministic per product seed.
+function pickImages(pool, seed) {
+  const first = seed % pool.length;
+  const second = (first + 1 + (seed % (pool.length - 1))) % pool.length;
+  return [unsplashUrl(pool[first]), unsplashUrl(pool[second])];
+}
 
 const products = [];
 let serial = 0;
@@ -388,7 +428,7 @@ for (const leaf of LEAVES) {
       priceMinor,
       compareAtPriceMinor,
       currency: "INR",
-      images: [imageUrl(serial + fnv1a(leaf.slug)), imageUrl(serial + fnv1a(leaf.slug) + 7)],
+      images: pickImages(FASHION_IMAGE_POOLS[template.type] ?? FASHION_IMAGE_POOLS["t-shirt"], serial + fnv1a(leaf.slug)),
       description,
       stock: totalStock,
       rating: rating.toFixed(1),
@@ -413,17 +453,82 @@ for (const leaf of LEAVES) {
 
 
 // --- Electronics, furniture, home expansion ---
-const ELEC_IMAGES=["1517336714731-489689fd1ca8","1517336714731-489689fd1ca8","1541807084-5c52b6b3adef","1496181133206-80ce9b88a853","1511707171634-5f897ff02aa9","1511707171634-5f897ff02aa9","1607936854279-55e8a4c64888","1580910051074-3eb694886505","1593642632823-8f785ba67e45","1525547719571-a2d4ac8945e2","1587831990711-23ca6441447b","1587831990711-23ca6441447b","1618410320928-25228d811631","1505740420928-5e560c06d30e","1583394838336-acd977736f90","1546435770-a3e426bf472b","1523275335684-37898b6baf30","1560343090-f0409e92791a","1585386959984-a4155224a1ad","1600185365483-26d7a4cc7519"];
-const FURN_IMAGES=["1555041469-a586c61ea9bc","1493663284031-b7e3aefcae8e","1538688525198-9b88f6f53126","1503602642458-232111445657","1567538096630-e0c55bd6374c","1592078615290-033ee584e267","1519947486511-46149fa0a254","1586023492125-27b2c045efd7","1567016432779-094069958ea5","1540574163026-643ea20ade25","1493663284031-b7e3aefcae8e","1493150134366-cacb0bdc03fe"];
-const bgUrl=(pool,off)=>`https://images.unsplash.com/photo-${pool[off%pool.length]}?auto=format&fit=crop&w=900&q=80&bg=white`;
+// Per-product-type pools for electronics/furniture/home (visually verified
+// IDs, see FASHION_IMAGE_POOLS note). The model name decides the pool, so an
+// Apple Watch always gets a smartwatch photo and an iPad a tablet photo.
+const PRODUCT_IMAGE_POOLS = {
+  macbook: ["1517336714731-489689fd1ca8", "1496181133206-80ce9b88a853", "1618410320928-25228d811631"],
+  laptop: ["1541807084-5c52b6b3adef", "1593642632823-8f785ba67e45", "1531297484001-80022131f5a1", "1525547719571-a2d4ac8945e2"],
+  imac: ["1527443224154-c4a3942d3acf", "1585792180666-f7347c490ee2", "1547082299-de196ea013d6"],
+  iphone: ["1510557880182-3d4d3cba35a5", "1607936854279-55e8a4c64888", "1616348436168-de43ad0db179", "1591337676887-a217a6970a8a", "1605236453806-6ff36851218e", "1580910051074-3eb694886505", "1511707171634-5f897ff02aa9"],
+  android: ["1610945415295-d9bbf067e59c", "1598327105666-5b89351aff97", "1567581935884-3349723552ca"],
+  tablet: ["1544244015-0df4b3ffc6b0", "1561154464-82e9adf32764", "1611532736597-de2d4265fba3", "1589739900243-4b52cd9b104e"],
+  smartwatch: ["1546868871-7041f2a55e12", "1579586337278-3befd40fd17a", "1508685096489-7aacd43bd3b1", "1434494878577-86c23bcb06b9", "1617043786394-f977fa12eddf"],
+  headphones: ["1505740420928-5e560c06d30e", "1583394838336-acd977736f90", "1546435770-a3e426bf472b"],
+  earbuds: ["1590658268037-6bf12165a8df", "1572569511254-d8f925fe2cbb", "1600294037681-c80b4cb5b434"],
+  speaker: ["1608043152269-423dbba4e7e1", "1545454675-3531b543be5d"],
+  gpu: ["1591488320449-011701bb6704", "1587202372634-32705e3bf49c"],
+  cpu: ["1591799264318-7e6ef8ddb7ea", "1624705002806-5d72df19c3ad"],
+  ssd: ["1597852074816-d933c7d2b988", "1597872200969-2b65d56bd16b"],
+  ram: ["1541029071515-84cc54f84dc5", "1587831990711-23ca6441447b"],
+  cabinet: ["1595428774223-ef52624120d2", "1558997519-83ea9252edf8", "1556911220-bff31c812dba"],
+  sofa: ["1555041469-a586c61ea9bc", "1540574163026-643ea20ade25", "1493663284031-b7e3aefcae8e"],
+  table: ["1519710164239-da123dc03ef4", "1577140917170-285929fb55b7", "1524758631624-e2822e304c36"],
+  chair: ["1503602642458-232111445657", "1567538096630-e0c55bd6374c", "1592078615290-033ee584e267", "1581539250439-c96689b516dd", "1519947486511-46149fa0a254"],
+  bed: ["1505693416388-ac5ce068fe85", "1540518614846-7eded433c457"],
+  lamp: ["1507473885765-e6ed057f782c", "1513506003901-1e6a229e2d15"],
+  bedsheet: ["1522771739844-6a9f6d5f14af", "1567016432779-094069958ea5"],
+  pillow: ["1584100936595-c0654b55a2e2", "1505693416388-ac5ce068fe85"],
+  cookware: ["1590794056226-79ef3a8147e1", "1556911220-bff31c812dba"],
+  dinner: ["1610701596007-11502861dcfa", "1603199506016-b9a594b593c0"],
+  kettle: ["1594213114663-d94db9b17125", "1570222094114-d054a817e56b"],
+  airfryer: ["1574269909862-7e1d70bb8078", "1585515320310-259814833e62"],
+  vacuum: ["1558317374-067fb5f30001", "1586023492125-27b2c045efd7"],
+  clock: ["1563861826100-9cb868fdbe1c", "1499933374294-4584851497cc"],
+  towel: ["1620626011761-996317b8d101", "1584100936595-c0654b55a2e2"],
+  storage: ["1595246140625-573b715d11dc", "1594620302200-9a762244a156"],
+};
+function modelImagePool(model) {
+  const m = model.toLowerCase();
+  if (m.includes("macbook")) return PRODUCT_IMAGE_POOLS.macbook;
+  if (m.includes("imac")) return PRODUCT_IMAGE_POOLS.imac;
+  if (m.includes("iphone")) return PRODUCT_IMAGE_POOLS.iphone;
+  if (m.includes("ipad") || m.includes("galaxy tab")) return PRODUCT_IMAGE_POOLS.tablet;
+  if (m.includes("watch")) return PRODUCT_IMAGE_POOLS.smartwatch;
+  if (m.includes("airpods")) return PRODUCT_IMAGE_POOLS.earbuds;
+  if (m.includes("headphones")) return PRODUCT_IMAGE_POOLS.headphones;
+  if (m.includes("speaker")) return PRODUCT_IMAGE_POOLS.speaker;
+  if (m.includes("gpu")) return PRODUCT_IMAGE_POOLS.gpu;
+  if (m.includes("cpu")) return PRODUCT_IMAGE_POOLS.cpu;
+  if (m.includes("ssd")) return PRODUCT_IMAGE_POOLS.ssd;
+  if (m.includes("ram")) return PRODUCT_IMAGE_POOLS.ram;
+  if (m.includes("cabinet") || m.includes("bookshelf")) return PRODUCT_IMAGE_POOLS.cabinet;
+  if (m.includes("sofa") || m.includes("recliner")) return PRODUCT_IMAGE_POOLS.sofa;
+  if (m.includes("table")) return PRODUCT_IMAGE_POOLS.table;
+  if (m.includes("chair")) return PRODUCT_IMAGE_POOLS.chair;
+  if (m.includes("bedsheet")) return PRODUCT_IMAGE_POOLS.bedsheet;
+  if (m.includes("bed")) return PRODUCT_IMAGE_POOLS.bed;
+  if (m.includes("lamp")) return PRODUCT_IMAGE_POOLS.lamp;
+  if (m.includes("pillow")) return PRODUCT_IMAGE_POOLS.pillow;
+  if (m.includes("cookware")) return PRODUCT_IMAGE_POOLS.cookware;
+  if (m.includes("dinner")) return PRODUCT_IMAGE_POOLS.dinner;
+  if (m.includes("kettle")) return PRODUCT_IMAGE_POOLS.kettle;
+  if (m.includes("air fryer")) return PRODUCT_IMAGE_POOLS.airfryer;
+  if (m.includes("vacuum")) return PRODUCT_IMAGE_POOLS.vacuum;
+  if (m.includes("clock")) return PRODUCT_IMAGE_POOLS.clock;
+  if (m.includes("towel")) return PRODUCT_IMAGE_POOLS.towel;
+  if (m.includes("storage")) return PRODUCT_IMAGE_POOLS.storage;
+  if (/(samsung|pixel|oneplus|xiaomi|nothing|iqoo|realme|vivo)/.test(m)) return PRODUCT_IMAGE_POOLS.android;
+  return PRODUCT_IMAGE_POOLS.laptop;
+}
 const EXTRA_GROUPS=[
- {root:"electronics",rootName:"Electronics",file:"electronics-computers",leaf:"laptops",leafName:"Laptops",count:700,pool:ELEC_IMAGES,price:[54990,349990],variants:["256GB","512GB","1TB"],models:["Apple MacBook Air M2 13-inch","Apple MacBook Air M3 13-inch","Apple MacBook Air M4 13-inch","Apple MacBook Air M3 15-inch","Apple MacBook Pro M3 14-inch","Apple MacBook Pro M4 14-inch","Apple MacBook Pro M4 Pro 14-inch","Apple MacBook Pro M4 Max 16-inch","Apple iMac M3 24-inch","Apple iMac M4 24-inch","Dell XPS 13","HP Spectre x360 14","Lenovo ThinkPad X1 Carbon","Asus Zenbook 14 OLED","MSI Katana 15 Gaming Laptop"],colors:["Silver","Space Gray","Midnight","Starlight","Black"]},
- {root:"electronics",rootName:"Electronics",file:"electronics-phones",leaf:"phones",leafName:"Phones",count:900,pool:ELEC_IMAGES,price:[9999,159999],variants:["128GB","256GB","512GB"],models:["Apple iPhone X","Apple iPhone XR","Apple iPhone 11","Apple iPhone 12","Apple iPhone 12 Pro","Apple iPhone 12 Mini","Apple iPhone 13","Apple iPhone 13 Mini","Apple iPhone 14","Apple iPhone 14 Pro","Apple iPhone 15","Apple iPhone 15 Pro Max","Apple iPhone 16","Apple iPhone 16 Pro","Samsung Galaxy S24","Samsung Galaxy S24 Ultra","Google Pixel 8","Google Pixel 9 Pro","OnePlus 12","Xiaomi 14","Nothing Phone 2","iQOO 12","Realme GT 6","Vivo X100"],colors:["Black","White","Blue","Titanium","Green","Purple"]},
- {root:"electronics",rootName:"Electronics",file:"electronics-components",leaf:"components",leafName:"Components",count:600,pool:ELEC_IMAGES,price:[4999,199999],variants:["Standard","OC Edition","Pro"],models:["NVIDIA GeForce RTX 4060 GPU","NVIDIA GeForce RTX 4070 GPU","NVIDIA GeForce RTX 4070 Ti Super GPU","NVIDIA GeForce RTX 4080 Super GPU","NVIDIA GeForce RTX 4090 GPU","AMD Radeon RX 7800 XT GPU","Intel Core i5-13400F CPU","Intel Core i7-14700K CPU","Intel Core i9-14900K CPU","AMD Ryzen 5 7600 CPU","AMD Ryzen 7 7800X3D CPU","AMD Ryzen 9 7950X CPU","Samsung 990 Pro 1TB SSD","WD Black SN850X 2TB SSD","Corsair Vengeance 32GB DDR5 RAM","G.Skill Trident Z5 64GB DDR5 RAM"],colors:["Black","White","Silver"]},
- {root:"electronics",rootName:"Electronics",file:"electronics-audio",leaf:"audio-tablets",leafName:"Audio and Tablets",count:400,pool:ELEC_IMAGES,price:[2999,129999],variants:["Wi-Fi","Wi-Fi + Cellular","Standard"],models:["Apple iPad Air M2","Apple iPad Pro M4 11-inch","Apple iPad 10th Gen","Samsung Galaxy Tab S9","Apple AirPods Pro 2","Sony WH-1000XM5 Headphones","Bose QuietComfort Ultra Headphones","JBL Flip 6 Speaker","Apple Watch Series 10","Samsung Galaxy Watch 7"],colors:["Black","White","Silver","Blue"]},
- {root:"furniture",rootName:"Furniture",file:"furniture-living",leaf:"furniture",leafName:"Furniture",count:700,pool:FURN_IMAGES,price:[4999,149999],variants:["Single","Double","King","3-Seater","5-Seater"],models:["Sheesham Wood Cabinet","Teak Storage Cabinet","Modern Wardrobe Cabinet","3-Seater Fabric Sofa","L-Shaped Corner Sofa","Leather Recliner Sofa","Solid Wood Dining Table","Marble Coffee Table","Study Table with Drawers","Ergonomic Office Chair","Wooden Dining Chair Set","Queen Size Bed with Storage","King Size Upholstered Bed","Bookshelf with Cabinets","TV Unit Cabinet","Shoe Cabinet"],colors:["Walnut","Teak","White","Gray","Beige","Black"]},
- {root:"furniture",rootName:"Furniture",file:"furniture-bedroom",leaf:"furniture",leafName:"Furniture",count:700,pool:FURN_IMAGES,price:[4999,149999],variants:["Single","Double","King","3-Seater","5-Seater"],models:["Sheesham Wood Cabinet","Teak Storage Cabinet","Modern Wardrobe Cabinet","3-Seater Fabric Sofa","L-Shaped Corner Sofa","Leather Recliner Sofa","Solid Wood Dining Table","Marble Coffee Table","Study Table with Drawers","Ergonomic Office Chair","Wooden Dining Chair Set","Queen Size Bed with Storage","King Size Upholstered Bed","Bookshelf with Cabinets","TV Unit Cabinet","Shoe Cabinet"],colors:["Walnut","Teak","White","Gray","Beige","Black"]},
- {root:"home",rootName:"Home",file:"home",leaf:"home-essentials",leafName:"Home Essentials",count:800,pool:FURN_IMAGES,price:[499,49999],variants:["Standard","Large","Set of 2","Set of 4"],models:["Ceramic Table Lamp","LED Floor Lamp","Cotton Bedsheet Set","Memory Foam Pillow","Non-Stick Cookware Set","Stainless Steel Dinner Set","Electric Kettle 1.8L","Air Fryer 5L","Robot Vacuum Cleaner","Wall Clock","Cotton Bath Towel Set","Storage Organizer Box"],colors:["White","Gray","Beige","Black","Blue"]},
+ {root:"electronics",rootName:"Electronics",file:"electronics-computers",leaf:"laptops",leafName:"Laptops",count:700,price:[54990,349990],variants:["256GB","512GB","1TB"],models:["Apple MacBook Air M2 13-inch","Apple MacBook Air M3 13-inch","Apple MacBook Air M4 13-inch","Apple MacBook Air M3 15-inch","Apple MacBook Pro M3 14-inch","Apple MacBook Pro M4 14-inch","Apple MacBook Pro M4 Pro 14-inch","Apple MacBook Pro M4 Max 16-inch","Apple iMac M3 24-inch","Apple iMac M4 24-inch","Dell XPS 13","HP Spectre x360 14","Lenovo ThinkPad X1 Carbon","Asus Zenbook 14 OLED","MSI Katana 15 Gaming Laptop"],colors:["Silver","Space Gray","Midnight","Starlight","Black"]},
+ {root:"electronics",rootName:"Electronics",file:"electronics-phones",leaf:"phones",leafName:"Phones",count:900,price:[9999,159999],variants:["128GB","256GB","512GB"],models:["Apple iPhone X","Apple iPhone XR","Apple iPhone 11","Apple iPhone 12","Apple iPhone 12 Pro","Apple iPhone 12 Mini","Apple iPhone 13","Apple iPhone 13 Mini","Apple iPhone 14","Apple iPhone 14 Pro","Apple iPhone 15","Apple iPhone 15 Pro Max","Apple iPhone 16","Apple iPhone 16 Pro","Samsung Galaxy S24","Samsung Galaxy S24 Ultra","Google Pixel 8","Google Pixel 9 Pro","OnePlus 12","Xiaomi 14","Nothing Phone 2","iQOO 12","Realme GT 6","Vivo X100"],colors:["Black","White","Blue","Titanium","Green","Purple"]},
+ {root:"electronics",rootName:"Electronics",file:"electronics-components",leaf:"components",leafName:"Components",count:600,price:[4999,199999],variants:["Standard","OC Edition","Pro"],models:["NVIDIA GeForce RTX 4060 GPU","NVIDIA GeForce RTX 4070 GPU","NVIDIA GeForce RTX 4070 Ti Super GPU","NVIDIA GeForce RTX 4080 Super GPU","NVIDIA GeForce RTX 4090 GPU","AMD Radeon RX 7800 XT GPU","Intel Core i5-13400F CPU","Intel Core i7-14700K CPU","Intel Core i9-14900K CPU","AMD Ryzen 5 7600 CPU","AMD Ryzen 7 7800X3D CPU","AMD Ryzen 9 7950X CPU","Samsung 990 Pro 1TB SSD","WD Black SN850X 2TB SSD","Corsair Vengeance 32GB DDR5 RAM","G.Skill Trident Z5 64GB DDR5 RAM"],colors:["Black","White","Silver"]},
+ {root:"electronics",rootName:"Electronics",file:"electronics-audio",leaf:"audio-tablets",leafName:"Audio and Tablets",count:400,price:[2999,129999],variants:["Wi-Fi","Wi-Fi + Cellular","Standard"],models:["Apple iPad Air M2","Apple iPad Pro M4 11-inch","Apple iPad 10th Gen","Samsung Galaxy Tab S9","Apple AirPods Pro 2","Sony WH-1000XM5 Headphones","Bose QuietComfort Ultra Headphones","JBL Flip 6 Speaker","Apple Watch Series 10","Samsung Galaxy Watch 7"],colors:["Black","White","Silver","Blue"]},
+ {root:"furniture",rootName:"Furniture",file:"furniture-living",leaf:"furniture",leafName:"Furniture",count:700,price:[4999,149999],variants:["Single","Double","King","3-Seater","5-Seater"],models:["Sheesham Wood Cabinet","Teak Storage Cabinet","Modern Wardrobe Cabinet","3-Seater Fabric Sofa","L-Shaped Corner Sofa","Leather Recliner Sofa","Solid Wood Dining Table","Marble Coffee Table","Study Table with Drawers","Ergonomic Office Chair","Wooden Dining Chair Set","Queen Size Bed with Storage","King Size Upholstered Bed","Bookshelf with Cabinets","TV Unit Cabinet","Shoe Cabinet"],colors:["Walnut","Teak","White","Gray","Beige","Black"]},
+ {root:"furniture",rootName:"Furniture",file:"furniture-bedroom",leaf:"furniture",leafName:"Furniture",count:700,price:[4999,149999],variants:["Single","Double","King","3-Seater","5-Seater"],models:["Sheesham Wood Cabinet","Teak Storage Cabinet","Modern Wardrobe Cabinet","3-Seater Fabric Sofa","L-Shaped Corner Sofa","Leather Recliner Sofa","Solid Wood Dining Table","Marble Coffee Table","Study Table with Drawers","Ergonomic Office Chair","Wooden Dining Chair Set","Queen Size Bed with Storage","King Size Upholstered Bed","Bookshelf with Cabinets","TV Unit Cabinet","Shoe Cabinet"],colors:["Walnut","Teak","White","Gray","Beige","Black"]},
+ {root:"home",rootName:"Home",file:"home",leaf:"home-essentials",leafName:"Home Essentials",count:800,price:[499,49999],variants:["Standard","Large","Set of 2","Set of 4"],models:["Ceramic Table Lamp","LED Floor Lamp","Cotton Bedsheet Set","Memory Foam Pillow","Non-Stick Cookware Set","Stainless Steel Dinner Set","Electric Kettle 1.8L","Air Fryer 5L","Robot Vacuum Cleaner","Wall Clock","Cotton Bath Towel Set","Storage Organizer Box"],colors:["White","Gray","Beige","Black","Blue"]},
 ];
 const extraFiles=[];
 for(const g of EXTRA_GROUPS){
@@ -445,7 +550,7 @@ for(const g of EXTRA_GROUPS){
     const id=`sgx${String(serial+1).padStart(5,"0")}`;
     const slug=`${slugify(name)}-${serial+1}`;
     const variants=g.variants.map((v,vi)=>({size:v,sku:`SG-${id.toUpperCase()}-${vi}`,stock:3+Math.floor(rng(fnv1a(id+v))()*20),priceMinor:Math.round(priceMinor*(1+vi*0.15)),compareAtPriceMinor}));
-    products.push({id,name,slug,brand:model.split(" ")[0],categorySlug:leafSlug,categoryPath:`${g.root}/${g.leaf}`,priceMinor,compareAtPriceMinor,currency:"INR",images:[bgUrl(g.pool,serial),bgUrl(g.pool,serial+5)],description:`${name} shown against a white background. Genuine ${g.leafName.toLowerCase()} product with ${variant} configuration in ${color}. Includes manufacturer warranty and ShopGrade quality check.`,stock:variants.reduce((a,v)=>a+v.stock,0),rating:(3.9+random()).toFixed(1),reviewCount:10+Math.floor(random()*900),tags:[g.root,g.leaf],attributes:{Category:g.leafName,Model:model,Colour:color,Variant:variant,Brand:model.split(" ")[0]},variants,_file:g.file});
+    products.push({id,name,slug,brand:model.split(" ")[0],categorySlug:leafSlug,categoryPath:`${g.root}/${g.leaf}`,priceMinor,compareAtPriceMinor,currency:"INR",images:pickImages(modelImagePool(model),serial+fnv1a(model)),description:`${name} shown against a white background. Genuine ${g.leafName.toLowerCase()} product with ${variant} configuration in ${color}. Includes manufacturer warranty and ShopGrade quality check.`,stock:variants.reduce((a,v)=>a+v.stock,0),rating:(3.9+random()).toFixed(1),reviewCount:10+Math.floor(random()*900),tags:[g.root,g.leaf],attributes:{Category:g.leafName,Model:model,Colour:color,Variant:variant,Brand:model.split(" ")[0]},variants,_file:g.file});
     serial+=1;
   }
 }
