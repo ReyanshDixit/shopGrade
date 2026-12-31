@@ -8,48 +8,7 @@ import { evaluateGates } from "../src/output";
 import { runCli, type CliIo } from "../src/runner";
 import { auditHtml } from "@shopgrade/core";
 
-const HEALTHY_HTML = `<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Northwind Goods | Everyday essentials, graded better</title>
-  <meta name="description" content="Shop verified everyday essentials at Northwind Goods with honest prices, live stock counts and free delivery over $75.">
-  <meta name="robots" content="index, follow">
-  <link rel="canonical" href="https://northwind.example/collections/all">
-  <meta property="og:title" content="Northwind Goods">
-  <meta property="og:description" content="Everyday essentials, graded better.">
-  <meta property="og:image" content="https://cdn.shopify.com/s/files/og-cover.jpg">
-  <meta name="twitter:card" content="summary_large_image">
-  <link rel="stylesheet" href="https://cdn.shopify.com/s/files/1/0001/theme.css">
-  <script>Shopify.theme = {"name":"Dawn","id":135871465569,"role":"main"}; Shopify.routes = {root:"/"}; Shopify.loadFeatures([{name:"consent-tracking-api",version:"0.1"}], function(){});</script>
-  <script src="https://cdn.shopify.com/s/files/1/0001/theme.js" defer></script>
-  <script src="https://static.klaviyo.com/onsite/js/klaviyo.js" defer></script>
-  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","name":"Northwind Goods","url":"https://northwind.example"},{"@type":"Product","name":"Everyday Tote","brand":{"@type":"Brand","name":"Northwind"},"offers":{"@type":"Offer","price":"48.00","priceCurrency":"USD","availability":"https://schema.org/InStock"}}]}</script>
-</head>
-<body>
-  <div id="shopify-section-header" class="shopify-section"><a href="/collections/all">Shop all</a><a href="/collections/new">New arrivals</a><a href="/products/everyday-tote">Everyday tote</a><a href="/pages/about">Our story</a></div>
-  <main>
-    <h1>Everyday essentials, graded better</h1>
-    <img src="https://cdn.shopify.com/s/files/hero.webp" width="1200" height="800" alt="Northwind seasonal collection">
-    <img src="https://cdn.shopify.com/s/files/tote.webp" width="600" height="600" alt="Everyday tote in forest green" loading="lazy">
-    <a href="/pages/contact">Contact us</a><a href="/collections/gifts">Gift ideas</a>
-  </main>
-  <footer><a href="/policies/privacy-policy">Privacy policy</a><a href="/policies/terms-of-service">Terms of service</a></footer>
-</body>
-</html>`;
-
-const WEAK_HTML = `<!doctype html>
-<html>
-<head>
-  <meta name="robots" content="noindex">
-  <script src="https://connect.facebook.net/en_US/fbevents.js"></script>
-  <script src="https://static.klaviyo.com/onsite/js/klaviyo.js"></script>
-  <script src="https://static.hotjar.com/c/hotjar-1.js"></script>
-  <link rel="stylesheet" href="http://cdn.shopify.com/s/files/theme.css">
-</head>
-<body><h1>Sale</h1><img src="https://cdn.shopify.com/s/files/banner.jpg"><p>Big savings.</p></body>
-</html>`;
+import { HEALTHY_HTML, WEAK_HTML } from "./fixtures";
 
 let dir = "";
 let healthyFile = "";
@@ -153,7 +112,7 @@ describe("CLI commands", () => {
     expect(out()).toContain("Grade A");
     expect(out()).toMatch(/confidence \d+%/);
     expect(out()).toContain("mode snapshot");
-    expect(out()).toContain("Top fixes");
+    expect(out()).toContain("No failed or warning checks");
   });
 
   it("emits JSON that can be parsed and consumed by CI", async () => {
@@ -162,9 +121,9 @@ describe("CLI commands", () => {
     expect(code).toBe(0);
     const report = JSON.parse(out()) as { schemaVersion: number; engineVersion: string; mode: string; score: { overall: number; grade: string }; checks: unknown[] };
     expect(report.schemaVersion).toBe(1);
-    expect(report.engineVersion).toBe("1.0.0");
+    expect(report.engineVersion).toBe("1.1.0");
     expect(report.mode).toBe("snapshot");
-    expect(report.checks.length).toBe(28);
+    expect(report.checks.length).toBe(40);
     expect(report.score.grade).toBe("A");
   });
 
@@ -250,10 +209,10 @@ describe("CLI commands", () => {
     const scoreGate = capture();
     expect(await runCli(["audit", weakFile, "--json", "--min-score", "95"], scoreGate.io)).toBe(2);
     expect(scoreGate.err()).toContain("Gate failed: overall score");
-    expect(JSON.parse(scoreGate.out()).checks.length).toBe(28);
+    expect(JSON.parse(scoreGate.out()).checks.length).toBe(40);
 
     const skipGate = capture();
-    expect(await runCli(["audit", healthyFile, "--json", "--max-skip-ratio", "0.1"], skipGate.io)).toBe(2);
+    expect(await runCli(["audit", weakFile, "--json", "--max-skip-ratio", "0.1"], skipGate.io)).toBe(2);
     expect(skipGate.err()).toContain("skipped check weight");
 
     const failGate = capture();

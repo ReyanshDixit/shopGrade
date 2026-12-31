@@ -1,9 +1,9 @@
-export const ENGINE_VERSION = "1.0.0";
+export const ENGINE_VERSION = "1.1.0";
 export const REPORT_SCHEMA_VERSION = 1;
 
 export type AuditMode = "live" | "snapshot" | "extension" | "cli" | "web";
 
-export type CheckCategory = "performance" | "seo" | "shopify" | "trust";
+export type CheckCategory = "performance" | "seo" | "content" | "accessibility" | "shopify" | "trust";
 export type CheckStatus = "pass" | "warn" | "fail" | "skip";
 export type CheckImpact = "critical" | "high" | "medium" | "low";
 
@@ -124,7 +124,47 @@ export interface LinkInfo {
   href: string;
   text: string;
   rel: string | null;
+  target: string | null;
   internal: boolean;
+}
+
+export interface HeadingInfo {
+  level: number;
+  text: string;
+}
+
+export interface FormControlInfo {
+  tag: string;
+  type: string | null;
+  id: string | null;
+  name: string | null;
+  hasLabel: boolean;
+}
+
+export interface UnnamedControlInfo {
+  tag: string;
+  description: string;
+}
+
+export interface AccessibilityInfo {
+  headings: HeadingInfo[];
+  formControls: FormControlInfo[];
+  hasMainLandmark: boolean;
+  hasSkipLink: boolean;
+  positiveTabindexCount: number;
+  ariaHiddenFocusableCount: number;
+  unnamedControls: UnnamedControlInfo[];
+  viewportBlocksZoom: boolean;
+}
+
+export interface PlaceholderLinkInfo {
+  href: string;
+  text: string;
+}
+
+export interface ContentInfo {
+  placeholderLinks: PlaceholderLinkInfo[];
+  genericLinks: PlaceholderLinkInfo[];
 }
 
 export interface ScriptInfo {
@@ -168,9 +208,19 @@ export interface StoreSnapshot {
   inlineStyleBlocks: number;
   preconnects: string[];
   jsonLd: JsonLdSummary;
-  og: { title: string | null; description: string | null; image: string | null; type: string | null };
+  og: {
+    title: string | null;
+    description: string | null;
+    image: string | null;
+    type: string | null;
+    imageWidth: number | null;
+    imageHeight: number | null;
+    imageAlt: string | null;
+  };
   twitterCard: string | null;
   hasFavicon: boolean;
+  accessibility: AccessibilityInfo;
+  content: ContentInfo;
   shopify: ShopifyDetection;
   httpHeaders: Record<string, string>;
 }

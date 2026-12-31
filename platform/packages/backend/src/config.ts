@@ -22,6 +22,18 @@ export interface TelemetryConfig {
   metricsIntervalMs: number;
 }
 
+export interface RateLimitLimits {
+  trpc: number;
+  fetchStore: number;
+  billingWebhook: number;
+}
+
+export interface RateLimitConfig {
+  enabled: boolean;
+  windowMs: number;
+  limits: RateLimitLimits;
+}
+
 export interface AppConfig {
   nodeEnv: string;
   port: number;
@@ -35,6 +47,7 @@ export interface AppConfig {
   ai: AiServerConfig;
   billing: BillingConfig;
   telemetry: TelemetryConfig;
+  rateLimit: RateLimitConfig;
 }
 
 function intValue(raw: string | undefined, fallback: number, min: number, max: number): number {
@@ -51,6 +64,14 @@ function listValue(raw: string | undefined, fallback: string[]): string[] {
     .map((item) => item.trim())
     .filter(Boolean);
   return parts.length > 0 ? parts : fallback;
+}
+
+function boolValue(raw: string | undefined, fallback: boolean): boolean {
+  if (!raw) return fallback;
+  const normalized = raw.trim().toLowerCase();
+  if (["1", "true", "yes", "on"].includes(normalized)) return true;
+  if (["0", "false", "no", "off"].includes(normalized)) return false;
+  return fallback;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
@@ -81,13 +102,22 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       stripeWebhookSecret: env.STRIPE_WEBHOOK_SECRET ?? "",
       pricePro: env.STRIPE_PRICE_PRO ?? "",
       priceAgency: env.STRIPE_PRICE_AGENCY ?? "",
-      successUrl: env.BILLING_SUCCESS_URL ?? `${origins[0]}/?billing=success#/app`,
-      cancelUrl: env.BILLING_CANCEL_URL ?? `${origins[0]}/?billing=cancelled#/app`,
+      successUrl: env.BILLING_SUCCESS_URL ?? `${origins[0]}/app?billing=success`,
+      cancelUrl: env.BILLING_CANCEL_URL ?? `${origins[0]}/app?billing=cancelled`,
     },
     telemetry: {
       serviceName: env.OTEL_SERVICE_NAME ?? "shopgrade-backend",
       endpoint: env.OTEL_EXPORTER_OTLP_ENDPOINT && env.OTEL_EXPORTER_OTLP_ENDPOINT.trim() ? env.OTEL_EXPORTER_OTLP_ENDPOINT.trim() : null,
       metricsIntervalMs: intValue(env.OTEL_METRICS_EXPORT_INTERVAL_MS, 15_000, 1_000, 300_000),
+    },
+    rateLimit: {
+      enabled: boolValue(env.RATE_LIMIT_ENABLED, true),
+      windowMs: intValue(env.RATE_LIMIT_WINDOW_MS, 60_000, 1_000, 3_600_000),
+      limits: {
+        trpc: intValue(env.RATE_LIMIT_TRPC_MAX, 300, 1, 100_000),
+        fetchStore: intValue(env.RATE_LIMIT_FETCH_STORE_MAX, 30, 1, 10_000),
+        billingWebhook: intValue(env.RATE_LIMIT_WEBHOOK_MAX, 120, 1, 10_000),
+      },
     },
   };
 }

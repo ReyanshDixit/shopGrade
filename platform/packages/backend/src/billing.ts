@@ -25,6 +25,8 @@ export interface CheckoutResult {
 export type BillingEvent =
   | {
       type: "checkout.completed";
+      /** Provider event id (`evt_...` for Stripe) used for idempotency; null when absent. */
+      eventId: string | null;
       workspaceId: string | null;
       customerId: string | null;
       subscriptionId: string | null;
@@ -32,6 +34,7 @@ export type BillingEvent =
     }
   | {
       type: "subscription.changed";
+      eventId: string | null;
       workspaceId: string | null;
       customerId: string | null;
       subscriptionId: string | null;
@@ -39,7 +42,7 @@ export type BillingEvent =
       active: boolean;
       status: string;
     }
-  | { type: "ignored"; eventType: string };
+  | { type: "ignored"; eventType: string; eventId?: string | null };
 
 export interface BillingProvider {
   readonly name: "mock" | "stripe";
@@ -51,9 +54,9 @@ export interface BillingProvider {
 function appBaseUrl(successUrl: string): string {
   try {
     const parsed = new URL(successUrl);
-    return `${parsed.protocol}//${parsed.host}${parsed.pathname}`;
+    return `${parsed.protocol}//${parsed.host}/app`;
   } catch {
-    return "http://localhost:5173/";
+    return "http://localhost:5173/app";
   }
 }
 
@@ -72,7 +75,7 @@ export class MockBillingProvider implements BillingProvider {
     const base = appBaseUrl(this.successUrl);
     const params = new URLSearchParams({ billing: "mock", plan: input.plan, workspace: input.workspace.id });
     return {
-      url: `${base}?${params.toString()}#/app`,
+      url: `${base}?${params.toString()}`,
       provider: "mock",
       plan: input.plan,
       mode: "mock",
@@ -80,7 +83,7 @@ export class MockBillingProvider implements BillingProvider {
   }
 
   async createPortal(workspace: Workspace): Promise<{ url: string }> {
-    return { url: `${appBaseUrl(this.successUrl)}?billing=portal-mock&workspace=${encodeURIComponent(workspace.id)}#/app` };
+    return { url: `${appBaseUrl(this.successUrl)}?billing=portal-mock&workspace=${encodeURIComponent(workspace.id)}` };
   }
 
   verifyWebhook(): BillingEvent {
@@ -240,18 +243,20 @@ export class StripeBillingProvider implements BillingProvider {
     });
     if (!valid) throw new BillingError(400, "INVALID_SIGNATURE", "Stripe webhook signature verification failed.");
 
-    let event: { type?: string; data?: { object?: StripeEventObject } };
+    let event: { id?: string; type?: string; data?: { object?: StripeEventObject } };
     try {
-      event = JSON.parse(rawBody) as { type?: string; data?: { object?: StripeEventObject } };
+      event = JSON.parse(rawBody) as { id?: string; type?: string; data?: { object?: StripeEventObject } };
     } catch {
       throw new BillingError(400, "INVALID_PAYLOAD", "Stripe webhook payload is not valid JSON.");
     }
     const type = event.type ?? "";
+    const eventId = typeof event.id === "string" && event.id.trim().length > 0 ? event.id.trim() : null;
     const object = event.data?.object ?? {};
     if (type === "checkout.session.completed") {
       const metaPlan = object.metadata?.plan === "agency" ? "agency" : object.metadata?.plan === "pro" ? "pro" : null;
       return {
         type: "checkout.completed",
+        eventId,
         workspaceId: object.client_reference_id ?? object.metadata?.workspace_id ?? null,
         customerId: object.customer ?? null,
         subscriptionId: object.subscription ?? null,
@@ -266,6 +271,7 @@ export class StripeBillingProvider implements BillingProvider {
       const active = type !== "customer.subscription.deleted" && (status === "active" || status === "trialing");
       return {
         type: "subscription.changed",
+        eventId,
         workspaceId: object.metadata?.workspace_id ?? null,
         customerId: object.customer ?? null,
         subscriptionId: object.id ?? null,

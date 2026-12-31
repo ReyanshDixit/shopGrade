@@ -499,14 +499,14 @@ export function AppPage({ backendBase, onBackendChange, query }: AppPageProps): 
     <div className="sg-scope web-page web-app-page">
       <header className="web-appbar">
         <div className="web-appbar__inner">
-          <a href="#/" className="web-nav__brand" aria-label="ShopGrade home">
+          <a href="/" className="web-nav__brand" aria-label="ShopGrade home">
             <Logo />
           </a>
           <div className="web-appbar__right">
             <Badge tone={backendBase ? (health ? "pass" : "warn") : "neutral"} dot>
               {backendBase ? (health ? "Backend connected" : workspaceLoading ? "Connecting" : "Backend unreachable") : "Local-only mode"}
             </Badge>
-            <a className={buttonClassName({ variant: "ghost", size: "sm" })} href="#/">
+            <a className={buttonClassName({ variant: "ghost", size: "sm" })} href="/">
               Home
             </a>
           </div>
@@ -519,7 +519,7 @@ export function AppPage({ backendBase, onBackendChange, query }: AppPageProps): 
             <span className="web-eyebrow">Audit workspace</span>
             <h1>Audit a storefront</h1>
             <p>
-              Run the same 28-check engine used by the extension and CLI. Pick a connected URL proxy, paste an HTML snapshot, or start
+              Run the same 40-check engine used by the extension and CLI. Pick a connected URL proxy, paste an HTML snapshot, or start
               with the bundled sample storefront.
             </p>
           </div>
@@ -701,7 +701,7 @@ export function AppPage({ backendBase, onBackendChange, query }: AppPageProps): 
                     <Callout tone="brand" title={`Bundled sample: ${SAMPLE_STOREFRONT_NAME}`}>
                       A curated healthy Shopify-like storefront page plus a synthetic runtime probe (LCP {SAMPLE_PROBE.lcpMs} ms, CLS{" "}
                       {SAMPLE_PROBE.cls}, TBT {SAMPLE_PROBE.tbtMs} ms, TTFB {SAMPLE_PROBE.navigation?.ttfbMs} ms). Use it to see how
-                      field metrics and all four categories affect the score before auditing a real store.
+                      field metrics and all six categories affect the score before auditing a real store.
                     </Callout>
                     <div className="web-method-actions">
                       <Button
@@ -754,9 +754,21 @@ export function AppPage({ backendBase, onBackendChange, query }: AppPageProps): 
               title="Local history"
               description="Stored on this device in IndexedDB. Workspace sync does not remove or replace these local copies."
               actions={
-                <Button variant="ghost" size="sm" disabled={localAudits.length === 0} onClick={() => void handleClearHistory()}>
-                  Clear all
-                </Button>
+                <div className="web-history-actions">
+                  <a
+                    className={buttonClassName({ variant: "secondary", size: "sm" })}
+                    href="/compare"
+                    aria-disabled={localAudits.length < 2}
+                    onClick={(event) => {
+                      if (localAudits.length < 2) event.preventDefault();
+                    }}
+                  >
+                    Compare two
+                  </a>
+                  <Button variant="ghost" size="sm" disabled={localAudits.length === 0} onClick={() => void handleClearHistory()}>
+                    Clear all
+                  </Button>
+                </div>
               }
             >
               {historyLoading ? (
@@ -834,8 +846,8 @@ export function AppPage({ backendBase, onBackendChange, query }: AppPageProps): 
                 </li>
               </ul>
               <div className="web-privacy-links">
-                <a href="#/privacy">Privacy policy</a>
-                <a href="#/terms">Terms of service</a>
+                <a href="/privacy">Privacy policy</a>
+                <a href="/terms">Terms of service</a>
               </div>
             </Card>
 
@@ -1066,7 +1078,7 @@ export function AppPage({ backendBase, onBackendChange, query }: AppPageProps): 
         <div className="web-container web-appfoot__inner">
           <span>ShopGrade web app · same engine as the extension and CLI</span>
           <span>
-            <a href="#/privacy">Privacy</a> · <a href="#/terms">Terms</a> · <a href="#/">Home</a>
+            <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/">Home</a>
           </span>
         </div>
       </footer>

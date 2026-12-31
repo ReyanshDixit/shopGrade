@@ -1,12 +1,14 @@
-import Fastify, { type FastifyInstance } from "fastify";
+import Fastify, { type FastifyInstance, type FastifyReply } from "fastify";
 import cors from "@fastify/cors";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
+import { API_KEY_HEADER, hashApiKey, isApiKeyFormat } from "./api-keys";
 import { createBillingProvider, BillingError, type BillingEvent, type BillingProvider } from "./billing";
 import type { AppConfig } from "./config";
 import { MemoryRepository } from "./memory-repo";
 import { PostgresRepository } from "./postgres-repo";
 import type { PlanId } from "./plans";
 import { fetchStoreHtml, ProxyError } from "./proxy";
+import { SlidingWindowRateLimiter, type RateLimitDecision, type RateLimitRoute } from "./rate-limit";
 import type { Repository } from "./repository";
 import { appRouter, createContext } from "./router";
 import { shareTokenSchema } from "./schemas";
@@ -26,33 +28,148 @@ export interface BuildAppOptions {
   now?: () => number;
   generateId?: (prefix: string) => string;
   fetchImpl?: typeof fetch;
+  /** Optional shared limiter instance (useful for tests or pre-seeded buckets). */
+  rateLimiter?: SlidingWindowRateLimiter;
 }
 
 export interface BillingApplyResult {
   applied: boolean;
+  /** True when the provider event id was already recorded and nothing was reapplied. */
+  duplicate?: boolean;
   workspaceId?: string;
   plan?: PlanId;
 }
 
-export async function applyBillingEvent(repo: Repository, event: BillingEvent): Promise<BillingApplyResult> {
+const BILLING_EVENT_PROVIDER = "stripe";
+
+/**
+ * Applies a verified billing event to the workspace and records it in the
+ * idempotency ledger when the provider supplied an event id (Stripe's
+ * `evt_...`). Replayed deliveries of the same event id are acknowledged
+ * without mutating the workspace again. A failed attempt releases the claim so
+ * the next retry can apply it.
+ */
+export async function applyBillingEvent(
+  repo: Repository,
+  event: BillingEvent,
+  nowMs: number = Date.now(),
+): Promise<BillingApplyResult> {
   if (event.type === "ignored") return { applied: false };
-  let workspace = event.workspaceId ? await repo.getWorkspace(event.workspaceId) : null;
-  if (!workspace && event.customerId) workspace = await repo.findWorkspaceByCustomerId(event.customerId);
-  if (!workspace) return { applied: false };
-  if (event.type === "checkout.completed") {
-    const updated = await repo.updateWorkspace(workspace.id, {
-      plan: event.plan ?? workspace.plan,
-      billingCustomerId: event.customerId ?? workspace.billingCustomerId,
-      stripeSubscriptionId: event.subscriptionId ?? workspace.stripeSubscriptionId,
+  const eventId = event.eventId;
+  if (eventId) {
+    const claimed = await repo.claimBillingEvent({
+      provider: BILLING_EVENT_PROVIDER,
+      eventId,
+      eventType: event.type,
+      receivedAt: new Date(nowMs).toISOString(),
     });
-    return { applied: Boolean(updated), workspaceId: workspace.id, plan: updated?.plan };
+    if (!claimed) {
+      const existing = await repo.getBillingEvent(BILLING_EVENT_PROVIDER, eventId);
+      return {
+        applied: false,
+        duplicate: true,
+        workspaceId: existing?.workspaceId ?? undefined,
+        plan: (existing?.plan as PlanId | null) ?? undefined,
+      };
+    }
   }
-  const updated = await repo.updateWorkspace(workspace.id, {
-    plan: event.active ? event.plan : "free",
-    billingCustomerId: event.customerId ?? workspace.billingCustomerId,
-    stripeSubscriptionId: event.active ? event.subscriptionId ?? workspace.stripeSubscriptionId : null,
+  try {
+    let workspace = event.workspaceId ? await repo.getWorkspace(event.workspaceId) : null;
+    if (!workspace && event.customerId) workspace = await repo.findWorkspaceByCustomerId(event.customerId);
+    if (!workspace) {
+      if (eventId) {
+        await repo.completeBillingEvent(BILLING_EVENT_PROVIDER, eventId, {
+          status: "ignored",
+          workspaceId: event.workspaceId,
+          plan: null,
+          processedAt: new Date(nowMs).toISOString(),
+        });
+      }
+      return { applied: false, duplicate: false };
+    }
+    if (event.type === "checkout.completed") {
+      const updated = await repo.updateWorkspace(workspace.id, {
+        plan: event.plan ?? workspace.plan,
+        billingCustomerId: event.customerId ?? workspace.billingCustomerId,
+        stripeSubscriptionId: event.subscriptionId ?? workspace.stripeSubscriptionId,
+      });
+      if (eventId) {
+        await repo.completeBillingEvent(BILLING_EVENT_PROVIDER, eventId, {
+          status: "processed",
+          workspaceId: workspace.id,
+          plan: updated?.plan ?? null,
+          processedAt: new Date(nowMs).toISOString(),
+        });
+      }
+      return { applied: Boolean(updated), duplicate: false, workspaceId: workspace.id, plan: updated?.plan };
+    }
+    const updated = await repo.updateWorkspace(workspace.id, {
+      plan: event.active ? event.plan : "free",
+      billingCustomerId: event.customerId ?? workspace.billingCustomerId,
+      stripeSubscriptionId: event.active ? event.subscriptionId ?? workspace.stripeSubscriptionId : null,
+    });
+    if (eventId) {
+      await repo.completeBillingEvent(BILLING_EVENT_PROVIDER, eventId, {
+        status: "processed",
+        workspaceId: workspace.id,
+        plan: updated?.plan ?? null,
+        processedAt: new Date(nowMs).toISOString(),
+      });
+    }
+    return { applied: Boolean(updated), duplicate: false, workspaceId: workspace.id, plan: updated?.plan };
+  } catch (error) {
+    if (eventId) await repo.releaseBillingEvent(BILLING_EVENT_PROVIDER, eventId).catch(() => undefined);
+    throw error;
+  }
+}
+
+function rateLimitRoute(url: string): RateLimitRoute | null {
+  const path = url.split("?", 1)[0] ?? url;
+  if (path === "/trpc" || path.startsWith("/trpc/")) return "trpc";
+  if (path === "/api/fetch-store") return "fetchStore";
+  if (path === "/api/billing/webhook") return "billingWebhook";
+  return null;
+}
+
+function trpcWorkspaceId(url: string, body: unknown): string | null {
+  if (body && typeof body === "object") {
+    const record = body as { workspaceId?: unknown; json?: unknown };
+    if (typeof record.workspaceId === "string" && record.workspaceId.length > 0) return record.workspaceId;
+    if (record.json && typeof record.json === "object") {
+      const nested = (record.json as { workspaceId?: unknown }).workspaceId;
+      if (typeof nested === "string" && nested.length > 0) return nested;
+    }
+  }
+  const queryIndex = url.indexOf("?");
+  if (queryIndex >= 0) {
+    const params = new URLSearchParams(url.slice(queryIndex + 1));
+    const raw = params.get("input");
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw) as { workspaceId?: unknown };
+        if (parsed && typeof parsed === "object" && typeof parsed.workspaceId === "string" && parsed.workspaceId.length > 0) {
+          return parsed.workspaceId;
+        }
+      } catch {
+        // Malformed tRPC input is rejected downstream; it simply has no workspace bucket.
+      }
+    }
+  }
+  return null;
+}
+
+function sendRateLimited(reply: FastifyReply, decision: RateLimitDecision): void {
+  reply.header("retry-after", String(decision.retryAfterSeconds));
+  reply.header("x-ratelimit-limit", String(decision.limit));
+  reply.header("x-ratelimit-remaining", String(decision.remaining));
+  reply.header("x-ratelimit-reset", String(Math.ceil(decision.resetAt / 1000)));
+  reply.status(429).send({
+    error: {
+      code: "RATE_LIMITED",
+      message: `Too many requests. Retry in ${decision.retryAfterSeconds} second(s).`,
+      retryAfterSeconds: decision.retryAfterSeconds,
+    },
   });
-  return { applied: Boolean(updated), workspaceId: workspace.id, plan: updated?.plan };
 }
 
 function isAllowedOrigin(config: AppConfig, origin: string): boolean {
@@ -70,6 +187,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
   const telemetry = options.telemetry ?? createNoopTelemetry(config.telemetry.serviceName);
   const billing = options.billing ?? createBillingProvider(config.billing);
   const now = options.now ?? (() => Date.now());
+  const rateLimiter = options.rateLimiter ?? new SlidingWindowRateLimiter(now);
   const ctx = createContext({
     config,
     repo,
@@ -118,9 +236,34 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
       callback(null, isAllowedOrigin(config, origin));
     },
     methods: ["GET", "POST", "OPTIONS"],
-    allowedHeaders: ["content-type"],
+    allowedHeaders: ["content-type", API_KEY_HEADER],
     maxAge: 86_400,
   });
+
+  if (config.rateLimit.enabled) {
+    const { windowMs, limits } = config.rateLimit;
+    app.addHook("preHandler", async (request, reply) => {
+      const route = rateLimitRoute(request.url);
+      if (!route) return;
+      const limit = limits[route];
+      const ip = request.ip || request.socket.remoteAddress || "unknown";
+      const decision = rateLimiter.check(`${route}:ip:${ip}`, limit, windowMs);
+      if (!decision.allowed) {
+        sendRateLimited(reply, decision);
+        return reply;
+      }
+      if (route === "trpc") {
+        const workspaceId = trpcWorkspaceId(request.url, request.body);
+        if (workspaceId) {
+          const workspaceDecision = rateLimiter.check(`trpc:workspace:${workspaceId}`, limit, windowMs);
+          if (!workspaceDecision.allowed) {
+            sendRateLimited(reply, workspaceDecision);
+            return reply;
+          }
+        }
+      }
+    });
+  }
 
   app.setErrorHandler((error, request, reply) => {
     if (error instanceof ProxyError) {
@@ -159,6 +302,21 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
   }));
 
   app.all("/trpc/*", async (request, reply) => {
+    const headerValue = request.headers[API_KEY_HEADER];
+    const rawApiKey = (Array.isArray(headerValue) ? headerValue[0] : headerValue)?.trim();
+    let requestCtx = ctx;
+    if (rawApiKey) {
+      const record = isApiKeyFormat(rawApiKey) ? await repo.getApiKeyByHash(hashApiKey(rawApiKey)) : null;
+      if (!record || record.revokedAt) {
+        reply.status(401).send({ error: { code: "INVALID_API_KEY", message: "The x-api-key header is invalid or revoked." } });
+        return;
+      }
+      await repo.touchApiKey(record.id, new Date(now()).toISOString());
+      requestCtx = {
+        ...ctx,
+        apiKey: { keyId: record.id, workspaceId: record.workspaceId, scopes: record.scopes },
+      };
+    }
     const host = request.headers.host ?? `localhost:${config.port}`;
     const url = new URL(request.url, `${request.protocol}://${host}`);
     const headers = new Headers();
@@ -185,7 +343,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
       endpoint: "/trpc",
       req: fetchRequest,
       router: appRouter,
-      createContext: () => ctx,
+      createContext: () => requestCtx,
     });
     reply.status(response.status);
     response.headers.forEach((value, key) => {
@@ -264,7 +422,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     const rawBody = request.rawBody ?? JSON.stringify(request.body ?? {});
     const signature = request.headers["stripe-signature"];
     const event = billing.verifyWebhook(rawBody, Array.isArray(signature) ? signature[0] : signature, now());
-    const result = await applyBillingEvent(repo, event);
+    const result = await applyBillingEvent(repo, event, now());
     return { received: true, type: event.type, ...result };
   });
 

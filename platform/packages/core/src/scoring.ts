@@ -7,23 +7,34 @@ import type {
   ScoreSummary,
 } from "./types";
 
-export const CATEGORY_ORDER: readonly CheckCategory[] = ["performance", "seo", "shopify", "trust"];
+export const CATEGORY_ORDER: readonly CheckCategory[] = [
+  "performance",
+  "seo",
+  "content",
+  "accessibility",
+  "shopify",
+  "trust",
+];
 
 export const CATEGORY_LABELS: Record<CheckCategory, string> = {
   performance: "Performance",
-  seo: "SEO & content",
+  seo: "SEO",
+  content: "Content & links",
+  accessibility: "Accessibility",
   shopify: "Shopify hygiene",
   trust: "Trust & privacy",
 };
 
 export const CATEGORY_WEIGHTS: Record<CheckCategory, number> = {
-  performance: 0.35,
-  seo: 0.3,
-  shopify: 0.2,
-  trust: 0.15,
+  performance: 0.25,
+  seo: 0.2,
+  content: 0.15,
+  accessibility: 0.15,
+  shopify: 0.15,
+  trust: 0.1,
 };
 
-export const SCORING_VERSION = "2026.1";
+export const SCORING_VERSION = "2026.2";
 
 export function clampScore(value: number): number {
   if (!Number.isFinite(value)) return 0;

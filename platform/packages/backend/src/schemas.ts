@@ -11,7 +11,7 @@ export const shareTokenSchema = z.string().regex(/^shr_[A-Za-z0-9_-]{16,80}$/, "
 const scoreScale = z.number().min(0).max(100);
 const checkStatus = z.enum(["pass", "warn", "fail", "skip"]);
 const checkImpact = z.enum(["critical", "high", "medium", "low"]);
-const checkCategory = z.enum(["performance", "seo", "shopify", "trust"]);
+const checkCategory = z.enum(["performance", "seo", "content", "accessibility", "shopify", "trust"]);
 
 const evidenceSchema = z
   .object({

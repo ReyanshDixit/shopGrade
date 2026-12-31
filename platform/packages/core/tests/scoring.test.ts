@@ -121,7 +121,7 @@ describe("buildScoreSummary", () => {
     const shopify = summary.categories.find((category) => category.category === "shopify");
     expect(shopify?.score).toBeNull();
     expect(shopify?.status).toBe("skip");
-    const expected = Math.round((0.35 * 100 + 0.3 * 50 + 0.15 * 100) / 0.8);
+    const expected = Math.round((0.25 * 100 + 0.2 * 50 + 0.1 * 100) / 0.55);
     expect(summary.overall).toBe(expected);
     expect(summary.grade).toBe("B");
     expect(summary.confidence).toBeCloseTo(0.75, 3);
@@ -144,7 +144,7 @@ describe("buildScoreSummary", () => {
       check("trust", 100, { weight: 1 }),
     ];
     const summary = buildScoreSummary(checks);
-    const expected = Math.round(0.35 * 100 + 0.3 * 0 + 0.2 * 100 + 0.15 * 100);
+    const expected = Math.round((0.25 * 100 + 0.2 * 0 + 0.15 * 100 + 0.1 * 100) / 0.7);
     expect(summary.overall).toBe(expected);
     expect(summary.grade).toBe("C");
   });
@@ -164,6 +164,8 @@ describe("buildScoreSummary", () => {
     const weights: Record<CheckCategory, number> = {
       performance: 2,
       seo: 1,
+      content: 0,
+      accessibility: 0,
       shopify: 0,
       trust: -5,
     };
@@ -181,7 +183,7 @@ describe("buildScoreSummary", () => {
     expect(summary.categories.find((category) => category.category === "trust")?.weight).toBe(-5);
   });
 
-  it("returns all four categories in canonical order with accurate check counts", () => {
+  it("returns all six categories in canonical order with accurate check counts", () => {
     const checks = [
       check("trust", 100, { status: "pass" }),
       check("seo", 70, { status: "warn" }),
@@ -205,7 +207,7 @@ describe("buildScoreSummary", () => {
     expect(summary.overall).toBe(0);
     expect(summary.grade).toBe("F");
     expect(summary.confidence).toBe(0);
-    expect(summary.categories).toHaveLength(4);
+    expect(summary.categories).toHaveLength(6);
     expect(summary.categories.every((category) => category.score === null)).toBe(true);
   });
 

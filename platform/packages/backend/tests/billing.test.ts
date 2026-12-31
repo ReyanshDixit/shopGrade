@@ -25,8 +25,8 @@ const stripeConfig: BillingConfig = {
   stripeWebhookSecret: "whsec_test_secret",
   pricePro: "price_pro",
   priceAgency: "price_agency",
-  successUrl: "https://app.shopgrade.example/?billing=success#/app",
-  cancelUrl: "https://app.shopgrade.example/?billing=cancelled#/app",
+  successUrl: "https://app.shopgrade.example/app?billing=success",
+  cancelUrl: "https://app.shopgrade.example/app?billing=cancelled",
 };
 
 describe("billing providers", () => {
@@ -36,15 +36,15 @@ describe("billing providers", () => {
   });
 
   it("mock provider returns a local checkout URL and rejects the free plan", async () => {
-    const provider = new MockBillingProvider("https://app.shopgrade.example/?billing=success#/app");
+    const provider = new MockBillingProvider("https://app.shopgrade.example/app?billing=success");
     const checkout = await provider.createCheckout({
       workspace,
       plan: "pro",
-      successUrl: "https://app.shopgrade.example/?billing=success#/app",
-      cancelUrl: "https://app.shopgrade.example/?billing=cancelled#/app",
+      successUrl: "https://app.shopgrade.example/app?billing=success",
+      cancelUrl: "https://app.shopgrade.example/app?billing=cancelled",
     });
     expect(checkout.provider).toBe("mock");
-    expect(checkout.url).toContain("https://app.shopgrade.example/?billing=mock&plan=pro&workspace=ws_agency_12345#/app");
+    expect(checkout.url).toContain("https://app.shopgrade.example/app?billing=mock&plan=pro&workspace=ws_agency_12345");
     await expect(
       provider.createCheckout({
         workspace,
@@ -69,8 +69,8 @@ describe("billing providers", () => {
     const checkout = await provider.createCheckout({
       workspace,
       plan: "agency",
-      successUrl: "https://app.shopgrade.example/?billing=success#/app",
-      cancelUrl: "https://app.shopgrade.example/?billing=cancelled#/app",
+      successUrl: "https://app.shopgrade.example/app?billing=success",
+      cancelUrl: "https://app.shopgrade.example/app?billing=cancelled",
     });
     expect(checkout).toEqual({
       url: "https://checkout.stripe.com/c/pay/cs_test_1",
@@ -123,6 +123,7 @@ describe("billing providers", () => {
     const now = 1_800_000_000_000;
     const timestamp = Math.floor(now / 1000);
     const checkoutPayload = JSON.stringify({
+      id: "evt_checkout_abc",
       type: "checkout.session.completed",
       data: {
         object: {
@@ -140,6 +141,7 @@ describe("billing providers", () => {
     );
     expect(checkoutEvent).toEqual({
       type: "checkout.completed",
+      eventId: "evt_checkout_abc",
       workspaceId: workspace.id,
       customerId: "cus_abc",
       subscriptionId: "sub_abc",

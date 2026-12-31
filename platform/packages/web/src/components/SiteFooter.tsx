@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Logo } from "@shopgrade/ui";
+import { navigate } from "../lib/router";
 
 export function SiteFooter(): ReactNode {
   return (
@@ -15,17 +16,18 @@ export function SiteFooter(): ReactNode {
         <div className="web-footer__cols">
           <div className="web-footer__col">
             <span className="web-footer__heading">Product</span>
-            <a href="#/app">Audit workspace</a>
-            <a href="#/app?sample=1">Sample storefront</a>
-            <button type="button" className="web-link-button" onClick={() => (window.location.hash = "#/")}>
+            <a href="/app">Audit workspace</a>
+            <a href="/app?sample=1">Sample storefront</a>
+            <a href="/compare">Compare audits</a>
+            <button type="button" className="web-link-button" onClick={() => navigate("/")}>
               Pricing on home
             </button>
           </div>
           <div className="web-footer__col">
             <span className="web-footer__heading">Trust</span>
-            <a href="#/privacy">Privacy policy</a>
-            <a href="#/terms">Terms of service</a>
-            <a href="#/app?panel=workspace">Workspace &amp; billing</a>
+            <a href="/privacy">Privacy policy</a>
+            <a href="/terms">Terms of service</a>
+            <a href="/app?panel=workspace">Workspace &amp; billing</a>
           </div>
           <div className="web-footer__col">
             <span className="web-footer__heading">Build</span>

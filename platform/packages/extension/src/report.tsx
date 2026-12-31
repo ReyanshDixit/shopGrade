@@ -54,7 +54,7 @@ function LegacySummaryView({ summary }: { summary: StoredAuditSummary }): ReactN
           <Badge tone="neutral">Legacy import</Badge>
         </div>
         <Callout tone="info" title="Summary imported from an older ShopGrade version">
-          Older versions stored only the overall score and a few summary fields. The original 28-check report no longer exists on this device, so the
+          Older versions stored only the overall score and a few summary fields. The original full report no longer exists on this device, so the
           summary is preserved below. Run a fresh audit for full evidence and fixes.
         </Callout>
         <Card>

@@ -1,13 +1,40 @@
 import { randomBytes } from "node:crypto";
 import { initTRPC, TRPCError } from "@trpc/server";
 import { redactUrl, requestAiReview, type AuditReport, type AuditMode, type Grade } from "@shopgrade/core";
+import { generateApiKey } from "./api-keys";
 import { BillingError, type BillingProvider } from "./billing";
 import type { AppConfig } from "./config";
 import { AI_REVIEW_LIMITS, PLANS, PLAN_ORDER, SHARE_EXPIRY_DAYS, limitsFor, type PlanId } from "./plans";
-import { currentPeriod, type Annotation, type Repository, type StoredAudit, type UsageRecord, type Workspace } from "./repository";
+import {
+  DuplicateMemberError,
+  currentPeriod,
+  type Annotation,
+  type ApiKeyScope,
+  type Repository,
+  type StoredAudit,
+  type UsageRecord,
+  type Workspace,
+  type WorkspaceApiKey,
+  type WorkspaceApiKeySummary,
+  type WorkspaceMember,
+} from "./repository";
 import { auditIdSchema, reportInputSchema, shareTokenSchema, workspaceIdSchema } from "./schemas";
 import type { Telemetry } from "./telemetry";
+import {
+  addMemberInputSchema,
+  createApiKeyInputSchema,
+  listApiKeysInputSchema,
+  listMembersInputSchema,
+  removeMemberInputSchema,
+  revokeApiKeyInputSchema,
+} from "./workspace-schemas";
 import { z } from "zod";
+
+export interface ApiKeyContext {
+  keyId: string;
+  workspaceId: string;
+  scopes: ApiKeyScope[];
+}
 
 export interface AppContext {
   config: AppConfig;
@@ -17,10 +44,78 @@ export interface AppContext {
   now: () => number;
   generateId: (prefix: string) => string;
   fetchImpl?: typeof fetch;
+  /** Set by the HTTP layer when a valid `x-api-key` header authorizes the request. */
+  apiKey?: ApiKeyContext | null;
 }
 
 const t = initTRPC.context<AppContext>().create();
-const procedure = t.procedure;
+
+/** Procedures that are not scoped to a workspace id in their input. */
+const NON_WORKSPACE_PROCEDURES = new Set(["health.ping", "billing.plans", "share.get"]);
+
+function requiredApiKeyScope(path: string): ApiKeyScope | null {
+  if (NON_WORKSPACE_PROCEDURES.has(path)) return null;
+  if (
+    path === "workspace.ensure" ||
+    path === "workspace.usage" ||
+    path === "workspace.members.list" ||
+    path === "audits.list" ||
+    path === "audits.get" ||
+    path === "annotations.list"
+  ) {
+    return "read";
+  }
+  if (
+    path === "workspace.rename" ||
+    path === "workspace.members.add" ||
+    path === "workspace.members.remove" ||
+    path === "workspace.apiKeys.list" ||
+    path === "workspace.apiKeys.create" ||
+    path === "workspace.apiKeys.revoke"
+  ) {
+    return "admin";
+  }
+  if (path === "billing.checkout" || path === "billing.portal") return "billing";
+  return "write";
+}
+
+/**
+ * When an `x-api-key` header is present the HTTP layer resolves it into
+ * `ctx.apiKey`. The key is bound to one workspace: calls whose input targets a
+ * different workspace are rejected, and the key must carry the scope required
+ * by the procedure. Requests without a key keep the legacy workspace-id
+ * capability behaviour.
+ */
+const procedure = t.procedure.use(async ({ ctx, path, getRawInput, next }) => {
+  const apiKey = ctx.apiKey;
+  if (!apiKey) return next();
+  const rawInput = await getRawInput();
+  const input = rawInput && typeof rawInput === "object" ? (rawInput as { workspaceId?: unknown }) : null;
+  const inputWorkspaceId = input && typeof input.workspaceId === "string" ? input.workspaceId : null;
+  if (!NON_WORKSPACE_PROCEDURES.has(path)) {
+    if (!inputWorkspaceId || inputWorkspaceId !== apiKey.workspaceId) {
+      throw new TRPCError({
+        code: "FORBIDDEN",
+        message: "API key is not valid for this workspace. Use a key issued by the target workspace or omit x-api-key.",
+      });
+    }
+  }
+  const scope = requiredApiKeyScope(path);
+  if (scope && !apiKey.scopes.includes(scope)) {
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: `API key lacks the "${scope}" scope required for ${path}.`,
+    });
+  }
+  return next();
+});
+
+const MAX_ACTIVE_API_KEYS = 25;
+
+function summarizeApiKey(apiKey: WorkspaceApiKey): WorkspaceApiKeySummary {
+  const { keyHash: _keyHash, ...summary } = apiKey;
+  return summary;
+}
 
 function defaultGenerateId(prefix: string): string {
   return `${prefix}_${randomBytes(12).toString("base64url")}`;
@@ -223,6 +318,116 @@ export const appRouter = t.router({
         const workspace = await requireWorkspace(ctx, input.workspaceId);
         return usageFor(ctx, workspace);
       }),
+
+    members: t.router({
+      list: procedure
+        .input(listMembersInputSchema)
+        .query(async ({ ctx, input }): Promise<{ members: WorkspaceMember[]; seats: number; used: number }> => {
+          const workspace = await requireWorkspace(ctx, input.workspaceId);
+          const members = await ctx.repo.listMembers(workspace.id);
+          return { members, seats: limitsFor(workspace.plan).seats, used: members.length };
+        }),
+
+      add: procedure
+        .input(addMemberInputSchema)
+        .mutation(async ({ ctx, input }): Promise<WorkspaceMember> => {
+          const workspace = await requireWorkspace(ctx, input.workspaceId);
+          const members = await ctx.repo.listMembers(workspace.id);
+          if (members.some((member) => member.email.toLowerCase() === input.email)) {
+            throw new TRPCError({ code: "CONFLICT", message: "A member with this email already exists in the workspace." });
+          }
+          const seats = limitsFor(workspace.plan).seats;
+          if (members.length >= seats) {
+            throw new TRPCError({
+              code: "FORBIDDEN",
+              message: `Workspace seat limit reached (${seats} on the ${PLANS[workspace.plan].name} plan). Upgrade your plan to add more members.`,
+            });
+          }
+          const member: WorkspaceMember = {
+            id: ctx.generateId("mem"),
+            workspaceId: workspace.id,
+            email: input.email,
+            name: input.name ?? null,
+            role: input.role,
+            createdAt: new Date(ctx.now()).toISOString(),
+          };
+          try {
+            return await ctx.repo.createMember(member);
+          } catch (error) {
+            if (error instanceof DuplicateMemberError) {
+              throw new TRPCError({ code: "CONFLICT", message: "A member with this email already exists in the workspace." });
+            }
+            throw error;
+          }
+        }),
+
+      remove: procedure
+        .input(removeMemberInputSchema)
+        .mutation(async ({ ctx, input }): Promise<{ ok: boolean }> => {
+          const workspace = await requireWorkspace(ctx, input.workspaceId);
+          const members = await ctx.repo.listMembers(workspace.id);
+          const target = members.find((member) => member.id === input.id);
+          if (!target) throw new TRPCError({ code: "NOT_FOUND", message: "Workspace member not found." });
+          if (members.length <= 1) {
+            throw new TRPCError({ code: "BAD_REQUEST", message: "Cannot remove the last member of a workspace." });
+          }
+          if (target.role === "owner" && members.filter((member) => member.role === "owner").length <= 1) {
+            throw new TRPCError({ code: "BAD_REQUEST", message: "Cannot remove the last owner of a workspace." });
+          }
+          const ok = await ctx.repo.removeMember(workspace.id, input.id);
+          if (!ok) throw new TRPCError({ code: "NOT_FOUND", message: "Workspace member not found." });
+          return { ok };
+        }),
+    }),
+
+    apiKeys: t.router({
+      list: procedure
+        .input(listApiKeysInputSchema)
+        .query(async ({ ctx, input }): Promise<{ apiKeys: WorkspaceApiKeySummary[] }> => {
+          const workspace = await requireWorkspace(ctx, input.workspaceId);
+          const apiKeys = await ctx.repo.listApiKeys(workspace.id);
+          return { apiKeys: apiKeys.map(summarizeApiKey) };
+        }),
+
+      create: procedure
+        .input(createApiKeyInputSchema)
+        .mutation(async ({ ctx, input }): Promise<{ apiKey: WorkspaceApiKeySummary; key: string }> => {
+          const workspace = await requireWorkspace(ctx, input.workspaceId);
+          const existing = await ctx.repo.listApiKeys(workspace.id);
+          const activeKeys = existing.filter((apiKey) => !apiKey.revokedAt).length;
+          if (activeKeys >= MAX_ACTIVE_API_KEYS) {
+            throw new TRPCError({
+              code: "FORBIDDEN",
+              message: `API key limit reached (${MAX_ACTIVE_API_KEYS} active keys per workspace). Revoke an unused key first.`,
+            });
+          }
+          const generated = generateApiKey();
+          const scopes = Array.from(new Set<ApiKeyScope>(input.scopes ?? ["read", "write"]));
+          const record: WorkspaceApiKey = {
+            id: ctx.generateId("key"),
+            workspaceId: workspace.id,
+            name: input.name,
+            prefix: generated.prefix,
+            keyHash: generated.hash,
+            scopes,
+            createdBy: ctx.apiKey?.keyId ?? null,
+            createdAt: new Date(ctx.now()).toISOString(),
+            lastUsedAt: null,
+            revokedAt: null,
+          };
+          const created = await ctx.repo.createApiKey(record);
+          return { apiKey: summarizeApiKey(created), key: generated.raw };
+        }),
+
+      revoke: procedure
+        .input(revokeApiKeyInputSchema)
+        .mutation(async ({ ctx, input }): Promise<{ apiKey: WorkspaceApiKeySummary }> => {
+          const workspace = await requireWorkspace(ctx, input.workspaceId);
+          const revoked = await ctx.repo.revokeApiKey(workspace.id, input.id, new Date(ctx.now()).toISOString());
+          if (!revoked) throw new TRPCError({ code: "NOT_FOUND", message: "API key not found." });
+          return { apiKey: summarizeApiKey(revoked) };
+        }),
+    }),
   }),
 
   audits: t.router({

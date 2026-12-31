@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { access, cp, mkdir, readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { createZipArchive } from "./zip.mjs";
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dist = path.join(packageRoot, "dist");
@@ -52,6 +53,10 @@ async function main() {
     }
     if (manifest.manifest_version !== 3) throw new Error(`Expected MV3 manifest for ${target}`);
     console.log(`Built ${target} extension ${manifest.version} -> dist/${target} (${referenced.size} referenced files verified)`);
+
+    const zipPath = path.join(dist, `shopgrade-${target}.zip`);
+    const archive = await createZipArchive(out, zipPath);
+    console.log(`Packaged ${target} store zip -> dist/shopgrade-${target}.zip (${archive.bytes} bytes)`);
   }
   await rm(path.join(dist, "pages"), { recursive: true, force: true });
   await rm(path.join(dist, "scripts"), { recursive: true, force: true });

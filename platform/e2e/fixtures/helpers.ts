@@ -15,9 +15,8 @@ export async function seedAcceptedConsent(context: BrowserContext): Promise<void
 }
 
 export async function waitForReportPage(page: Page): Promise<string> {
-  await page.waitForURL(/#\/report\/aud_[A-Za-z0-9_-]+/);
-  const hash = new URL(page.url()).hash;
-  const match = hash.match(/#\/report\/([^?]+)/);
+  await page.waitForURL(/\/report\/aud_[A-Za-z0-9_-]+/);
+  const match = new URL(page.url()).pathname.match(/^\/report\/([^/]+)$/);
   if (!match) throw new Error(`Could not extract report id from ${page.url()}`);
   return decodeURIComponent(match[1]);
 }

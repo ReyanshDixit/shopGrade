@@ -18,7 +18,7 @@ describe("AI review payload", () => {
     expect(payload.issues.length).toBeLessThanOrEqual(14);
     expect(payload.issues.every((issue) => issue.status === "warn" || issue.status === "fail")).toBe(true);
     expect(payload.issues[0]?.impact).toBe("high");
-    expect(payload.skippedChecks).toBe(0);
+    expect(payload.skippedChecks).toBe(report.checks.filter((check) => check.status === "skip").length);
     expect(payload.promptVersion).toBe(AI_REVIEW_PROMPT_VERSION);
     const serialized = JSON.stringify(payload);
     expect(serialized).not.toContain("<html");

@@ -1,0 +1,190 @@
+name: ShopGrade Storefront Audit
+description: Audit or crawl a Shopify storefront with the ShopGrade CLI, upload the report (SARIF, JUnit, JSON, Markdown or text) and fail the job when CI gates fail.
+author: ShopGrade
+branding:
+  icon: shield
+  color: green
+
+inputs:
+  target:
+    description: URL (http/https) or saved HTML file to audit. For command=crawl this must be an http(s) start URL.
+    required: true
+  command:
+    description: CLI command to run - audit or crawl.
+    required: false
+    default: audit
+  format:
+    description: Report format - human, json, markdown, sarif or junit.
+    required: false
+    default: sarif
+  output:
+    description: Output file path (relative to the workspace unless absolute). Defaults to shopgrade.sarif, shopgrade-junit.xml, shopgrade.json, shopgrade.md or shopgrade.txt based on format.
+    required: false
+    default: ""
+  min-score:
+    description: CI gate - fail when the overall score (crawl average) is below this 0-100 value.
+    required: false
+    default: ""
+  max-skip-ratio:
+    description: CI gate - fail when skipped check weight (1 - confidence) exceeds this 0-1 value.
+    required: false
+    default: ""
+  fail-on:
+    description: CI gate - fail when any check with this impact or higher fails (critical, high, medium or low).
+    required: false
+    default: ""
+  max-pages:
+    description: Maximum pages to audit when command=crawl (1-200).
+    required: false
+    default: "10"
+  depth:
+    description: Maximum link depth from the start URL when command=crawl (0-10).
+    required: false
+    default: "2"
+  proxy-url:
+    description: Optional self-hosted ShopGrade backend URL used for fetching through /api/fetch-store.
+    required: false
+    default: ""
+  timeout:
+    description: Network timeout in seconds for direct fetches (1-120).
+    required: false
+    default: "15"
+  upload-artifact:
+    description: Upload the generated report as a workflow artifact.
+    required: false
+    default: "true"
+  artifact-name:
+    description: Name for the uploaded report artifact.
+    required: false
+    default: shopgrade-report
+  artifact-retention-days:
+    description: Retention period in days for the uploaded artifact.
+    required: false
+    default: "14"
+  cli-version:
+    description: Optional published shopgrade version to run with npx instead of building the CLI from this repository.
+    required: false
+    default: ""
+
+outputs:
+  exit-code:
+    description: CLI exit code - 0 passed, 1 usage/network error, 2 CI gate failed.
+    value: ${{ steps.audit.outputs.exit-code }}
+  report-path:
+    description: Absolute path to the generated report file.
+    value: ${{ steps.audit.outputs.report-path }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set up pnpm
+      if: ${{ inputs.cli-version == '' }}
+      uses: pnpm/action-setup@v4
+      with:
+        version: 12.3.4
+
+    - name: Set up Node.js
+      if: ${{ inputs.cli-version == '' }}
+      uses: actions/setup-node@v4
+      with:
+        node-version: 22
+
+    - name: Build ShopGrade CLI
+      if: ${{ inputs.cli-version == '' }}
+      shell: bash
+      run: |
+        set -euo pipefail
+        repo_root="$(cd "$GITHUB_ACTION_PATH/../../.." && pwd)"
+        if [ ! -f "$repo_root/packages/cli/dist/cli.js" ] || [ ! -f "$repo_root/packages/cli/dist/index.js" ]; then
+          cd "$repo_root"
+          pnpm install --frozen-lockfile
+          pnpm --filter @shopgrade/core build
+          pnpm --filter shopgrade build
+        fi
+        echo "SHOPGRADE_CLI=$repo_root/packages/cli/dist/cli.js" >> "$GITHUB_ENV"
+
+    - name: Run ShopGrade
+      id: audit
+      shell: bash
+      env:
+        INPUT_TARGET: ${{ inputs.target }}
+        INPUT_COMMAND: ${{ inputs.command }}
+        INPUT_FORMAT: ${{ inputs.format }}
+        INPUT_OUTPUT: ${{ inputs.output }}
+        INPUT_MIN_SCORE: ${{ inputs.min-score }}
+        INPUT_MAX_SKIP_RATIO: ${{ inputs.max-skip-ratio }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_MAX_PAGES: ${{ inputs.max-pages }}
+        INPUT_DEPTH: ${{ inputs.depth }}
+        INPUT_PROXY_URL: ${{ inputs.proxy-url }}
+        INPUT_TIMEOUT: ${{ inputs.timeout }}
+        INPUT_CLI_VERSION: ${{ inputs.cli-version }}
+      run: |
+        set -euo pipefail
+        cd "$GITHUB_WORKSPACE"
+
+        format="${INPUT_FORMAT:-sarif}"
+        case "$format" in
+          sarif) default_output="shopgrade.sarif" ;;
+          junit) default_output="shopgrade-junit.xml" ;;
+          json) default_output="shopgrade.json" ;;
+          markdown|md) default_output="shopgrade.md" ;;
+          *) default_output="shopgrade.txt" ;;
+        esac
+        output="${INPUT_OUTPUT:-$default_output}"
+        case "$output" in
+          /*) report_path="$output" ;;
+          *) report_path="$GITHUB_WORKSPACE/$output" ;;
+        esac
+        echo "report-path=$report_path" >> "$GITHUB_OUTPUT"
+
+        args=("${INPUT_COMMAND:-audit}" "$INPUT_TARGET" "--format" "$format" "-o" "$output" "--no-color")
+        case "${INPUT_COMMAND:-audit}" in
+          crawl)
+            args+=("--max-pages" "${INPUT_MAX_PAGES:-10}" "--depth" "${INPUT_DEPTH:-2}")
+            ;;
+        esac
+        if [ -n "${INPUT_MIN_SCORE:-}" ]; then args+=("--min-score" "$INPUT_MIN_SCORE"); fi
+        if [ -n "${INPUT_MAX_SKIP_RATIO:-}" ]; then args+=("--max-skip-ratio" "$INPUT_MAX_SKIP_RATIO"); fi
+        if [ -n "${INPUT_FAIL_ON:-}" ]; then args+=("--fail-on" "$INPUT_FAIL_ON"); fi
+        if [ -n "${INPUT_PROXY_URL:-}" ]; then args+=("--proxy" "$INPUT_PROXY_URL"); fi
+        if [ -n "${INPUT_TIMEOUT:-}" ]; then args+=("--timeout" "$INPUT_TIMEOUT"); fi
+
+        set +e
+        if [ -n "${INPUT_CLI_VERSION:-}" ]; then
+          npx --yes "shopgrade@${INPUT_CLI_VERSION}" "${args[@]}" 2>&1 | tee "$RUNNER_TEMP/shopgrade.log"
+        else
+          "$SHOPGRADE_CLI" "${args[@]}" 2>&1 | tee "$RUNNER_TEMP/shopgrade.log"
+        fi
+        exit_code=${PIPESTATUS[0]}
+        set -e
+        echo "exit-code=$exit_code" >> "$GITHUB_OUTPUT"
+        {
+          echo "### ShopGrade storefront audit"
+          echo ""
+          echo '```text'
+          tail -n 60 "$RUNNER_TEMP/shopgrade.log" || true
+          echo '```'
+        } >> "$GITHUB_STEP_SUMMARY"
+        if [ "$exit_code" -ne 0 ] && [ "$exit_code" -ne 2 ]; then
+          echo "ShopGrade failed to produce a report (exit code $exit_code)." >&2
+          exit "$exit_code"
+        fi
+
+    - name: Upload ShopGrade report
+      if: ${{ inputs.upload-artifact == 'true' }}
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ inputs.artifact-name }}
+        path: ${{ steps.audit.outputs.report-path }}
+        if-no-files-found: error
+        retention-days: ${{ inputs.artifact-retention-days }}
+
+    - name: Enforce ShopGrade result
+      if: ${{ steps.audit.outputs.exit-code != '0' }}
+      shell: bash
+      env:
+        SHOPGRADE_EXIT_CODE: ${{ steps.audit.outputs.exit-code }}
+      run: |
+        echo "ShopGrade gate failed (exit code $SHOPGRADE_EXIT_CODE). See the report artifact for details." >&2
+        exit "$SHOPGRADE_EXIT_CODE"

@@ -50,11 +50,10 @@ test("URL audit via the backend proxy syncs to a workspace, supports white-label
   const shareInput = page.getByLabel("Share link");
   await expect(shareInput).toBeVisible();
   const shareUrl = await shareInput.inputValue();
-  expect(shareUrl).toContain("#/report/shared?share=shr_");
+  expect(shareUrl).toContain("/report/shared?share=shr_");
   expect(shareUrl).toContain(encodeURIComponent(BACKEND_URL));
 
-  const hashQuery = new URL(shareUrl).hash.split("?")[1] ?? "";
-  const shareToken = new URLSearchParams(hashQuery).get("share");
+  const shareToken = new URL(shareUrl).searchParams.get("share");
   expect(shareToken).toMatch(/^shr_/);
 
   const tokenResponse = await context.request.get(`${BACKEND_URL}/api/reports/${shareToken}`);
@@ -84,7 +83,7 @@ test("URL audit via the backend proxy syncs to a workspace, supports white-label
   await expect(viewerPage.getByText("Fix the hero LCP before launch.")).toHaveCount(0);
   await viewerContext.close();
 
-  await page.goto(`/?backend=${encodeURIComponent(BACKEND_URL)}&nosw=1#/app`);
+  await page.goto(`/app?backend=${encodeURIComponent(BACKEND_URL)}&nosw=1`);
   await expect(page.getByLabel("Workspace name")).toHaveValue("E2E Agency Workspace");
   await expect(page.getByLabel("White-label name")).toHaveValue("Northwind Agency");
   await expect(page.getByText("1 / 1000", { exact: true })).toBeVisible();

@@ -1,12 +1,18 @@
 import type { AuditReport } from "@shopgrade/core";
-import type {
-  Annotation,
-  Repository,
-  ShareRecord,
-  StoredAudit,
-  UsageField,
-  UsageRecord,
-  Workspace,
+import {
+  DuplicateMemberError,
+  type Annotation,
+  type BillingEventClaim,
+  type BillingEventCompletion,
+  type BillingEventRecord,
+  type Repository,
+  type ShareRecord,
+  type StoredAudit,
+  type UsageField,
+  type UsageRecord,
+  type Workspace,
+  type WorkspaceApiKey,
+  type WorkspaceMember,
 } from "./repository";
 
 function clone<T>(value: T): T {
@@ -23,6 +29,9 @@ export class MemoryRepository implements Repository {
   private readonly shares = new Map<string, ShareRecord>();
   private readonly usage = new Map<string, UsageRecord>();
   private readonly annotations = new Map<string, Annotation>();
+  private readonly billingEvents = new Map<string, BillingEventRecord>();
+  private readonly members = new Map<string, WorkspaceMember>();
+  private readonly apiKeys = new Map<string, WorkspaceApiKey>();
 
   async init(): Promise<void> {
     return undefined;
@@ -190,6 +199,129 @@ export class MemoryRepository implements Repository {
 
   async deleteAnnotation(workspaceId: string, auditId: string, id: string): Promise<boolean> {
     return this.annotations.delete(this.annotationKey(workspaceId, auditId, id));
+  }
+
+  private billingEventKey(provider: string, eventId: string): string {
+    return `${provider}\u0000${eventId}`;
+  }
+
+  async claimBillingEvent(claim: BillingEventClaim): Promise<boolean> {
+    const key = this.billingEventKey(claim.provider, claim.eventId);
+    if (this.billingEvents.has(key)) return false;
+    this.billingEvents.set(key, {
+      provider: claim.provider,
+      eventId: claim.eventId,
+      eventType: claim.eventType,
+      workspaceId: null,
+      plan: null,
+      status: "processing",
+      receivedAt: claim.receivedAt,
+      processedAt: null,
+    });
+    return true;
+  }
+
+  async completeBillingEvent(
+    provider: string,
+    eventId: string,
+    completion: BillingEventCompletion,
+  ): Promise<BillingEventRecord | null> {
+    const key = this.billingEventKey(provider, eventId);
+    const existing = this.billingEvents.get(key);
+    if (!existing) return null;
+    const updated: BillingEventRecord = {
+      ...existing,
+      status: completion.status,
+      workspaceId: completion.workspaceId,
+      plan: completion.plan,
+      processedAt: completion.processedAt,
+    };
+    this.billingEvents.set(key, updated);
+    return clone(updated);
+  }
+
+  async releaseBillingEvent(provider: string, eventId: string): Promise<void> {
+    const key = this.billingEventKey(provider, eventId);
+    const existing = this.billingEvents.get(key);
+    if (existing?.status === "processing") this.billingEvents.delete(key);
+  }
+
+  async getBillingEvent(provider: string, eventId: string): Promise<BillingEventRecord | null> {
+    const record = this.billingEvents.get(this.billingEventKey(provider, eventId));
+    return record ? clone(record) : null;
+  }
+
+  private memberKey(workspaceId: string, id: string): string {
+    return `${workspaceId}\u0000${id}`;
+  }
+
+  async listMembers(workspaceId: string): Promise<WorkspaceMember[]> {
+    const rows: WorkspaceMember[] = [];
+    for (const member of this.members.values()) {
+      if (member.workspaceId === workspaceId) rows.push(clone(member));
+    }
+    rows.sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.id.localeCompare(b.id)));
+    return rows;
+  }
+
+  async createMember(member: WorkspaceMember): Promise<WorkspaceMember> {
+    const duplicate = await this.findMemberByEmail(member.workspaceId, member.email);
+    if (duplicate) throw new DuplicateMemberError(member.workspaceId, member.email);
+    const normalized = { ...member, email: member.email.toLowerCase() };
+    this.members.set(this.memberKey(member.workspaceId, member.id), clone(normalized));
+    return clone(normalized);
+  }
+
+  async getMember(workspaceId: string, id: string): Promise<WorkspaceMember | null> {
+    const member = this.members.get(this.memberKey(workspaceId, id));
+    return member ? clone(member) : null;
+  }
+
+  private async findMemberByEmail(workspaceId: string, email: string): Promise<WorkspaceMember | null> {
+    const needle = email.toLowerCase();
+    for (const member of this.members.values()) {
+      if (member.workspaceId === workspaceId && member.email.toLowerCase() === needle) return member;
+    }
+    return null;
+  }
+
+  async removeMember(workspaceId: string, id: string): Promise<boolean> {
+    return this.members.delete(this.memberKey(workspaceId, id));
+  }
+
+  async listApiKeys(workspaceId: string): Promise<WorkspaceApiKey[]> {
+    const rows: WorkspaceApiKey[] = [];
+    for (const apiKey of this.apiKeys.values()) {
+      if (apiKey.workspaceId === workspaceId) rows.push(clone(apiKey));
+    }
+    rows.sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : a.id.localeCompare(b.id)));
+    return rows;
+  }
+
+  async createApiKey(apiKey: WorkspaceApiKey): Promise<WorkspaceApiKey> {
+    this.apiKeys.set(apiKey.id, clone(apiKey));
+    return clone(apiKey);
+  }
+
+  async getApiKeyByHash(keyHash: string): Promise<WorkspaceApiKey | null> {
+    for (const apiKey of this.apiKeys.values()) {
+      if (apiKey.keyHash === keyHash) return clone(apiKey);
+    }
+    return null;
+  }
+
+  async revokeApiKey(workspaceId: string, id: string, revokedAt: string): Promise<WorkspaceApiKey | null> {
+    const existing = this.apiKeys.get(id);
+    if (!existing || existing.workspaceId !== workspaceId) return null;
+    const updated: WorkspaceApiKey = { ...existing, revokedAt: existing.revokedAt ?? revokedAt };
+    this.apiKeys.set(id, updated);
+    return clone(updated);
+  }
+
+  async touchApiKey(id: string, at: string): Promise<void> {
+    const existing = this.apiKeys.get(id);
+    if (!existing) return;
+    this.apiKeys.set(id, { ...existing, lastUsedAt: at });
   }
 
   seedReportForTests(workspaceId: string, report: AuditReport): StoredAudit {

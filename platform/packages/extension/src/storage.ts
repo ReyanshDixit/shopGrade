@@ -51,7 +51,7 @@ export interface MigrationResult {
 
 const VALID_MODES: readonly AuditMode[] = ["live", "snapshot", "extension", "cli", "web"];
 const VALID_GRADES: readonly Grade[] = ["A", "B", "C", "D", "F"];
-const VALID_CATEGORIES = ["performance", "seo", "shopify", "trust"];
+const VALID_CATEGORIES = ["performance", "seo", "content", "accessibility", "shopify", "trust"];
 const VALID_STATUS = ["pass", "warn", "fail", "skip"];
 
 export function reportStorageKey(id: string): string {

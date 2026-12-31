@@ -8,4 +8,5 @@ export * from "./audit";
 export * from "./ai-review";
 export * from "./checks";
 export * from "./report-format";
+export * from "./compare";
 export * from "./utils";

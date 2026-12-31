@@ -6,4 +6,4 @@ export const MOCK_STORE_URL = `http://127.0.0.1:${MOCK_STORE_PORT}`;
 export const BACKEND_URL = `http://127.0.0.1:${BACKEND_PORT}`;
 export const WEB_URL = `http://127.0.0.1:${WEB_PORT}`;
 
-export const APP_WITH_BACKEND = `/?backend=${encodeURIComponent(BACKEND_URL)}&nosw=1#/app`;
+export const APP_WITH_BACKEND = `/app?backend=${encodeURIComponent(BACKEND_URL)}&nosw=1`;

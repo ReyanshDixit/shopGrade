@@ -3,13 +3,19 @@ import { findAll, findOne, getAttributeValue, getText } from "domutils";
 import type { AnyNode, Element } from "domhandler";
 import { detectShopify } from "./shopify";
 import type {
+  AccessibilityInfo,
+  ContentInfo,
+  FormControlInfo,
+  HeadingInfo,
   ImageInfo,
   JsonLdSummary,
   LinkInfo,
+  PlaceholderLinkInfo,
   ProductSchemaInfo,
   ScriptInfo,
   StoreSnapshot,
   StylesheetInfo,
+  UnnamedControlInfo,
 } from "./types";
 import {
   collapseWhitespace,
@@ -98,6 +104,51 @@ function parseDimension(value: string | undefined): number | null {
 
 function relTokens(value: string | undefined): string[] {
   return (value ?? "").toLowerCase().split(/\s+/).filter(Boolean);
+}
+
+const GENERIC_LINK_TEXTS = new Set([
+  "click here",
+  "here",
+  "read more",
+  "learn more",
+  "more",
+  "this link",
+  "link",
+  "details",
+  "see more",
+  "view more",
+  "continue reading",
+  "find out more",
+]);
+
+function normalizeLinkText(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[^a-z\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** Text content including alt text from descendant images, used for accessible names. */
+function textWithAlt(element: Element): string {
+  const images = findAll((node) => node.name === "img", element.children);
+  const altText = images.map((image) => getAttributeValue(image, "alt") ?? "").join(" ");
+  return collapseWhitespace(`${getText(element)} ${altText}`);
+}
+
+function viewportBlocksZoom(viewport: string | null): boolean {
+  if (!viewport) return false;
+  for (const part of viewport.split(",")) {
+    const [rawKey, rawValue] = part.split("=").map((segment) => segment.trim());
+    if (!rawKey || rawValue === undefined) continue;
+    const key = rawKey.toLowerCase();
+    if (key === "user-scalable" && /^(?:no|0)$/i.test(rawValue)) return true;
+    if (key === "maximum-scale") {
+      const numeric = Number(rawValue);
+      if (Number.isFinite(numeric) && numeric < 2) return true;
+    }
+  }
+  return false;
 }
 
 function flattenJsonLd(node: unknown, types: Set<string>): Record<string, unknown>[] {
@@ -201,6 +252,9 @@ export function snapshotFromHtml(html: string, options: SnapshotOptions = {}): S
     description: metaContent((element) => propertyIs(element, "og:description")),
     image: metaContent((element) => propertyIs(element, "og:image")),
     type: metaContent((element) => propertyIs(element, "og:type")),
+    imageWidth: parseDimension(metaContent((element) => propertyIs(element, "og:image:width")) ?? undefined),
+    imageHeight: parseDimension(metaContent((element) => propertyIs(element, "og:image:height")) ?? undefined),
+    imageAlt: metaContent((element) => propertyIs(element, "og:image:alt")),
   };
   const twitterCard = metaContent((element) => nameIs(element, "twitter:card"));
 
@@ -265,29 +319,190 @@ export function snapshotFromHtml(html: string, options: SnapshotOptions = {}): S
     });
   }
 
+  const idMap = new Map<string, Element>();
+  for (const element of findAll(() => true, doc.children)) {
+    const id = getAttributeValue(element, "id");
+    if (id && !idMap.has(id)) idMap.set(id, element);
+  }
+  const ariaName = (element: Element): string => {
+    const ariaLabel = collapseWhitespace(getAttributeValue(element, "aria-label") ?? "");
+    if (ariaLabel) return ariaLabel;
+    const labelledBy = getAttributeValue(element, "aria-labelledby");
+    if (labelledBy) {
+      const text = collapseWhitespace(
+        labelledBy
+          .split(/\s+/)
+          .map((id) => {
+            const target = idMap.get(id);
+            return target ? textWithAlt(target) : "";
+          })
+          .join(" "),
+      );
+      if (text) return text;
+    }
+    return "";
+  };
+
+  const anchors = all("a");
   const links: LinkInfo[] = [];
-  for (const anchor of all("a")) {
+  const placeholderLinks: PlaceholderLinkInfo[] = [];
+  const genericLinks: PlaceholderLinkInfo[] = [];
+  for (const anchor of anchors) {
     const hrefRaw = getAttributeValue(anchor, "href");
-    if (!hrefRaw) continue;
+    if (hrefRaw === undefined) continue;
     const trimmed = hrefRaw.trim();
-    if (!trimmed || trimmed.startsWith("#") || /^(javascript|mailto|tel|sms|data):/i.test(trimmed)) continue;
+    const visibleLabel =
+      textWithAlt(anchor) ||
+      collapseWhitespace(getAttributeValue(anchor, "aria-label") ?? "") ||
+      collapseWhitespace(getAttributeValue(anchor, "title") ?? "");
+    if (trimmed === "" || trimmed === "#" || /^javascript:/i.test(trimmed)) {
+      placeholderLinks.push({
+        href: trimmed === "" ? "(empty)" : truncate(trimmed, 60),
+        text: truncate(visibleLabel, 80),
+      });
+      continue;
+    }
+    if (trimmed.startsWith("#") || /^(javascript|mailto|tel|sms|data):/i.test(trimmed)) continue;
     const href = resolveHref(trimmed, baseUrl);
     const parsed = parseUrlSafe(href);
     if (parsed && parsed.protocol !== "http:" && parsed.protocol !== "https:") continue;
     let internal = false;
     if (siteHost && parsed) internal = normalizeHost(parsed.hostname) === normalizeHost(siteHost);
     else if (!siteHost) internal = trimmed.startsWith("/") && !trimmed.startsWith("//");
-    const label =
-      collapseWhitespace(getText(anchor)) ||
-      collapseWhitespace(getAttributeValue(anchor, "aria-label") ?? "") ||
-      collapseWhitespace(getAttributeValue(anchor, "title") ?? "");
+    const targetRaw = getAttributeValue(anchor, "target");
     links.push({
       href,
-      text: truncate(label, 120),
+      text: truncate(visibleLabel, 120),
       rel: getAttributeValue(anchor, "rel") ?? null,
+      target: targetRaw ? targetRaw.trim().toLowerCase() || null : null,
       internal,
     });
+    const normalized = normalizeLinkText(visibleLabel);
+    if (normalized && GENERIC_LINK_TEXTS.has(normalized)) {
+      genericLinks.push({ href: truncate(href, 100), text: truncate(visibleLabel, 80) });
+    }
   }
+
+  const labelForMap = new Map<string, string>();
+  for (const label of all("label")) {
+    const htmlFor = getAttributeValue(label, "for");
+    if (!htmlFor) continue;
+    const text = textWithAlt(label);
+    if (!text) continue;
+    const existing = labelForMap.get(htmlFor);
+    labelForMap.set(htmlFor, existing ? `${existing} ${text}` : text);
+  }
+  const ancestorLabelText = (element: Element): string => {
+    let current: AnyNode | null = element.parent;
+    while (current) {
+      if (current.type === "tag" && (current as Element).name === "label") return textWithAlt(current as Element);
+      current = current.parent;
+    }
+    return "";
+  };
+
+  const formControls: FormControlInfo[] = [];
+  const controlElements = findAll(
+    (element) => element.name === "input" || element.name === "select" || element.name === "textarea",
+    doc.children,
+  );
+  for (const control of controlElements) {
+    const type = control.name === "input" ? (getAttributeValue(control, "type") ?? "text").toLowerCase() : null;
+    if (type === "hidden") continue;
+    if (getAttributeValue(control, "disabled") !== undefined) continue;
+    const id = getAttributeValue(control, "id") ?? null;
+    const name = getAttributeValue(control, "name") ?? null;
+    let label = ariaName(control);
+    if (!label && id) label = labelForMap.get(id) ?? "";
+    if (!label) label = ancestorLabelText(control);
+    if (!label) label = collapseWhitespace(getAttributeValue(control, "title") ?? "");
+    if (!label && control.name === "input" && (type === "submit" || type === "button" || type === "reset")) {
+      label = collapseWhitespace(getAttributeValue(control, "value") ?? "");
+    }
+    if (!label && control.name === "input" && type === "image") {
+      label = collapseWhitespace(getAttributeValue(control, "alt") ?? "");
+    }
+    formControls.push({ tag: control.name, type, id, name, hasLabel: label.length > 0 });
+  }
+
+  const headingElements = findAll((element) => /^h[1-6]$/.test(element.name), doc.children);
+  const headings: HeadingInfo[] = [];
+  for (const heading of headingElements) {
+    headings.push({ level: Number(heading.name.slice(1)), text: collapseWhitespace(getText(heading)) });
+  }
+
+  const hasMainLandmark = findAll(
+    (element) =>
+      element.name === "main" ||
+      (getAttributeValue(element, "role") ?? "")
+        .toLowerCase()
+        .split(/\s+/)
+        .includes("main"),
+    doc.children,
+  ).length > 0;
+
+  const hasSkipLink = anchors.some((anchor) => {
+    const href = (getAttributeValue(anchor, "href") ?? "").trim();
+    if (!href.startsWith("#") || href.length < 2) return false;
+    const text = textWithAlt(anchor);
+    const signal = `${text} ${getAttributeValue(anchor, "class") ?? ""} ${getAttributeValue(anchor, "id") ?? ""}`;
+    return /skip[-_\s]*(?:to[-_\s]*)?(?:main|content|navigation|nav)/i.test(signal) || /^skip\b/i.test(text);
+  });
+
+  let positiveTabindexCount = 0;
+  for (const element of findAll(() => true, doc.children)) {
+    const tabindex = getAttributeValue(element, "tabindex");
+    if (tabindex === undefined) continue;
+    const numeric = Number(tabindex.trim());
+    if (Number.isFinite(numeric) && numeric > 0) positiveTabindexCount += 1;
+  }
+
+  const isFocusable = (element: Element): boolean => {
+    const tag = element.name;
+    if (tag === "a" && getAttributeValue(element, "href") !== undefined) return true;
+    if (tag === "button" || tag === "select" || tag === "textarea") return true;
+    if (tag === "input" && (getAttributeValue(element, "type") ?? "").toLowerCase() !== "hidden") return true;
+    if ((getAttributeValue(element, "contenteditable") ?? "").toLowerCase() === "true") return true;
+    const tabindex = getAttributeValue(element, "tabindex");
+    if (tabindex !== undefined) {
+      const numeric = Number(tabindex.trim());
+      if (Number.isFinite(numeric) && numeric >= 0) return true;
+    }
+    return false;
+  };
+  const ariaHiddenFocusable = new Set<Element>();
+  for (const hidden of findAll((element) => (getAttributeValue(element, "aria-hidden") ?? "").toLowerCase() === "true", doc.children)) {
+    if (isFocusable(hidden)) ariaHiddenFocusable.add(hidden);
+    for (const descendant of findAll(isFocusable, hidden.children)) ariaHiddenFocusable.add(descendant);
+  }
+
+  const unnamedControls: UnnamedControlInfo[] = [];
+  for (const anchor of anchors) {
+    const hrefRaw = getAttributeValue(anchor, "href");
+    if (hrefRaw === undefined) continue;
+    const trimmed = hrefRaw.trim();
+    if (!trimmed || trimmed === "#" || /^javascript:/i.test(trimmed)) continue;
+    const name = ariaName(anchor) || textWithAlt(anchor) || collapseWhitespace(getAttributeValue(anchor, "title") ?? "");
+    if (!name) {
+      unnamedControls.push({ tag: "a", description: truncate(resolveHref(trimmed, baseUrl), 100) });
+    }
+  }
+  for (const button of all("button")) {
+    const name = ariaName(button) || textWithAlt(button) || collapseWhitespace(getAttributeValue(button, "title") ?? "");
+    if (!name) unnamedControls.push({ tag: "button", description: "button" });
+  }
+
+  const accessibility: AccessibilityInfo = {
+    headings,
+    formControls,
+    hasMainLandmark,
+    hasSkipLink,
+    positiveTabindexCount,
+    ariaHiddenFocusableCount: ariaHiddenFocusable.size,
+    unnamedControls,
+    viewportBlocksZoom: viewportBlocksZoom(viewport),
+  };
+  const content: ContentInfo = { placeholderLinks, genericLinks };
 
   const scripts: ScriptInfo[] = [];
   const inlineParts: string[] = [];
@@ -416,6 +631,8 @@ export function snapshotFromHtml(html: string, options: SnapshotOptions = {}): S
     og,
     twitterCard,
     hasFavicon,
+    accessibility,
+    content,
     shopify,
     httpHeaders,
   };

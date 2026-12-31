@@ -6,7 +6,7 @@ const root = fileURLToPath(new URL(".", import.meta.url));
 
 export default defineConfig({
   root,
-  base: "./",
+  base: "/",
   // Read VITE_* build defaults from the repository-level .env as well.
   envDir: fileURLToPath(new URL("../..", import.meta.url)),
   plugins: [react()],

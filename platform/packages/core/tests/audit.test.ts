@@ -30,7 +30,7 @@ describe("runAudit", () => {
     expect(report.mode).toBe("live");
     expect(report.url).toBe(GOOD_URL);
     expect(report.host).toBe("northwind.example");
-    expect(report.checks).toHaveLength(28);
+    expect(report.checks).toHaveLength(40);
     expect(report.score.grade).toBe("A");
     expect(report.score.overall).toBeGreaterThanOrEqual(90);
     expect(report.score.confidence).toBe(1);
@@ -142,7 +142,7 @@ describe("runAudit", () => {
     expect(markdown).toContain("**Fix:**");
     const parsed = JSON.parse(renderJsonReport(report)) as typeof report;
     expect(parsed.id).toBe(report.id);
-    expect(parsed.checks).toHaveLength(28);
+    expect(parsed.checks).toHaveLength(40);
     const sorted = sortChecksForAction(report.checks);
     expect(sorted[0]?.status).toBe("fail");
     expect(sorted.at(-1)?.status).toBe("pass");

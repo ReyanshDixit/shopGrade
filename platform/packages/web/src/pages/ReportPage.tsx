@@ -104,14 +104,14 @@ function ReportFrame({ children }: { children: ReactNode }): ReactNode {
     <div className="sg-scope web-page web-report-page">
       <header className="web-appbar">
         <div className="web-appbar__inner">
-          <a href="#/" className="web-nav__brand" aria-label="ShopGrade home">
+          <a href="/" className="web-nav__brand" aria-label="ShopGrade home">
             <Logo />
           </a>
           <div className="web-appbar__right">
-            <a className={buttonClassName({ variant: "ghost", size: "sm" })} href="#/app">
+            <a className={buttonClassName({ variant: "ghost", size: "sm" })} href="/app">
               Audit workspace
             </a>
-            <a className={buttonClassName({ variant: "secondary", size: "sm" })} href="#/app?sample=1">
+            <a className={buttonClassName({ variant: "secondary", size: "sm" })} href="/app?sample=1">
               Run sample audit
             </a>
           </div>
@@ -243,7 +243,7 @@ export function ReportPage({ id, query, backendBase }: ReportPageProps): ReactNo
     (token: string): string => {
       const params = new URLSearchParams({ share: token });
       if (backendBase) params.set("backend", backendBase);
-      return `${window.location.origin}${window.location.pathname}#/report/shared?${params.toString()}`;
+      return `${window.location.origin}/report/shared?${params.toString()}`;
     },
     [backendBase],
   );
@@ -537,10 +537,10 @@ export function ReportPage({ id, query, backendBase }: ReportPageProps): ReactNo
             {loadError ?? "The report could not be loaded."}
           </Callout>
           <div className="web-report-error-actions">
-            <a className={buttonClassName({ variant: "primary", size: "md" })} href="#/app">
+            <a className={buttonClassName({ variant: "primary", size: "md" })} href="/app">
               Back to audit workspace
             </a>
-            <a className={buttonClassName({ variant: "secondary", size: "md" })} href="#/">
+            <a className={buttonClassName({ variant: "secondary", size: "md" })} href="/">
               Go to home
             </a>
           </div>
@@ -687,11 +687,11 @@ export function ReportPage({ id, query, backendBase }: ReportPageProps): ReactNo
     <div className="sg-scope web-page web-report-page">
       <header className="web-appbar web-no-print">
         <div className="web-appbar__inner">
-          <a href="#/" className="web-nav__brand" aria-label="ShopGrade home">
+          <a href="/" className="web-nav__brand" aria-label="ShopGrade home">
             <Logo />
           </a>
           <div className="web-appbar__right">
-            <a className={buttonClassName({ variant: "ghost", size: "sm" })} href="#/app">
+            <a className={buttonClassName({ variant: "ghost", size: "sm" })} href="/app">
               Back to app
             </a>
             <Badge tone={isSharedView ? "brand" : "lime"} dot>
@@ -704,7 +704,7 @@ export function ReportPage({ id, query, backendBase }: ReportPageProps): ReactNo
       <main className="web-container web-report-container">
         <div className="web-report-toolbar web-no-print">
           <div className="web-report-toolbar__left">
-            <a className={buttonClassName({ variant: "ghost", size: "sm" })} href="#/app">
+            <a className={buttonClassName({ variant: "ghost", size: "sm" })} href="/app">
               ← Audit workspace
             </a>
             {localSaved ? <Badge tone="neutral">Local copy saved</Badge> : null}
@@ -767,7 +767,7 @@ export function ReportPage({ id, query, backendBase }: ReportPageProps): ReactNo
                 <Callout tone="info" title="Annotations stay private">
                   Team annotations are visible inside the workspace only. This link returns the report and optional white-label name.
                 </Callout>
-                <a className={buttonClassName({ variant: "accent", size: "md", block: true })} href="#/app">
+                <a className={buttonClassName({ variant: "accent", size: "md", block: true })} href="/app">
                   Run your own storefront audit
                 </a>
               </Card>
@@ -783,7 +783,7 @@ export function ReportPage({ id, query, backendBase }: ReportPageProps): ReactNo
                       create share links.
                     </Callout>
                     <div className="web-side-actions">
-                      <a className={buttonClassName({ variant: "secondary", size: "sm", block: true })} href="#/app?panel=workspace">
+                      <a className={buttonClassName({ variant: "secondary", size: "sm", block: true })} href="/app?panel=workspace">
                         Connect a backend
                       </a>
                     </div>
@@ -1002,13 +1002,13 @@ export function ReportPage({ id, query, backendBase }: ReportPageProps): ReactNo
 
             <Card tone="tint" title="About this score">
               <p className="web-side-text">
-                ShopGrade weights performance 35%, SEO 30%, Shopify hygiene 20% and trust 15%. Skipped checks are excluded and the weights
+                ShopGrade weights performance 25%, SEO 20%, content and links 15%, accessibility 15%, Shopify hygiene 15% and trust 10%. Skipped checks are excluded and the weights
                 are renormalized, so a snapshot without field metrics is not penalized for missing data. Confidence shows how much check
                 weight was actually evaluated.
               </p>
               <div className="web-privacy-links">
-                <a href="#/privacy">Privacy policy</a>
-                <a href="#/terms">Terms of service</a>
+                <a href="/privacy">Privacy policy</a>
+                <a href="/terms">Terms of service</a>
               </div>
             </Card>
           </aside>

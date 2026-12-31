@@ -10,7 +10,7 @@
   "scripts": {
     "build": "turbo run build",
     "typecheck": "tsc -b tsconfig.json && pnpm --filter @shopgrade/e2e typecheck",
-    "test": "turbo run test",
+    "test": "turbo run test --filter=!@shopgrade/e2e",
     "lint": "eslint .",
     "dev": "turbo run dev --parallel",
     "e2e": "pnpm --filter @shopgrade/e2e test",

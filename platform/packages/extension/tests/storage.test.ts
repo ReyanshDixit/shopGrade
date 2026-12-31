@@ -246,7 +246,7 @@ describe("legacy storage migration", () => {
     expect(stored).not.toBeNull();
     expect(stored?.schemaVersion).toBe(1);
     expect(stored?.engineVersion).toBe("legacy");
-    expect(stored?.checks.length).toBe(28);
+    expect(stored?.checks.length).toBe(40);
     expect(stored?.url).toBe("https://shop.example/products/tote");
     expect(area.data.has(reportStorageKey("aud_full_legacy"))).toBe(true);
     expect(JSON.stringify(area.data.get(reportStorageKey("aud_full_legacy")))).not.toContain("secret");

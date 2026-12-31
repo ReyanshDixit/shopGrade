@@ -13,13 +13,13 @@ One audit engine ships in four surfaces: a browser extension for Chrome and Fire
 
 | Surface | Where | What it does |
 | --- | --- | --- |
-| Extension | `packages/extension` | Manifest V3 extension for Chrome (`dist/chrome`) and Firefox (`dist/firefox`). Audits the active storefront tab with live performance probes, saves a local history of up to 50 audits, and migrates legacy v1 storage in place. |
-| Web app + PWA | `packages/web` | Landing page, audit workspace, report view, legal pages and installable PWA shell. Runs sample, HTML snapshot and live URL audits, keeps local history in IndexedDB, and optionally syncs to a backend workspace. |
-| CLI | `packages/cli` | `shopgrade audit <url \| file \| ->` with human, JSON and Markdown output plus CI gates (`--min-score`, `--max-skip-ratio`, `--fail-on`). |
-| Backend | `packages/backend` | Fastify + tRPC API for the URL proxy, workspaces, synced reports, annotations, expiring share links, AI review proxy, usage plans, billing webhooks and OpenTelemetry metrics. Uses Postgres or an in-memory repository. |
-| Core engine | `packages/core` | Framework-agnostic parser, 28 checks, weighted scoring, URL redaction, DOM mutation tracking, AI prompt payload builder and report formatters. |
+| Extension | `packages/extension` | Manifest V3 extension for Chrome (`dist/chrome`) and Firefox (`dist/firefox`), packaged as store-ready zips. Audits the active storefront tab with live performance probes and the shared 40-check engine, saves a local history of up to 50 audits, and migrates legacy v1 storage in place. |
+| Web app + PWA | `packages/web` | Landing page, audit workspace, report view, audit comparison page, legal pages and installable PWA shell. Runs sample, HTML snapshot and live URL audits, keeps local history in IndexedDB, optionally syncs to a backend workspace, and compares two local audits. Clean History API routes with legacy `#/` bookmarks redirected. |
+| CLI | `packages/cli` | `shopgrade audit <url \| file \| ->`, `crawl <url>` and `compare <before> <after>` with human, JSON, Markdown, SARIF and JUnit output plus CI gates (`--min-score`, `--max-skip-ratio`, `--fail-on`, `--fail-on-regression`). Ships a composite GitHub Action. |
+| Backend | `packages/backend` | Fastify + tRPC API for the URL proxy, workspaces, synced reports, annotations, members and roles, scoped hashed API keys, expiring share links, AI review proxy, usage plans, idempotent billing webhooks, in-memory rate limits and OpenTelemetry metrics. Uses Postgres (versioned migrations) or an in-memory repository. |
+| Core engine | `packages/core` | Framework-agnostic parser, 40 checks, weighted scoring, audit comparison, URL redaction, DOM mutation tracking, AI prompt payload builder and report formatters. |
 | UI kit | `packages/ui` | React components and design tokens (ivory, forest, moss, lime; borderless controls; 28px card radius; no italics) with Storybook stories. |
-| E2E | `e2e` | Playwright tests that drive the built web app, backend and a mock storefront end to end. |
+| E2E | `e2e` | Playwright tests that drive the built web app, backend and a mock storefront end to end, including legacy URL redirects and audit comparison. |
 
 ## Quick start
 
@@ -51,22 +51,24 @@ pnpm --filter @shopgrade/web preview
 | `pnpm typecheck` | Composite TypeScript build plus the E2E project typecheck. |
 | `pnpm lint` | ESLint across the monorepo. |
 | `pnpm test` | Vitest unit tests across core, backend, CLI and extension. |
-| `pnpm e2e` | Build artifacts must exist first (`pnpm build`). Playwright starts the mock store, backend and built web preview, then runs three end-to-end flows. |
+| `pnpm e2e` | Build artifacts must exist first (`pnpm build`). Playwright starts the mock store, backend and built web preview, then runs four end-to-end flows. |
 | `pnpm storybook` | UI kit Storybook on port 6006. |
 | `pnpm build:storybook` | Static Storybook build. |
 | `pnpm --filter @shopgrade/extension test` | Storage migration and manifest tests. |
-| `node packages/cli/dist/cli.js audit https://store.example` | Run the built CLI (after `pnpm build`). |
+| `node packages/cli/dist/cli.js audit https://store.example` | Run the built CLI (after `pnpm build`). See [docs/CLI.md](docs/CLI.md) for `crawl`, `compare` and SARIF/JUnit output. |
 
 ## Audit engine
 
-The engine parses an HTML snapshot into a `StoreSnapshot`, optionally merges live browser probe metrics (LCP, CLS, long tasks, resource timing via the extension or web app), runs 28 checks, and produces a versioned `AuditReport` (schema version 1, engine 1.0.0, scoring version 2026.1).
+The engine parses an HTML snapshot into a `StoreSnapshot`, optionally merges live browser probe metrics (LCP, CLS, long tasks, resource timing via the extension or web app), runs 40 checks, and produces a versioned `AuditReport` (schema version 1, engine 1.1.0, scoring version 2026.2). `compareReports` in `@shopgrade/core` diffs two reports by overall score, category score and per-check status for both the web app and CLI.
 
 | Category | Weight | Checks |
 | --- | --- | --- |
-| Performance | 35% | LCP, CLS, TBT, page transfer weight, request count, render-blocking resources, image delivery, third-party budget |
-| SEO and content | 30% | Page title, meta description, single H1, canonical URL, search indexability, JSON-LD structured data (Product schema validity), social share preview, image alt coverage, internal crawl links, document language |
-| Shopify hygiene | 20% | Shopify platform detection, theme identification, installed app budget, Shopify CDN preconnect, store and product schema completeness |
-| Trust and privacy | 15% | HTTPS delivery, mixed content, consent management signal, advertising and analytics tracker budget, privacy and terms links |
+| Performance | 25% | LCP, CLS, TBT, page transfer weight, request count, render-blocking resources, image delivery, third-party budget |
+| SEO | 20% | Page title, meta description, single H1, canonical URL, search indexability, JSON-LD structured data (Product schema validity), social share preview, image alt coverage, internal crawl links, document language |
+| Content & links | 15% | Link destinations, descriptive link text, external and rel link hygiene, structured data coverage, social share image quality |
+| Accessibility | 15% | Page language, meaningful image alt text, form control labels, heading hierarchy, landmarks and skip link, focus and ARIA basics, pinch zoom not blocked |
+| Shopify hygiene | 15% | Shopify platform detection, theme identification, installed app budget, Shopify CDN preconnect, store and product schema completeness |
+| Trust & privacy | 10% | HTTPS delivery, mixed content, consent management signal, advertising and analytics tracker budget, privacy and terms links |
 
 Each check returns `pass`, `warn`, `fail` or `skip`, a 0-100 score, impact, evidence and a recommendation. Skipped checks are removed from the weighted denominator, and the report exposes `confidence` as the share of check weight that produced a real score. Grades: A >= 90, B >= 80, C >= 65, D >= 50, F below 50. Category scores below 85 warn and below 65 fail.
 
@@ -90,7 +92,7 @@ Plan limits live in `packages/backend/src/plans.ts` and are enforced per workspa
 | Pro | $19 | 100 | 100 | 3 | 90 days | No |
 | Agency | $79 | 1,000 | 500 | 15 | 365 days | Yes |
 
-`BILLING_PROVIDER=mock` is the default for development and evaluation: checkout returns a local URL and `/api/billing/mock-upgrade` changes the plan without payment. `BILLING_PROVIDER=stripe` enables real Checkout Sessions, the Billing Portal and signed webhooks (`checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`).
+`BILLING_PROVIDER=mock` is the default for development and evaluation: checkout returns a local URL and `/api/billing/mock-upgrade` changes the plan without payment. `BILLING_PROVIDER=stripe` enables real Checkout Sessions, the Billing Portal and signed webhooks (`checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`); replayed events are deduplicated by Stripe event id. Workspace members have roles (`owner`, `admin`, `member`) capped by the plan seat limit, and optional workspace-scoped API keys (`x-api-key`, hashed at rest, scoped `read`/`write`/`billing`/`admin`) can restrict access.
 
 ## Repository layout
 
@@ -119,7 +121,8 @@ Copy `.env.example` to `.env` and set only what you need. All variables are opti
 | `DATABASE_URL` | unset | Postgres connection string. When unset the backend uses an in-memory repository. |
 | `ALLOW_PRIVATE_PROXY` | `false` | Local/E2E only. Never enable in public production. |
 | `AI_PROVIDER`, `AI_ENDPOINT`, `AI_MODEL`, `AI_API_KEY`, `AI_TIMEOUT_MS` | disabled | Ollama or OpenAI-compatible endpoint for `ai.review`. |
-| `BILLING_PROVIDER` and `STRIPE_*` | `mock` | Stripe secret, webhook secret, price ids and redirect URLs. |
+| `BILLING_PROVIDER`, `STRIPE_*`, `BILLING_SUCCESS_URL`, `BILLING_CANCEL_URL` | `mock` | Stripe secret, webhook secret, price ids and clean `/app?billing=...` redirect URLs. |
+| `RATE_LIMIT_ENABLED`, `RATE_LIMIT_WINDOW_MS`, `RATE_LIMIT_TRPC_MAX`, `RATE_LIMIT_FETCH_STORE_MAX`, `RATE_LIMIT_WEBHOOK_MAX` | `true`, `60000`, `300`, `30`, `120` | In-memory per-process sliding-window limits for `/trpc`, `/api/fetch-store` and `/api/billing/webhook`. |
 | `OTEL_*` | no-op | OTLP HTTP endpoint for traces and metrics. |
 | `VITE_BACKEND_URL` | `http://localhost:4318` | Web app build-time backend default; `?backend=` overrides at runtime. |
 

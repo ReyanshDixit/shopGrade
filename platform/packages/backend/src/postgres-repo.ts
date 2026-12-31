@@ -1,14 +1,25 @@
 import pg from "pg";
 import type { Pool as PgPool, QueryResultRow } from "pg";
 import type { AuditReport } from "@shopgrade/core";
-import type {
-  Annotation,
-  Repository,
-  ShareRecord,
-  StoredAudit,
-  UsageField,
-  UsageRecord,
-  Workspace,
+import { runMigrations } from "./migrations";
+import {
+  DuplicateMemberError,
+  API_KEY_SCOPES,
+  type Annotation,
+  type ApiKeyScope,
+  type BillingEventClaim,
+  type BillingEventCompletion,
+  type BillingEventRecord,
+  type BillingEventStatus,
+  type MemberRole,
+  type Repository,
+  type ShareRecord,
+  type StoredAudit,
+  type UsageField,
+  type UsageRecord,
+  type Workspace,
+  type WorkspaceApiKey,
+  type WorkspaceMember,
 } from "./repository";
 import type { PlanId } from "./plans";
 
@@ -77,6 +88,39 @@ interface AnnotationRow extends QueryResultRow {
   created_at: Date | string;
 }
 
+interface BillingEventRow extends QueryResultRow {
+  provider: string;
+  event_id: string;
+  event_type: string;
+  workspace_id: string | null;
+  plan: string | null;
+  status: string;
+  received_at: Date | string;
+  processed_at: Date | string | null;
+}
+
+interface MemberRow extends QueryResultRow {
+  id: string;
+  workspace_id: string;
+  email: string;
+  name: string | null;
+  role: string;
+  created_at: Date | string;
+}
+
+interface ApiKeyRow extends QueryResultRow {
+  id: string;
+  workspace_id: string;
+  name: string;
+  prefix: string;
+  key_hash: string;
+  scopes: string[] | null;
+  created_by: string | null;
+  created_at: Date | string;
+  last_used_at: Date | string | null;
+  revoked_at: Date | string | null;
+}
+
 function mapWorkspace(row: WorkspaceRow): Workspace {
   const plan: PlanId = row.plan === "pro" || row.plan === "agency" ? row.plan : "free";
   return {
@@ -137,67 +181,59 @@ function mapAnnotation(row: AnnotationRow): Annotation {
   };
 }
 
-const SCHEMA = `
-CREATE TABLE IF NOT EXISTS sg_workspaces (
-  id TEXT PRIMARY KEY,
-  name TEXT NOT NULL,
-  plan TEXT NOT NULL DEFAULT 'free',
-  billing_customer_id TEXT,
-  stripe_subscription_id TEXT,
-  white_label_name TEXT,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS sg_workspaces_customer_idx ON sg_workspaces (billing_customer_id);
+function mapBillingEvent(row: BillingEventRow): BillingEventRecord {
+  const status: BillingEventStatus =
+    row.status === "processed" || row.status === "ignored" ? row.status : "processing";
+  return {
+    provider: row.provider,
+    eventId: row.event_id,
+    eventType: row.event_type,
+    workspaceId: row.workspace_id,
+    plan: row.plan,
+    status,
+    receivedAt: iso(row.received_at),
+    processedAt: isoOrNull(row.processed_at),
+  };
+}
 
-CREATE TABLE IF NOT EXISTS sg_audits (
-  workspace_id TEXT NOT NULL,
-  id TEXT NOT NULL,
-  report JSONB NOT NULL,
-  label TEXT,
-  share_token TEXT,
-  shared_at TIMESTAMPTZ,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  PRIMARY KEY (workspace_id, id)
-);
-CREATE INDEX IF NOT EXISTS sg_audits_workspace_updated_idx ON sg_audits (workspace_id, updated_at DESC);
+function mapRole(value: string): MemberRole {
+  return value === "owner" || value === "admin" ? value : "member";
+}
 
-CREATE TABLE IF NOT EXISTS sg_shares (
-  token TEXT PRIMARY KEY,
-  audit_id TEXT NOT NULL,
-  workspace_id TEXT NOT NULL,
-  report JSONB NOT NULL,
-  white_label_name TEXT,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  expires_at TIMESTAMPTZ
-);
-CREATE INDEX IF NOT EXISTS sg_shares_workspace_audit_idx ON sg_shares (workspace_id, audit_id);
+function mapMember(row: MemberRow): WorkspaceMember {
+  return {
+    id: row.id,
+    workspaceId: row.workspace_id,
+    email: row.email,
+    name: row.name,
+    role: mapRole(row.role),
+    createdAt: iso(row.created_at),
+  };
+}
 
-CREATE TABLE IF NOT EXISTS sg_usage (
-  workspace_id TEXT NOT NULL,
-  period TEXT NOT NULL,
-  audits INTEGER NOT NULL DEFAULT 0,
-  ai_reviews INTEGER NOT NULL DEFAULT 0,
-  PRIMARY KEY (workspace_id, period)
-);
-
-CREATE TABLE IF NOT EXISTS sg_annotations (
-  id TEXT PRIMARY KEY,
-  workspace_id TEXT NOT NULL,
-  audit_id TEXT NOT NULL,
-  check_id TEXT,
-  author TEXT NOT NULL,
-  body TEXT NOT NULL,
-  resolved BOOLEAN NOT NULL DEFAULT false,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS sg_annotations_workspace_audit_idx ON sg_annotations (workspace_id, audit_id, created_at);
-`;
+function mapApiKey(row: ApiKeyRow): WorkspaceApiKey {
+  const scopes = Array.isArray(row.scopes)
+    ? row.scopes.filter((scope): scope is ApiKeyScope => (API_KEY_SCOPES as readonly string[]).includes(scope))
+    : [];
+  return {
+    id: row.id,
+    workspaceId: row.workspace_id,
+    name: row.name,
+    prefix: row.prefix,
+    keyHash: row.key_hash,
+    scopes,
+    createdBy: row.created_by,
+    createdAt: iso(row.created_at),
+    lastUsedAt: isoOrNull(row.last_used_at),
+    revokedAt: isoOrNull(row.revoked_at),
+  };
+}
 
 /**
- * Postgres repository. Call init() once at boot: it is idempotent and creates
- * the small sg_* schema when missing. Suitable for Docker Compose, Railway,
- * Render or any managed Postgres.
+ * Postgres repository. Call init() once at boot: it runs the versioned SQL
+ * migrations in `packages/backend/migrations` under an advisory lock and
+ * records applied versions in `sg_schema_migrations`. Suitable for Docker
+ * Compose, Railway, Render or any managed Postgres.
  */
 export class PostgresRepository implements Repository {
   private readonly pool: PgPool;
@@ -207,7 +243,7 @@ export class PostgresRepository implements Repository {
   }
 
   async init(): Promise<void> {
-    await this.pool.query(SCHEMA);
+    await runMigrations(this.pool);
   }
 
   async close(): Promise<void> {
@@ -434,5 +470,135 @@ export class PostgresRepository implements Repository {
       [workspaceId, auditId, id],
     );
     return (result.rowCount ?? 0) > 0;
+  }
+
+  async claimBillingEvent(claim: BillingEventClaim): Promise<boolean> {
+    const result = await this.pool.query(
+      `INSERT INTO sg_billing_events (provider, event_id, event_type, status, received_at)
+       VALUES ($1, $2, $3, 'processing', $4)
+       ON CONFLICT (provider, event_id) DO NOTHING
+       RETURNING event_id`,
+      [claim.provider, claim.eventId, claim.eventType, claim.receivedAt],
+    );
+    return (result.rowCount ?? result.rows.length) > 0;
+  }
+
+  async completeBillingEvent(
+    provider: string,
+    eventId: string,
+    completion: BillingEventCompletion,
+  ): Promise<BillingEventRecord | null> {
+    const result = await this.pool.query<BillingEventRow>(
+      `UPDATE sg_billing_events
+       SET status = $3, workspace_id = $4, plan = $5, processed_at = $6
+       WHERE provider = $1 AND event_id = $2
+       RETURNING *`,
+      [provider, eventId, completion.status, completion.workspaceId, completion.plan, completion.processedAt],
+    );
+    return result.rows[0] ? mapBillingEvent(result.rows[0]) : null;
+  }
+
+  async releaseBillingEvent(provider: string, eventId: string): Promise<void> {
+    await this.pool.query(
+      "DELETE FROM sg_billing_events WHERE provider = $1 AND event_id = $2 AND status = 'processing'",
+      [provider, eventId],
+    );
+  }
+
+  async getBillingEvent(provider: string, eventId: string): Promise<BillingEventRecord | null> {
+    const result = await this.pool.query<BillingEventRow>(
+      "SELECT * FROM sg_billing_events WHERE provider = $1 AND event_id = $2",
+      [provider, eventId],
+    );
+    return result.rows[0] ? mapBillingEvent(result.rows[0]) : null;
+  }
+
+  async listMembers(workspaceId: string): Promise<WorkspaceMember[]> {
+    const result = await this.pool.query<MemberRow>(
+      "SELECT * FROM sg_workspace_members WHERE workspace_id = $1 ORDER BY created_at ASC, id ASC",
+      [workspaceId],
+    );
+    return result.rows.map(mapMember);
+  }
+
+  async createMember(member: WorkspaceMember): Promise<WorkspaceMember> {
+    const result = await this.pool.query<MemberRow>(
+      `INSERT INTO sg_workspace_members (id, workspace_id, email, name, role, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       ON CONFLICT DO NOTHING
+       RETURNING *`,
+      [member.id, member.workspaceId, member.email.toLowerCase(), member.name, member.role, member.createdAt],
+    );
+    if (!result.rows[0]) throw new DuplicateMemberError(member.workspaceId, member.email);
+    return mapMember(result.rows[0]);
+  }
+
+  async getMember(workspaceId: string, id: string): Promise<WorkspaceMember | null> {
+    const result = await this.pool.query<MemberRow>(
+      "SELECT * FROM sg_workspace_members WHERE workspace_id = $1 AND id = $2",
+      [workspaceId, id],
+    );
+    return result.rows[0] ? mapMember(result.rows[0]) : null;
+  }
+
+  async removeMember(workspaceId: string, id: string): Promise<boolean> {
+    const result = await this.pool.query(
+      "DELETE FROM sg_workspace_members WHERE workspace_id = $1 AND id = $2",
+      [workspaceId, id],
+    );
+    return (result.rowCount ?? 0) > 0;
+  }
+
+  async listApiKeys(workspaceId: string): Promise<WorkspaceApiKey[]> {
+    const result = await this.pool.query<ApiKeyRow>(
+      "SELECT * FROM sg_workspace_api_keys WHERE workspace_id = $1 ORDER BY created_at DESC, id DESC",
+      [workspaceId],
+    );
+    return result.rows.map(mapApiKey);
+  }
+
+  async createApiKey(apiKey: WorkspaceApiKey): Promise<WorkspaceApiKey> {
+    const result = await this.pool.query<ApiKeyRow>(
+      `INSERT INTO sg_workspace_api_keys
+         (id, workspace_id, name, prefix, key_hash, scopes, created_by, created_at, last_used_at, revoked_at)
+       VALUES ($1, $2, $3, $4, $5, $6::text[], $7, $8, $9, $10)
+       RETURNING *`,
+      [
+        apiKey.id,
+        apiKey.workspaceId,
+        apiKey.name,
+        apiKey.prefix,
+        apiKey.keyHash,
+        apiKey.scopes,
+        apiKey.createdBy,
+        apiKey.createdAt,
+        apiKey.lastUsedAt,
+        apiKey.revokedAt,
+      ],
+    );
+    return mapApiKey(result.rows[0]!);
+  }
+
+  async getApiKeyByHash(keyHash: string): Promise<WorkspaceApiKey | null> {
+    const result = await this.pool.query<ApiKeyRow>(
+      "SELECT * FROM sg_workspace_api_keys WHERE key_hash = $1",
+      [keyHash],
+    );
+    return result.rows[0] ? mapApiKey(result.rows[0]) : null;
+  }
+
+  async revokeApiKey(workspaceId: string, id: string, revokedAt: string): Promise<WorkspaceApiKey | null> {
+    const result = await this.pool.query<ApiKeyRow>(
+      `UPDATE sg_workspace_api_keys
+       SET revoked_at = COALESCE(revoked_at, $3)
+       WHERE workspace_id = $1 AND id = $2
+       RETURNING *`,
+      [workspaceId, id, revokedAt],
+    );
+    return result.rows[0] ? mapApiKey(result.rows[0]) : null;
+  }
+
+  async touchApiKey(id: string, at: string): Promise<void> {
+    await this.pool.query("UPDATE sg_workspace_api_keys SET last_used_at = $2 WHERE id = $1", [id, at]);
   }
 }

@@ -163,27 +163,11 @@ export function normalizeBackendUrl(raw: string): string {
   return `${parsed.protocol}//${parsed.host}${path}`;
 }
 
-function queryFromHash(): URLSearchParams {
-  if (typeof window === "undefined") return new URLSearchParams();
-  const raw = window.location.hash.replace(/^#/, "");
-  const index = raw.indexOf("?");
-  return new URLSearchParams(index === -1 ? "" : raw.slice(index + 1));
-}
-
 export function resolveBackendBase(): string {
   if (typeof window === "undefined") return "";
   const searchParams = new URLSearchParams(window.location.search);
   if (searchParams.has("backend")) {
     const raw = searchParams.get("backend") ?? "";
-    try {
-      return normalizeBackendUrl(raw);
-    } catch {
-      return "";
-    }
-  }
-  const hashParams = queryFromHash();
-  if (hashParams.has("backend")) {
-    const raw = hashParams.get("backend") ?? "";
     try {
       const normalized = normalizeBackendUrl(raw);
       if (normalized) window.localStorage.setItem(BACKEND_STORAGE_KEY, normalized);

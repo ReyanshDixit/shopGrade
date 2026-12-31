@@ -1,5 +1,6 @@
 import type { AuditReport, CheckImpact } from "@shopgrade/core";
 import { sortChecksForAction } from "@shopgrade/core";
+import type { CrawlReport } from "./crawl";
 
 const ANSI = {
   reset: "\u001b[0m",
@@ -45,7 +46,7 @@ export function formatHumanReport(report: AuditReport, paint: Paint): string {
     const status = statusLabel(category.status);
     const bar = category.score === null ? "  (skipped)" : "";
     lines.push(
-      `  ${category.label.padEnd(13)} ${score}  ${paint(status.padEnd(4), (STATUS_COLOR[category.status] ?? "dim") as keyof typeof ANSI)}  ${bar}`,
+      `  ${category.label.padEnd(16)} ${score}  ${paint(status.padEnd(4), (STATUS_COLOR[category.status] ?? "dim") as keyof typeof ANSI)}  ${bar}`,
     );
   }
 
@@ -76,6 +77,92 @@ export function formatHumanReport(report: AuditReport, paint: Paint): string {
   lines.push(paint(`Report ${report.id} · engine ${report.engineVersion} · ${report.auditedAt}`, "dim"));
   lines.push("");
   return lines.join("\n");
+}
+
+export function formatHumanCrawl(report: CrawlReport, paint: Paint): string {
+  const lines: string[] = [];
+  const confidence = `${Math.round(report.confidence * 100)}%`;
+  lines.push("");
+  lines.push(`${paint("ShopGrade", "bold")} ${paint("crawl", "dim")} ${paint(report.startUrl, "bold")}`);
+  lines.push(
+    report.averageScore === null
+      ? `${paint("n/a", "dim")}/100  ${paint(`confidence ${confidence}`, "dim")}`
+      : `${paint(String(report.averageScore), GRADE_COLOR[report.grade ?? "F"] ?? "bold")}/100  Grade ${paint(report.grade ?? "-", GRADE_COLOR[report.grade ?? "F"] ?? "bold")}  ${paint(`confidence ${confidence}`, "dim")}`,
+  );
+  lines.push(
+    paint(
+      `${report.pageCount} page(s) audited · ${report.failedCount} failed · ${report.summary.passed} passed · ${report.summary.warnings} warnings · ${report.summary.failed} failed · ${report.summary.skipped} skipped`,
+      "dim",
+    ),
+  );
+  lines.push("");
+  lines.push(paint("Pages", "bold"));
+  for (const page of report.pages) {
+    const grade = page.report.score.grade;
+    lines.push(
+      `  ${paint(String(page.report.score.overall).padStart(3), GRADE_COLOR[grade] ?? "bold")}/100 ${paint(grade, GRADE_COLOR[grade] ?? "bold")}  ${page.report.url ?? page.url}`,
+    );
+  }
+  if (report.failed.length > 0) {
+    lines.push("");
+    lines.push(paint("Failed pages", "bold"));
+    for (const failure of report.failed) {
+      lines.push(`  ${paint("FAIL", "red")} ${failure.url} ${paint(`— ${failure.error}`, "dim")}`);
+    }
+  }
+  lines.push("");
+  lines.push(paint("Category averages", "bold"));
+  for (const category of report.categories) {
+    const score = category.score === null ? " n/a" : `${String(Math.round(category.score)).padStart(3)}/100`;
+    lines.push(
+      `  ${category.label.padEnd(16)} ${score}  ${paint(statusLabel(category.status).padEnd(4), (STATUS_COLOR[category.status] ?? "dim") as keyof typeof ANSI)}`,
+    );
+  }
+  lines.push("");
+  lines.push(paint(`Crawled ${report.crawledAt} · engine ${report.engineVersion}`, "dim"));
+  lines.push("");
+  return lines.join("\n");
+}
+
+export function formatMarkdownCrawl(report: CrawlReport): string {
+  const lines: string[] = [];
+  lines.push(`# ShopGrade crawl: ${report.startUrl}`);
+  lines.push("");
+  lines.push(
+    `**Pages audited:** ${report.pageCount} · **Failed:** ${report.failedCount} · **Average score:** ${report.averageScore === null ? "n/a" : `${report.averageScore}/100`}${report.grade ? ` (Grade ${report.grade})` : ""} · **Confidence:** ${Math.round(report.confidence * 100)}%`,
+  );
+  lines.push(
+    `**Checks:** ${report.summary.passed} passed, ${report.summary.warnings} warnings, ${report.summary.failed} failed, ${report.summary.skipped} skipped`,
+  );
+  lines.push(`**Crawled:** ${report.crawledAt} · **Engine:** ${report.engineVersion}`);
+  lines.push("");
+  lines.push("## Pages");
+  lines.push("");
+  lines.push("| URL | Score | Grade | Passed | Warnings | Failed | Skipped |");
+  lines.push("| --- | ---: | :---: | ---: | ---: | ---: | ---: |");
+  for (const page of report.pages) {
+    lines.push(
+      `| ${page.report.url ?? page.url} | ${page.report.score.overall}/100 | ${page.report.score.grade} | ${page.report.summary.passed} | ${page.report.summary.warnings} | ${page.report.summary.failed} | ${page.report.summary.skipped} |`,
+    );
+  }
+  lines.push("");
+  lines.push("## Category averages");
+  lines.push("");
+  lines.push("| Category | Average score | Weight | Passed | Warnings | Failed | Skipped |");
+  lines.push("| --- | ---: | ---: | ---: | ---: | ---: | ---: |");
+  for (const category of report.categories) {
+    lines.push(
+      `| ${category.label} | ${category.score === null ? "n/a" : `${category.score}/100`} | ${Math.round(category.weight * 100)}% | ${category.checks.passed} | ${category.checks.warnings} | ${category.checks.failed} | ${category.checks.skipped} |`,
+    );
+  }
+  if (report.failed.length > 0) {
+    lines.push("");
+    lines.push("## Failed pages");
+    lines.push("");
+    for (const failure of report.failed) lines.push(`- ${failure.url}: ${failure.error}`);
+  }
+  lines.push("");
+  return `${lines.join("\n")}\n`;
 }
 
 export interface GateResult {

@@ -1186,6 +1186,13 @@
 }
 
 /* Consent banner */
+.sg-consent,
+.sg-consent *,
+.sg-consent *::before,
+.sg-consent *::after {
+  box-sizing: border-box;
+}
+
 .sg-consent {
   background: var(--sg-ivory-strong);
   border-radius: var(--sg-radius-lg);

@@ -26,6 +26,9 @@ export const GOOD_SHOPIFY_HTML = `<!doctype html>
   <meta property="og:title" content="Northwind Goods">
   <meta property="og:description" content="Everyday essentials, graded better.">
   <meta property="og:image" content="https://cdn.shopify.com/s/files/og-cover.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Northwind Goods everyday essentials">
   <meta property="og:type" content="website">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="/favicon.ico">
@@ -50,6 +53,7 @@ export const GOOD_SHOPIFY_HTML = `<!doctype html>
   </script>
 </head>
 <body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
   <div id="shopify-section-header" class="shopify-section">
     <header>
       <a href="/collections/all">Shop all</a>
@@ -58,12 +62,18 @@ export const GOOD_SHOPIFY_HTML = `<!doctype html>
       <a href="https://northwind.example/pages/about">Our story</a>
     </header>
   </div>
-  <main>
+  <main id="main-content">
     <h1>Everyday essentials, graded better</h1>
     <img src="https://cdn.shopify.com/s/files/1/hero.webp?v=1" width="1200" height="800" alt="Northwind seasonal collection" loading="eager" fetchpriority="high">
+    <h2>Featured this week</h2>
     <img src="https://cdn.shopify.com/s/files/1/0001/products/tote.webp?v=1" width="600" height="600" alt="Everyday tote in forest green" loading="lazy">
     <a href="/pages/contact">Contact us</a>
     <a href="/collections/gifts">Gift ideas</a>
+    <form action="/contact" method="post">
+      <label for="newsletter-email">Email address</label>
+      <input id="newsletter-email" type="email" name="email" autocomplete="email">
+      <button type="submit">Subscribe</button>
+    </form>
   </main>
   <footer>
     <a href="/policies/privacy-policy">Privacy policy</a>

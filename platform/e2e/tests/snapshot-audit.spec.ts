@@ -6,7 +6,7 @@ import { WEAK_SNAPSHOT_HTML, WEAK_SNAPSHOT_MARKER } from "../fixtures/reports";
 test("HTML snapshot mode scores a weak page, exports redacted JSON and manages local history", async ({ context, page }) => {
   await seedAcceptedConsent(context);
 
-  await page.goto("/?nosw=1#/app");
+  await page.goto("/app?nosw=1");
   await expect(page.getByText("Local-only mode", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("Connect a backend to audit URLs")).toBeVisible();
 
@@ -16,12 +16,12 @@ test("HTML snapshot mode scores a weak page, exports redacted JSON and manages l
 
   await waitForReportPage(page);
   await expect(page.getByRole("heading", { name: "HTML snapshot", level: 1 })).toBeVisible();
-  await expect(page.getByRole("img", { name: "Overall score: 53 out of 100" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Overall score: 54 out of 100" })).toBeVisible();
   await expect(page.getByText("Grade D", { exact: true }).first()).toBeVisible();
-  await expect(page.getByText(/Overall 53\/100 with 73% evidence confidence/)).toBeVisible();
+  await expect(page.getByText(/Overall 54\/100 with 70% evidence confidence/)).toBeVisible();
   await expect(page.getByText("Local-first report", { exact: true })).toBeVisible();
   const bodyText = await page.locator("body").innerText();
-  expect(bodyText).toContain("7 skipped");
+  expect(bodyText).toContain("11 skipped");
   expect(bodyText).toContain("Search indexability");
   await expect(page.getByText("Local-only mode", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Connect a backend" })).toBeVisible();
@@ -43,10 +43,10 @@ test("HTML snapshot mode scores a weak page, exports redacted JSON and manages l
   };
   expect(exported.mode).toBe("web");
   expect(exported.url).toBeNull();
-  expect(exported.score.overall).toBe(53);
+  expect(exported.score.overall).toBe(54);
   expect(exported.score.grade).toBe("D");
-  expect(exported.score.confidence).toBeCloseTo(0.731, 3);
-  expect(exported.summary.skipped).toBe(7);
+  expect(exported.score.confidence).toBeCloseTo(0.703, 3);
+  expect(exported.summary.skipped).toBe(11);
   expect(exported.checks.find((check) => check.id === "seo.title")?.status).toBe("fail");
   expect(JSON.stringify(exported)).not.toContain(WEAK_SNAPSHOT_MARKER);
   expect(JSON.stringify(exported)).not.toContain("<!doctype");
@@ -57,7 +57,7 @@ test("HTML snapshot mode scores a weak page, exports redacted JSON and manages l
   await expect(page.getByRole("heading", { name: "Audit a storefront" })).toBeVisible();
   const historyItem = page.locator(".web-history__item").first();
   await expect(historyItem).toContainText("HTML snapshot");
-  await expect(historyItem).toContainText("53");
+  await expect(historyItem).toContainText("54");
 
   page.once("dialog", (dialog) => void dialog.accept());
   await historyItem.getByRole("button", { name: /Delete local report/ }).click();

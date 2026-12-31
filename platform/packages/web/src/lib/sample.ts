@@ -15,6 +15,9 @@ export const SAMPLE_HTML = `<!doctype html>
   <meta property="og:title" content="Northwind Goods">
   <meta property="og:description" content="Everyday essentials, graded better.">
   <meta property="og:image" content="https://cdn.shopify.com/s/files/og-cover.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Northwind Goods everyday essentials">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="preconnect" href="https://cdn.shopify.com">
   <link rel="stylesheet" href="https://cdn.shopify.com/s/files/1/0001/theme.css">
@@ -24,12 +27,19 @@ export const SAMPLE_HTML = `<!doctype html>
   <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","name":"Northwind Goods","url":"https://northwind.example"},{"@type":"Product","name":"Everyday Tote","brand":{"@type":"Brand","name":"Northwind"},"offers":{"@type":"Offer","price":"48.00","priceCurrency":"USD","availability":"https://schema.org/InStock"}}]}</script>
 </head>
 <body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
   <div id="shopify-section-header" class="shopify-section"><a href="/collections/all">Shop all</a><a href="/collections/new">New arrivals</a><a href="/products/everyday-tote">Everyday tote</a><a href="/pages/about">Our story</a></div>
-  <main>
+  <main id="main-content">
     <h1>Everyday essentials, graded better</h1>
     <img src="https://cdn.shopify.com/s/files/hero.webp" width="1200" height="800" alt="Northwind seasonal collection" loading="eager">
+    <h2>Featured this week</h2>
     <img src="https://cdn.shopify.com/s/files/tote.webp" width="600" height="600" alt="Everyday tote in forest green" loading="lazy">
     <a href="/pages/contact">Contact us</a><a href="/collections/gifts">Gift ideas</a>
+    <form action="/contact" method="post">
+      <label for="newsletter-email">Email address</label>
+      <input id="newsletter-email" type="email" name="email" autocomplete="email">
+      <button type="submit">Subscribe</button>
+    </form>
   </main>
   <footer><a href="/policies/privacy-policy">Privacy policy</a><a href="/policies/terms-of-service">Terms of service</a></footer>
 </body>

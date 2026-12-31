@@ -22,7 +22,7 @@ pnpm dev
 - The backend loads the repository `.env` at startup (`packages/backend/src/server.ts`) and Vite reads `VITE_*` values from the same file (`envDir` in `packages/web/vite.config.ts`). Shell or process environment variables override file values.
 - Without `DATABASE_URL` the backend logs `Repository: in-memory (data is lost on restart)`.
 - With Postgres: `docker run --name shopgrade-postgres -e POSTGRES_USER=shopgrade -e POSTGRES_PASSWORD=shopgrade -e POSTGRES_DB=shopgrade -p 5432:5432 -d postgres:17-alpine` and set `DATABASE_URL=postgres://shopgrade:shopgrade@localhost:5432/shopgrade`. The backend creates the `sg_*` tables on boot.
-- The web app defaults to `http://localhost:4318`; override per browser with `?backend=http://host:port#/app` or via the in-app backend panel.
+- The web app defaults to `http://localhost:4318`; override per browser with `?backend=http://host:port` on `/app` or via the in-app backend panel.
 
 ### Enabling optional features locally
 
@@ -93,7 +93,7 @@ Stop with `docker compose down` (keeps volume) or `docker compose down -v` (dele
 
 ### Production notes
 
-- Put TLS and authentication/rate limiting in front of the backend before exposing it. The backend has no accounts; workspace ids are bearer capabilities.
+- Put TLS, authentication and edge rate limiting in front of the backend before exposing it. The backend has no accounts; workspace ids are bearer capabilities (optionally restricted per workspace with hashed API keys via `x-api-key`), and it has built-in in-memory rate limits that are per process.
 - Web and backend origins are coupled at build time in Compose (`VITE_BACKEND_URL=http://localhost:4318`). For a real domain, set the build arg to your public API URL and set `WEB_ORIGIN` on the backend to your web origin.
 - `BILLING_PROVIDER=mock` is the Compose default. Use `stripe` with real keys for paid plans.
 - Scale the backend horizontally behind a load balancer; it keeps no session state, so any instance can serve any request. Postgres is the only shared state.

@@ -6,12 +6,12 @@ ShopGrade is a pnpm workspace orchestrated by Turborepo. Everything that produce
 
 | Package | Runtime | Responsibility |
 | --- | --- | --- |
-| `@shopgrade/core` | Browser and Node | HTML snapshot parsing (`htmlparser2` based), Shopify and app/tracker detection, 28 checks, weighted scoring, URL and header sanitisation, DOM mutation tracker, AI review payload and request client, report formatting, shared types. |
+| `@shopgrade/core` | Browser and Node | HTML snapshot parsing (`htmlparser2` based), Shopify and app/tracker detection, 40 checks, weighted scoring, report comparison, URL and header sanitisation, DOM mutation tracker, AI review payload and request client, report formatting, shared types. |
 | `@shopgrade/ui` | Browser | Accessible React components (`Button`, `Card`, `Badge`, `CheckCard`, `ScoreRing`, `CategoryBars`, `ReportView`, `ConsentBanner`, form fields) and design tokens in `src/styles.css`. Storybook stories document states. |
-| `@shopgrade/web` | Browser (Vite) | Hash-routed SPA (`#/`, `#/app`, `#/report/:id`, `#/privacy`, `#/terms`) and PWA. Service worker caches the app shell only; API responses are never cached. Local history uses IndexedDB with a localStorage fallback. |
-| `@shopgrade/extension` | Browser (MV3) | Content script collects HTML plus a live probe (navigation timing, LCP, CLS, long tasks, resource entries) and mutation counts. Background service worker runs the audit and saves to `storage.local`. Popup starts audits and lists history; report page renders a saved report. Built twice for Chrome and Firefox. |
-| `@shopgrade/backend` | Node 22 | Fastify HTTP server exposing `/health`, `/trpc/*`, the URL proxy, public share/report routes, analytics events, mock upgrade and billing webhook. Selects Postgres or in-memory repository at boot. |
-| `shopgrade` (CLI) | Node 22 | Argument parser, direct or proxied fetcher, audit runner, human/JSON/Markdown output, exit-code gates. |
+| `@shopgrade/web` | Browser (Vite) | History API SPA (`/`, `/app`, `/report/:id`, `/compare`, `/privacy`, `/terms`) with legacy `#/` bookmarks rewritten on load, plus PWA. Service worker caches the app shell only; API responses are never cached. Local history uses IndexedDB with a localStorage fallback; `/compare` diffs two local reports with the shared core comparator. |
+| `@shopgrade/extension` | Browser (MV3) | Content script collects HTML plus a live probe (navigation timing, LCP, CLS, long tasks, resource entries) and mutation counts. Background service worker runs the audit and saves to `storage.local`. Popup starts audits and lists history; report page renders a saved report. Built twice for Chrome and Firefox, then packaged as store-ready zips. |
+| `@shopgrade/backend` | Node 22 | Fastify HTTP server exposing `/health`, `/trpc/*`, the URL proxy, public share/report routes, analytics events, mock upgrade and billing webhook. Selects Postgres (with versioned migrations) or in-memory repository at boot. Adds in-memory rate limits, workspace members/roles, scoped hashed API keys and a billing event dedupe ledger. |
+| `shopgrade` (CLI) | Node 22 | Argument parser, direct or proxied fetcher, audit runner and crawler, report comparator, human/JSON/Markdown/SARIF/JUnit output, exit-code gates and a composite GitHub Action. |
 | `@shopgrade/e2e` | Node 22 + Chromium | Playwright specs and a mock storefront server used by `pnpm e2e`. |
 
 ## Data flow
@@ -24,6 +24,7 @@ ShopGrade is a pnpm workspace orchestrated by Turborepo. Everything that produce
                                              +--------------------+
                                              |  runAllChecks      |
                                              |  perf / seo /      |
+                                             |  content / a11y /  |
                                              |  shopify / trust   |
                                              +---------+----------+
                                                        v
@@ -66,10 +67,11 @@ The core accepts an `AuditInput` (`html`, optional `url`, headers/probe) and an 
 
 - Each check returns an `AuditCheckResult` with `status`, `score` (0-100 or `null` when skipped), `weight`, `impact`, `summary`, `recommendation` and `evidence`.
 - `statusFromScore` maps 85+ to pass, 65+ to warn, below 65 to fail.
-- Category weights: performance 0.35, SEO and content 0.30, Shopify hygiene 0.20, trust and privacy 0.15.
+- 40 checks across six categories with weights: performance 0.25, SEO 0.20, content & links 0.15, accessibility 0.15, Shopify hygiene 0.15, trust & privacy 0.10.
 - A category with no evaluated checks is skipped and excluded from the overall weighted average. `confidence` is evaluated weight divided by total weight across all checks.
 - `gradeFromScore`: A >= 90, B >= 80, C >= 65, D >= 50, F otherwise.
 - IDs of manually recorded reports are deterministic (`aud_` + FNV-1a of redacted URL, start time and HTML byte length) unless the caller supplies one.
+- `compareReports(before, after)` in `packages/core/src/compare.ts` computes overall and category deltas plus improved, regressed, added, removed and unchanged check lists for the CLI and web app.
 
 ### Report shape
 
@@ -95,15 +97,16 @@ The core accepts an `AuditInput` (`html`, optional `url`, headers/probe) and an 
 `Repository` has two implementations:
 
 - `MemoryRepository` when `DATABASE_URL` is unset. Data is lost on restart; used for local development and tests.
-- `PostgresRepository` when `DATABASE_URL` is set. `init()` runs an idempotent `CREATE TABLE IF NOT EXISTS` schema for `sg_workspaces`, `sg_audits`, `sg_shares`, `sg_usage` and `sg_annotations`. No external migration tool is required.
+- `PostgresRepository` when `DATABASE_URL` is set. `init()` runs versioned SQL migrations from `packages/backend/migrations` under an advisory lock, recording each applied version and checksum in `sg_schema_migrations`. Migrations include the baseline `sg_*` tables, billing event ledger, workspace members/invites and workspace API keys. No external migration tool is required.
 
 ## Backend request pipeline
 
 1. Fastify parses JSON while keeping the raw body string (needed for Stripe signature verification).
 2. CORS allows configured `WEB_ORIGIN` values (comma-separated, `*` for any) and browser extension origins (`chrome-extension://`, `moz-extension://`, `safari-web-extension://`); requests without an `Origin` header are allowed for server-to-server use.
-3. `/trpc/*` is bridged to a tRPC fetch adapter with a single app context (`config`, `repo`, `billing`, `telemetry`, `now`, `generateId`, optional `fetchImpl`).
-4. Errors map to `{ error: { code, message } }`. 5xx messages are masked in production.
-5. Logs redact `authorization`, `cookie` and `x-workspace-id` headers. `trustProxy` is enabled for reverse-proxy deployments.
+3. In-memory sliding-window rate limits guard `/trpc/*`, `/api/fetch-store` and `/api/billing/webhook` (per client IP, plus per workspace for tRPC) and return `429` with `Retry-After`.
+4. `/trpc/*` is bridged to a tRPC fetch adapter with a single app context (`config`, `repo`, `billing`, `telemetry`, `now`, `generateId`, optional `fetchImpl`). An optional `x-api-key` header authenticates a workspace-scoped key, restricts inputs to that workspace and enforces `read`/`write`/`billing`/`admin` scopes; requests without a key keep the workspace-id capability model.
+5. Errors map to `{ error: { code, message } }`. 5xx messages are masked in production.
+6. Logs redact `authorization`, `cookie` and `x-workspace-id` headers. `trustProxy` is enabled for reverse-proxy deployments.
 
 ### URL proxy
 
@@ -114,7 +117,7 @@ The core accepts an `AuditInput` (`html`, optional `url`, headers/probe) and an 
 `BillingProvider` abstracts mock and Stripe providers.
 
 - Mock: `billing.checkout` returns a local URL; the web app calls `/api/billing/mock-upgrade` to switch plans without payment. Disabled when `BILLING_PROVIDER=stripe`.
-- Stripe: `billing.checkout` creates a subscription Checkout Session with `client_reference_id` and metadata carrying the workspace id and plan; `billing.portal` creates a Billing Portal session; `/api/billing/webhook` verifies the `stripe-signature` HMAC with a timestamp tolerance before calling `applyBillingEvent`. `checkout.session.completed` activates the plan; `customer.subscription.updated` and `customer.subscription.deleted` sync active/canceled state and downgrade to free when inactive.
+- Stripe: `billing.checkout` creates a subscription Checkout Session with `client_reference_id` and metadata carrying the workspace id and plan; `billing.portal` creates a Billing Portal session; `/api/billing/webhook` verifies the `stripe-signature` HMAC with a timestamp tolerance before calling `applyBillingEvent`. `checkout.session.completed` activates the plan; `customer.subscription.updated` and `customer.subscription.deleted` sync active/canceled state and downgrade to free when inactive. Provider event ids (`evt_...`) are recorded in a billing event ledger so replayed deliveries are acknowledged without reapplying plan changes; failed attempts release their claim.
 
 ### Telemetry
 
@@ -122,13 +125,13 @@ The core accepts an `AuditInput` (`html`, optional `url`, headers/probe) and an 
 
 ## Web app
 
-`App.tsx` reads the hash route via `parseRoute` and renders landing, app, report or legal pages. `resolveBackendBase` picks the backend URL from `?backend=` (query or hash), localStorage, `VITE_BACKEND_URL`, or empty (local-only). The service worker registers only in production when `?nosw`, `?backend` and `navigator.webdriver` are absent.
+`App.tsx` reads the current path via `parseRoute` and renders landing, app, report, compare or legal pages. Navigation uses the History API (`navigate`), legacy `#/` locations are rewritten to clean paths, and nginx serves `index.html` for deep links. `resolveBackendBase` picks the backend URL from `?backend=` (query or hash), localStorage, `VITE_BACKEND_URL`, or empty (local-only). The service worker registers only in production when `?nosw`, `?backend` and `navigator.webdriver` are absent.
 
 The consent banner stores the analytics choice in `shopgrade:consent:v1`. `sendProductEvent` returns early unless analytics is accepted and a backend is configured; events carry only allow-listed names and coarse labels.
 
 ## Extension build
 
-`pnpm --filter @shopgrade/extension build` runs tsup for `background.js` and `content.js`, Vite for `popup.html` and `report.html`, then assembles `dist/chrome` and `dist/firefox` with the matching manifest and icons and verifies that every manifest-referenced file exists. Chrome uses a service worker background; Firefox uses an event page (`background.scripts`) with `browser_specific_settings.gecko` and `data_collection_permissions.required: ["none"]`.
+`pnpm --filter @shopgrade/extension build` runs tsup for `background.js` and `content.js`, Vite for `popup.html` and `report.html`, then assembles `dist/chrome` and `dist/firefox` with the matching manifest and icons, verifies that every manifest-referenced file exists, and writes store-ready `dist/shopgrade-chrome.zip` and `dist/shopgrade-firefox.zip` archives. Chrome uses a service worker background; Firefox uses an event page (`background.scripts`) with `browser_specific_settings.gecko` and `data_collection_permissions.required: ["none"]`.
 
 ## Design system
 
@@ -143,5 +146,5 @@ The consent banner stores the analytics choice in `shopgrade:consent:v1`. `sendP
 | Backend | `packages/backend/dist/server.js` and `dist/index.js` |
 | CLI | `packages/cli/dist/cli.js` (bin `shopgrade`) |
 | Web app | `packages/web/dist` |
-| Extension | `packages/extension/dist/chrome`, `packages/extension/dist/firefox` |
+| Extension | `packages/extension/dist/chrome`, `packages/extension/dist/firefox`, `packages/extension/dist/shopgrade-chrome.zip`, `packages/extension/dist/shopgrade-firefox.zip` |
 | Storybook | `packages/ui/storybook-static` |

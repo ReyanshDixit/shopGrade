@@ -17,7 +17,7 @@ import {
   cn,
 } from "@shopgrade/ui";
 import { SAMPLE_REPORT, SAMPLE_STOREFRONT_NAME } from "../lib/sample";
-import { scrollToSection } from "../lib/router";
+import { navigate, scrollToSection } from "../lib/router";
 import { SiteFooter } from "../components/SiteFooter";
 
 const PLANS = [
@@ -26,7 +26,7 @@ const PLANS = [
     name: "Free",
     price: 0,
     tagline: "For a first look at one storefront.",
-    features: ["5 audits per month", "All 28 storefront checks", "Local-first browser history", "30-day share links"],
+    features: ["5 audits per month", "All 40 storefront checks", "Local-first browser history", "30-day share links"],
     cta: "Start free",
     accent: false,
   },
@@ -92,7 +92,7 @@ const STEPS = [
   {
     number: "02",
     title: "Score",
-    body: "28 weighted checks across performance, SEO, Shopify hygiene and trust produce a 0-100 score, grade and evidence confidence. Skipped checks never penalize you.",
+    body: "40 weighted checks across performance, SEO, content, accessibility, Shopify hygiene and trust produce a 0-100 score, grade and evidence confidence. Skipped checks never penalize you.",
   },
   {
     number: "03",
@@ -165,7 +165,7 @@ export function LandingPage(): ReactNode {
     <div className="sg-scope web-page">
       <header className="web-nav">
         <div className="web-nav__inner">
-          <a href="#/" className="web-nav__brand" aria-label="ShopGrade home">
+          <a href="/" className="web-nav__brand" aria-label="ShopGrade home">
             <Logo />
           </a>
           <nav className="web-nav__links" aria-label="Primary">
@@ -183,10 +183,10 @@ export function LandingPage(): ReactNode {
             </button>
           </nav>
           <div className="web-nav__actions">
-            <a className={buttonClassName({ variant: "ghost", size: "sm" })} href="#/app?sample=1">
+            <a className={buttonClassName({ variant: "ghost", size: "sm" })} href="/app?sample=1">
               Try sample
             </a>
-            <a className={buttonClassName({ variant: "accent", size: "sm" })} href="#/app">
+            <a className={buttonClassName({ variant: "accent", size: "sm" })} href="/app">
               Open audit app
             </a>
           </div>
@@ -206,14 +206,14 @@ export function LandingPage(): ReactNode {
                 Know exactly what is slowing your <span className="web-highlight">Shopify storefront</span> down.
               </h1>
               <p className="web-hero__lead">
-                ShopGrade runs 28 weighted checks across performance, SEO, Shopify hygiene and trust, then hands you a prioritized,
+                ShopGrade runs 40 weighted checks across performance, SEO, content, accessibility, Shopify hygiene and trust, then hands you a prioritized,
                 evidence-backed fix list. No shopper data. No raw HTML leaving your browser by default.
               </p>
               <div className="web-hero__actions">
-                <a className={buttonClassName({ variant: "accent", size: "lg" })} href="#/app">
+                <a className={buttonClassName({ variant: "accent", size: "lg" })} href="/app">
                   Run a free audit <IconArrowRight aria-hidden="true" />
                 </a>
-                <a className={buttonClassName({ variant: "secondary", size: "lg" })} href="#/app?sample=1">
+                <a className={buttonClassName({ variant: "secondary", size: "lg" })} href="/app?sample=1">
                   Try the sample report
                 </a>
               </div>
@@ -233,11 +233,11 @@ export function LandingPage(): ReactNode {
           </div>
           <div className="web-container web-stats" aria-label="ShopGrade at a glance">
             <div>
-              <strong>28</strong>
+              <strong>40</strong>
               <span>weighted checks</span>
             </div>
             <div>
-              <strong>4</strong>
+              <strong>6</strong>
               <span>scored categories</span>
             </div>
             <div>
@@ -324,7 +324,7 @@ export function LandingPage(): ReactNode {
                   </ul>
                   <a
                     className={buttonClassName({ variant: plan.accent ? "accent" : "secondary", size: "md", block: true })}
-                    href={plan.id === "free" ? "#/app" : "#/app?panel=workspace"}
+                    href={plan.id === "free" ? "/app" : "/app?panel=workspace"}
                   >
                     {plan.cta}
                   </a>
@@ -348,10 +348,10 @@ export function LandingPage(): ReactNode {
                 explicit setting, AI review requires a per-report consent checkbox, and anonymous analytics is off until you accept it.
               </p>
               <div className="web-privacy-actions">
-                <a className={buttonClassName({ variant: "accent", size: "md" })} href="#/privacy">
+                <a className={buttonClassName({ variant: "accent", size: "md" })} href="/privacy">
                   Read the privacy policy
                 </a>
-                <a className={buttonClassName({ variant: "ghost", size: "md" })} href="#/terms">
+                <a className={buttonClassName({ variant: "ghost", size: "md" })} href="/terms">
                   Terms of service
                 </a>
               </div>
@@ -406,10 +406,10 @@ export function LandingPage(): ReactNode {
               <p>Run the bundled sample storefront first. It takes one click and needs no backend.</p>
             </div>
             <div className="web-cta-band__actions">
-              <Button variant="accent" size="lg" onClick={() => (window.location.hash = "#/app?sample=1")}>
+              <Button variant="accent" size="lg" onClick={() => navigate("/app?sample=1")}>
                 Open the sample audit
               </Button>
-              <Button variant="secondary" size="lg" onClick={() => (window.location.hash = "#/app")}>
+              <Button variant="secondary" size="lg" onClick={() => navigate("/app")}>
                 Audit my storefront
               </Button>
             </div>

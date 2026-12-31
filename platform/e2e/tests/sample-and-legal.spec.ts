@@ -32,13 +32,13 @@ test("landing page, consent persistence, sample audit and legal pages work witho
   await expect(page.getByRole("heading", { name: "northwind.example", level: 1 })).toBeVisible();
   await expect(page.getByRole("img", { name: "Overall score: 100 out of 100" })).toBeVisible();
   await expect(page.getByText("Grade A", { exact: true }).first()).toBeVisible();
-  await expect(page.getByText("28 passed", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("40 passed", { exact: true }).first()).toBeVisible();
   const reportText = await page.locator("body").innerText();
-  expect(reportText).toContain("28 passed");
+  expect(reportText).toContain("40 passed");
   expect(reportText).toContain("0 skipped");
   expect(reportText).toContain("100% evidence confidence");
 
-  await page.goto("/?nosw=1#/privacy");
+  await page.goto("/privacy?nosw=1");
   await expect(page.getByRole("heading", { name: "Privacy policy", level: 1 })).toBeVisible();
   await expect(page.getByText("2. Data that stays on your device")).toBeVisible();
   await page.getByRole("link", { name: "Read terms of service" }).click();

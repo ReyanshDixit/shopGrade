@@ -178,17 +178,17 @@ export function LegalPage({ kind }: { kind: "privacy" | "terms" }): ReactNode {
     <div className="sg-scope web-page">
       <header className="web-nav">
         <div className="web-nav__inner">
-          <a href="#/" className="web-nav__brand" aria-label="ShopGrade home">
+          <a href="/" className="web-nav__brand" aria-label="ShopGrade home">
             <Logo />
           </a>
           <div className="web-nav__actions">
-            <a className={buttonClassName({ variant: "ghost", size: "sm" })} href="#/privacy">
+            <a className={buttonClassName({ variant: "ghost", size: "sm" })} href="/privacy">
               Privacy
             </a>
-            <a className={buttonClassName({ variant: "ghost", size: "sm" })} href="#/terms">
+            <a className={buttonClassName({ variant: "ghost", size: "sm" })} href="/terms">
               Terms
             </a>
-            <a className={buttonClassName({ variant: "accent", size: "sm" })} href="#/app">
+            <a className={buttonClassName({ variant: "accent", size: "sm" })} href="/app">
               Open audit app
             </a>
           </div>
@@ -208,10 +208,10 @@ export function LegalPage({ kind }: { kind: "privacy" | "terms" }): ReactNode {
           </p>
           <LegalBody sections={isPrivacy ? PRIVACY_SECTIONS : TERMS_SECTIONS} />
           <div className="web-legal__foot">
-            <a className={buttonClassName({ variant: "secondary", size: "sm" })} href={isPrivacy ? "#/terms" : "#/privacy"}>
+            <a className={buttonClassName({ variant: "secondary", size: "sm" })} href={isPrivacy ? "/terms" : "/privacy"}>
               {isPrivacy ? "Read terms of service" : "Read privacy policy"}
             </a>
-            <a className={buttonClassName({ variant: "primary", size: "sm" })} href="#/app">
+            <a className={buttonClassName({ variant: "primary", size: "sm" })} href="/app">
               Back to audit app
             </a>
           </div>

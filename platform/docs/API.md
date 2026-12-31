@@ -1,15 +1,17 @@
 # API reference
 
-The backend is a Fastify server (default `http://localhost:4318`). It exposes a small REST surface plus tRPC procedures under `/trpc`. There is no login or account system: workspace access is based on knowing the workspace id, so treat workspace ids and share tokens as secrets.
+The backend is a Fastify server (default `http://localhost:4318`). It exposes a small REST surface plus tRPC procedures under `/trpc`. There is no login or account system: workspace access is based on knowing the workspace id, or optionally on a workspace-scoped API key sent in the `x-api-key` header. Treat workspace ids, API keys and share tokens as secrets.
 
 ## Conventions
 
 - JSON request and response bodies use `Content-Type: application/json`.
 - HTTP errors use `{ "error": { "code": "STRING_CODE", "message": "Human readable" } }`.
-- tRPC errors use standard tRPC error codes: `BAD_REQUEST`, `NOT_FOUND`, `FORBIDDEN`, `TOO_MANY_REQUESTS`, `PRECONDITION_FAILED`, `BAD_GATEWAY`, `INTERNAL_SERVER_ERROR`.
-- CORS is restricted to `WEB_ORIGIN` (comma-separated, or `*`) plus `chrome-extension://`, `moz-extension://` and `safari-web-extension://` origins.
+- tRPC errors use standard tRPC error codes: `BAD_REQUEST`, `CONFLICT`, `NOT_FOUND`, `FORBIDDEN`, `TOO_MANY_REQUESTS`, `PRECONDITION_FAILED`, `BAD_GATEWAY`, `INTERNAL_SERVER_ERROR`.
+- CORS is restricted to `WEB_ORIGIN` (comma-separated, or `*`) plus `chrome-extension://`, `moz-extension://` and `safari-web-extension://` origins. Allowed request headers are `content-type` and `x-api-key`.
 - Request bodies are limited by `BODY_LIMIT_BYTES` (default 1 MB).
-- IDs: workspace ids match `^[A-Za-z0-9_-]{8,64}$`, audit ids `^[A-Za-z0-9_-]{3,80}$`, share tokens `^shr_[A-Za-z0-9_-]{16,80}$`.
+- IDs: workspace ids match `^[A-Za-z0-9_-]{8,64}$`, audit ids `^[A-Za-z0-9_-]{3,80}$`, share tokens `^shr_[A-Za-z0-9_-]{16,80}$`, API keys `^sgk_[A-Za-z0-9_-]{16,120}$`.
+- Rate limiting: `/trpc`, `/api/fetch-store` and `/api/billing/webhook` use an in-memory sliding window (per client IP; `/trpc` is also limited per workspace id). Rejections return `429` with a `Retry-After` header and `{ "error": { "code": "RATE_LIMITED", "message": "...", "retryAfterSeconds": N } }`. Defaults: 300 tRPC, 30 fetch-store and 120 webhook requests per 60 s; override with `RATE_LIMIT_ENABLED`, `RATE_LIMIT_WINDOW_MS`, `RATE_LIMIT_TRPC_MAX`, `RATE_LIMIT_FETCH_STORE_MAX`, `RATE_LIMIT_WEBHOOK_MAX` (bounded values).
+- API keys: send `x-api-key: sgk_...` on `/trpc` requests. A valid key authorizes only its own workspace (`workspaceId` inputs must match, otherwise `FORBIDDEN`) and only procedures allowed by its scopes (`read`, `write`, `billing`, `admin`). Malformed or revoked keys return `401 INVALID_API_KEY`. Requests without `x-api-key` keep the legacy workspace-id capability behaviour; public procedures (`health.ping`, `billing.plans`, `share.get`) work either way.
 
 ## REST endpoints
 
@@ -92,7 +94,9 @@ Handled events:
 - `customer.subscription.updated` / `customer.subscription.deleted`: syncs active state and plan from subscription metadata; inactive or deleted subscriptions return the workspace to `free`.
 - Other events are ignored.
 
-Response: `{ "received": true, "type": "checkout.session.completed", "applied": true, "workspaceId": "ws_...", "plan": "pro" }`.
+Events are recorded by Stripe event id (`id: "evt_..."`) in a billing event ledger. A duplicate delivery of the same event id returns `200` with `{ "received": true, "type": "...", "applied": false, "duplicate": true, "workspaceId": "ws_...", "plan": "pro" }` and does not mutate the workspace again.
+
+Response: `{ "received": true, "type": "checkout.session.completed", "applied": true, "duplicate": false, "workspaceId": "ws_...", "plan": "pro" }`.
 
 ### `POST /api/analytics/events`
 
@@ -125,12 +129,22 @@ Batch is not enabled. Queries use `GET /trpc/<router>.<procedure>?input=<urlenco
 | `workspace.ensure` | mutation | `{ workspaceId?: string, name?: string }` optional | `Workspace` |
 | `workspace.rename` | mutation | `{ workspaceId, name?: string, whiteLabelName?: string \| null }` | `Workspace` |
 | `workspace.usage` | query | `{ workspaceId }` | `UsageSummary` |
+| `workspace.members.list` | query | `{ workspaceId }` | `{ members: WorkspaceMember[], seats, used }` |
+| `workspace.members.add` | mutation | `{ workspaceId, email, name?, role?: "owner" \| "admin" \| "member" }` | `WorkspaceMember` |
+| `workspace.members.remove` | mutation | `{ workspaceId, id }` | `{ ok: boolean }` |
+| `workspace.apiKeys.list` | query | `{ workspaceId }` | `{ apiKeys: WorkspaceApiKeySummary[] }` |
+| `workspace.apiKeys.create` | mutation | `{ workspaceId, name, scopes?: ApiKeyScope[] }` | `{ apiKey: WorkspaceApiKeySummary, key: string }` |
+| `workspace.apiKeys.revoke` | mutation | `{ workspaceId, id }` | `{ apiKey: WorkspaceApiKeySummary }` |
 
 `workspace.ensure` returns the existing workspace when the id is known; otherwise it creates a `free` workspace with a generated `ws_` id. `workspace.rename` rejects a non-empty `whiteLabelName` unless the plan is `agency` (`FORBIDDEN`).
 
 `Workspace`: `{ id, name, plan, createdAt, billingCustomerId, stripeSubscriptionId, whiteLabelName }`.
 
 `UsageSummary`: `{ workspace, period: "YYYY-MM", plan, auditsUsed, auditsLimit, auditsRemaining, aiReviewsUsed, aiReviewsLimit, aiReviewsRemaining }`.
+
+`WorkspaceMember`: `{ id, workspaceId, email, name, role, createdAt }` (`email` is normalised to lowercase; duplicates return `CONFLICT`). Adding a member enforces the plan seat limit (`limitsFor(plan).seats`: 1 free, 3 pro, 15 agency; `FORBIDDEN` when full). Removing the last member or the last `owner` returns `BAD_REQUEST`.
+
+`WorkspaceApiKeySummary`: `{ id, workspaceId, name, prefix, scopes, createdBy, createdAt, lastUsedAt, revokedAt }`; the key hash is never returned. `workspace.apiKeys.create` returns the raw `sgk_...` key exactly once (only its SHA-256 hash is stored); `scopes` defaults to `["read", "write"]` and accepts `read`, `write`, `billing`, `admin`. `read` covers workspace/audit/annotation/member listing, `write` covers audit/annotation/AI mutations, `billing` covers checkout/portal, and `admin` is required for rename plus member add/remove and API key list/create/revoke. Revoking sets `revokedAt`; revoked keys stop authorizing immediately. Duplicate revoke is idempotent; up to 25 active keys per workspace are allowed.
 
 ### audits
 
