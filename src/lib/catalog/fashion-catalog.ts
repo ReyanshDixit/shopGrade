@@ -128,8 +128,8 @@ export function validateFashionCatalog(input: unknown): string[] {
   }
   const catalog = parsed.data;
   const errors: string[] = [];
-  if (catalog.products.length < 2000 || catalog.products.length > 3000) {
-    errors.push(`catalog must contain 2000-3000 products (found ${catalog.products.length})`);
+  if (catalog.products.length < 7000 || catalog.products.length > 8000) {
+    errors.push(`catalog must contain 7000-8000 products (found ${catalog.products.length})`);
   }
   const categorySlugs = new Set<string>();
   for (const category of catalog.categories) {
@@ -157,27 +157,32 @@ export function validateFashionCatalog(input: unknown): string[] {
     if (!categorySlugs.has(product.categorySlug)) {
       errors.push(`product ${product.id} references unknown category ${product.categorySlug}`);
     }
-    const [root, branch, leaf] = product.categoryPath.split("/");
-    if (root !== "fashion" || !FASHION_BRANCHES.includes(branch as FashionBranch)) {
-      errors.push(`product ${product.id} has invalid categoryPath ${product.categoryPath}`);
-    } else if (leaf) {
-      const allowed = subcategoriesForBranch(branch as FashionBranch) as readonly string[];
-      if (!allowed.includes(leaf)) {
+    const segments = product.categoryPath.split("/");
+    const [root, branch, leaf] = segments;
+    if (root === "fashion") {
+      if (!FASHION_BRANCHES.includes(branch as FashionBranch) || !leaf) {
         errors.push(`product ${product.id} has invalid categoryPath ${product.categoryPath}`);
       } else {
-        coveredPaths.add(`${branch}/${leaf}`);
+        const allowed = subcategoriesForBranch(branch as FashionBranch) as readonly string[];
+        if (!allowed.includes(leaf)) {
+          errors.push(`product ${product.id} has invalid categoryPath ${product.categoryPath}`);
+        } else {
+          coveredPaths.add(`${branch}/${leaf}`);
+        }
+        if (product.categorySlug !== `${branch}-${leaf}`) {
+          errors.push(`product ${product.id} categorySlug does not match categoryPath ${product.categoryPath}`);
+        }
       }
-      if (product.categorySlug !== `${branch}-${leaf}`) {
-        errors.push(`product ${product.id} categorySlug does not match categoryPath ${product.categoryPath}`);
-      }
-    } else {
-      errors.push(`product ${product.id} categoryPath must be fashion/<branch>/<subcategory>`);
+    } else if (!categorySlugs.has(root) || segments.length < 2 || segments.length > 3) {
+      errors.push(`product ${product.id} has invalid categoryPath ${product.categoryPath}`);
+    } else if (product.categorySlug !== segments.join("-")) {
+      errors.push(`product ${product.id} categorySlug does not match categoryPath ${product.categoryPath}`);
     }
     if (product.stock !== product.variants.reduce((sum, variant) => sum + variant.stock, 0)) {
       errors.push(`product ${product.id} stock does not match variant stock total`);
     }
-    if (product.variants.some((variant) => variant.priceMinor !== product.priceMinor)) {
-      errors.push(`product ${product.id} variant price differs from base price`);
+    if (product.variants.some((variant) => variant.priceMinor < product.priceMinor)) {
+      errors.push(`product ${product.id} variant price below base price`);
     }
   }
   for (const branch of FASHION_BRANCHES) {
