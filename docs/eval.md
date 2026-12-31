@@ -1,7 +1,7 @@
 # Search evaluation
 
 Offline category-retrieval evaluation over `data/catalog/fashion-catalog.json`
-(2400 products) using `scripts/eval-search.mjs`: 50 query →
+(7200 products) using `scripts/eval-search.mjs`: 50 query →
 expected-category pairs, relevance = product `categoryPath` inside the
 expected subtree. This measures category routing of the offline ranker, not
 live hybrid (BM25 + vector) relevance; live RAG faithfulness remains
