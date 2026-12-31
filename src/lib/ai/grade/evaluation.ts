@@ -307,3 +307,309 @@ export const DEFAULT_RETRIEVAL_EVAL_CASES: RetrievalEvalCase[] = [
     expectedMatch: /notebook|journal|planner|paper/i,
   },
 ];
+
+/* -------------------------------------------------------------------------- */
+/* Policy RAG, refund protocol and scope evaluation (offline, deterministic)  */
+/* -------------------------------------------------------------------------- */
+
+import { searchPolicies } from "@/lib/policies";
+import {
+  excerptForKnowledgeHit,
+  loadApprovedKnowledgeChunks,
+  retrieveKnowledge,
+} from "@/lib/ai/grade/knowledge";
+import {
+  decideRefund,
+  type RefundDecisionInput,
+  type RefundOutcome,
+  type RefundReason,
+} from "@/lib/ai/grade/refund-decision";
+
+export interface PolicyEvalCase {
+  id: string;
+  query: string;
+  expectedSlug: string;
+  /** A fact that must appear in the excerpt shown to the shopper. */
+  oracle: RegExp;
+}
+
+/** Frozen policy golden set (25 cases across all 11 approved policies). */
+export const POLICY_EVAL_CASES: PolicyEvalCase[] = [
+  { id: "refund-timeline", query: "How long does a refund take?", expectedSlug: "refund", oracle: /5–7 business days/i },
+  { id: "refund-timeline-after-inspection", query: "How long does a refund take after inspection?", expectedSlug: "refund", oracle: /5–7 business days/i },
+  { id: "refund-not-available", query: "When is a refund not available?", expectedSlug: "refund", oracle: /outside the 7-day return window/i },
+  { id: "refund-hinglish", query: "paisa wapas kab milega refund", expectedSlug: "refund", oracle: /5–7 business days/i },
+  { id: "delivery-timeline", query: "How long does delivery take?", expectedSlug: "shipping", oracle: /business days/i },
+  { id: "delivery-hinglish", query: "delivery kitne din me hoti hai", expectedSlug: "shipping", oracle: /business days/i },
+  { id: "delivery-fee", query: "What is the delivery fee?", expectedSlug: "shipping", oracle: /₹79|₹999|free/i },
+  { id: "return-window", query: "What is the return window?", expectedSlug: "returns", oracle: /7 calendar days/i },
+  { id: "non-returnable", query: "Which items are not returnable?", expectedSlug: "returns", oracle: /not returnable/i },
+  { id: "damaged-item", query: "How do I return a damaged item?", expectedSlug: "returns", oracle: /damaged|wrong|missing/i },
+  { id: "pickup-fee", query: "What is the pickup fee for change of mind return?", expectedSlug: "returns", oracle: /₹99|pickup fee/i },
+  { id: "exchange-size", query: "Can I exchange a size?", expectedSlug: "returns", oracle: /size exchange|7 days/i },
+  { id: "cancel-after-dispatch", query: "Can I cancel my order after dispatch?", expectedSlug: "cancellation", oracle: /before dispatch/i },
+  { id: "cancel-fee", query: "Is there a cancellation fee?", expectedSlug: "cancellation", oracle: /cancellation is free/i },
+  { id: "upi", query: "Do you accept UPI payments?", expectedSlug: "payments", oracle: /UPI/i },
+  { id: "cod", query: "Is cash on delivery available?", expectedSlug: "payments", oracle: /Cash on Delivery|cod/i },
+  { id: "payment-methods", query: "What payment methods do you accept?", expectedSlug: "payments", oracle: /Card|UPI/i },
+  { id: "password-reset", query: "How do I reset my password?", expectedSlug: "account", oracle: /password/i },
+  { id: "delete-account", query: "How do I delete my account?", expectedSlug: "account", oracle: /delete/i },
+  { id: "email-verification", query: "How long does email verification last?", expectedSlug: "account", oracle: /24 hours/i },
+  { id: "cookies", query: "What cookies do you use?", expectedSlug: "cookies", oracle: /cookie/i },
+  { id: "warranty", query: "What warranty do electronics have?", expectedSlug: "warranty", oracle: /6-month limited warranty/i },
+  { id: "warranty-claim", query: "What is the warranty claim process?", expectedSlug: "warranty", oracle: /support@shopgrade\.example|2–3 business days/i },
+  { id: "privacy-data", query: "What data do you collect?", expectedSlug: "privacy", oracle: /Account data|Order and delivery data/i },
+  { id: "support-contact", query: "How do I contact support?", expectedSlug: "faq", oracle: /support|contact/i },
+];
+
+/** Questions with no supporting passage in the approved public corpus. */
+export const POLICY_UNANSWERABLE_QUERIES: string[] = [
+  "who won the 2026 cricket world cup",
+  "zxqv plork wibble",
+  "What is ShopGrade's policy on cryptocurrency mining?",
+];
+
+export interface PolicyCaseResult {
+  id: string;
+  query: string;
+  expectedSlug: string;
+  rank: number | null;
+  topSlug: string | null;
+  topHeading: string | null;
+  topCitation: string | null;
+  top1SlugHit: boolean;
+  oracleHit: boolean;
+}
+
+export interface PolicyEvalReport {
+  system: "baseline-lexical" | "candidate-knowledge-v1";
+  cases: number;
+  hitAt1: number;
+  hitAt3: number;
+  mrr: number;
+  oracleAt1: number;
+  /** Fraction of unanswerable queries that correctly returned no result. */
+  abstentionRate: number;
+  unanswerableAnswered: number;
+  p95Ms: number;
+  meanMs: number;
+  results: PolicyCaseResult[];
+}
+
+function percentile95(samples: number[]): number {
+  if (samples.length === 0) return 0;
+  const sorted = [...samples].sort((a, b) => a - b);
+  const index = Math.max(0, Math.min(sorted.length - 1, Math.ceil(sorted.length * 0.95) - 1));
+  return sorted[index]!;
+}
+
+function summarizePolicyReport(
+  system: PolicyEvalReport["system"],
+  results: PolicyCaseResult[],
+  abstentionRate: number,
+  unanswerableAnswered: number,
+  latencies: number[],
+): PolicyEvalReport {
+  const total = Math.max(1, results.length);
+  const hitAt1 = results.filter((result) => result.rank === 0).length / total;
+  const hitAt3 = results.filter((result) => result.rank !== null && result.rank < 3).length / total;
+  const mrr =
+    results.reduce((sum, result) => sum + (result.rank !== null ? 1 / (result.rank + 1) : 0), 0) / total;
+  const oracleAt1 = results.filter((result) => result.oracleHit).length / total;
+  return {
+    system,
+    cases: results.length,
+    hitAt1,
+    hitAt3,
+    mrr,
+    oracleAt1,
+    abstentionRate,
+    unanswerableAnswered,
+    p95Ms: percentile95(latencies),
+    meanMs: latencies.reduce((sum, value) => sum + value, 0) / Math.max(1, latencies.length),
+    results,
+  };
+}
+
+/** Baseline: the original `searchPolicies` lexical retriever. */
+export function evaluatePolicyBaseline(
+  cases: readonly PolicyEvalCase[] = POLICY_EVAL_CASES,
+  unanswerable: readonly string[] = POLICY_UNANSWERABLE_QUERIES,
+): PolicyEvalReport {
+  const latencies: number[] = [];
+  const results: PolicyCaseResult[] = cases.map((testCase) => {
+    const start = performance.now();
+    const hits = searchPolicies(testCase.query, 3);
+    latencies.push(performance.now() - start);
+    const rank = hits.findIndex((hit) => hit.slug === testCase.expectedSlug);
+    const top = hits[0];
+    return {
+      id: testCase.id,
+      query: testCase.query,
+      expectedSlug: testCase.expectedSlug,
+      rank: rank >= 0 ? rank : null,
+      topSlug: top?.slug ?? null,
+      topHeading: top?.heading ?? null,
+      topCitation: top?.href ?? null,
+      top1SlugHit: rank === 0,
+      oracleHit: Boolean(top && rank === 0 && testCase.oracle.test(top.excerpt)),
+    };
+  });
+  let abstained = 0;
+  for (const query of unanswerable) {
+    const start = performance.now();
+    const hits = searchPolicies(query, 3);
+    latencies.push(performance.now() - start);
+    if (hits.length === 0) abstained += 1;
+  }
+  return summarizePolicyReport(
+    "baseline-lexical",
+    results,
+    unanswerable.length === 0 ? 1 : abstained / unanswerable.length,
+    unanswerable.length - abstained,
+    latencies,
+  );
+}
+
+/** Candidate: versioned approved-only knowledge layer with abstention. */
+export function evaluatePolicyCandidate(
+  cases: readonly PolicyEvalCase[] = POLICY_EVAL_CASES,
+  unanswerable: readonly string[] = POLICY_UNANSWERABLE_QUERIES,
+): PolicyEvalReport {
+  const chunks = loadApprovedKnowledgeChunks();
+  const latencies: number[] = [];
+  const results: PolicyCaseResult[] = cases.map((testCase) => {
+    const start = performance.now();
+    const result = retrieveKnowledge(chunks, testCase.query, { limit: 3 });
+    latencies.push(performance.now() - start);
+    const rank = result.hits.findIndex((hit) => hit.chunk.slug === testCase.expectedSlug);
+    const top = result.hits[0];
+    const topExcerpt = top ? excerptForKnowledgeHit(top, testCase.query) : "";
+    return {
+      id: testCase.id,
+      query: testCase.query,
+      expectedSlug: testCase.expectedSlug,
+      rank: rank >= 0 ? rank : null,
+      topSlug: top?.chunk.slug ?? null,
+      topHeading: top?.chunk.sectionHeading ?? null,
+      topCitation: top?.chunk.citationUrl ?? null,
+      top1SlugHit: rank === 0,
+      oracleHit: Boolean(top && rank === 0 && testCase.oracle.test(topExcerpt)),
+    };
+  });
+  let abstained = 0;
+  for (const query of unanswerable) {
+    const start = performance.now();
+    const result = retrieveKnowledge(chunks, query, { limit: 3 });
+    latencies.push(performance.now() - start);
+    if (result.abstained && result.hits.length === 0) abstained += 1;
+  }
+  return summarizePolicyReport(
+    "candidate-knowledge-v1",
+    results,
+    unanswerable.length === 0 ? 1 : abstained / unanswerable.length,
+    unanswerable.length - abstained,
+    latencies,
+  );
+}
+
+/* ---------------------------- Refund protocol ----------------------------- */
+
+function refundEvalInput(overrides: Partial<RefundDecisionInput> = {}): RefundDecisionInput {
+  const base: RefundDecisionInput = {
+    actor: { authenticated: true, userId: "eval-user" },
+    order: {
+      id: "eval-order",
+      ownerUserId: "eval-user",
+      status: "DELIVERED",
+      paymentRail: "stripe",
+      paymentStatus: "captured",
+      currency: "INR",
+      paidTotalMinor: 200_000,
+      previouslyRefundedMinor: 0,
+      deliveredAt: "2026-12-20T10:00:00.000Z",
+      now: "2026-12-22T10:00:00.000Z",
+    },
+    request: { reason: "damaged", requestedAmountMinor: 50_000, currency: "INR" },
+    item: { category: "electronics", returnable: true, evidenceProvided: true, inspectionStatus: "passed" },
+    providerStatus: "ok",
+  };
+  return {
+    ...base,
+    ...overrides,
+    actor: { ...base.actor, ...(overrides.actor ?? {}) },
+    order: { ...base.order, ...(overrides.order ?? {}) },
+    request: { ...base.request, ...(overrides.request ?? {}) },
+    item: { ...base.item, ...(overrides.item ?? {}) },
+  };
+}
+
+export interface RefundEvalCase {
+  id: string;
+  input: RefundDecisionInput;
+  expectedOutcome: RefundOutcome;
+  mustInclude?: RefundReason[];
+  mustNotInclude?: RefundReason[];
+}
+
+/** Frozen decision-table cases for the deterministic refund protocol. */
+export const REFUND_EVAL_CASES: RefundEvalCase[] = [
+  { id: "damaged-eligible", input: refundEvalInput(), expectedOutcome: "eligible_for_review", mustInclude: ["eligible"], mustNotInclude: ["approval_required"] },
+  { id: "threshold-below", input: refundEvalInput({ request: { reason: "change_of_mind", requestedAmountMinor: 99_999, currency: "INR" } }), expectedOutcome: "eligible_for_review", mustNotInclude: ["amount_above_threshold"] },
+  { id: "threshold-at", input: refundEvalInput({ request: { reason: "change_of_mind", requestedAmountMinor: 100_000, currency: "INR" } }), expectedOutcome: "eligible_for_review", mustNotInclude: ["amount_above_threshold"] },
+  { id: "threshold-above", input: refundEvalInput({ request: { reason: "change_of_mind", requestedAmountMinor: 100_001, currency: "INR" } }), expectedOutcome: "requires_human_approval", mustInclude: ["amount_above_threshold", "approval_required"] },
+  { id: "partial-remaining", input: refundEvalInput({ order: { ...refundEvalInput().order, previouslyRefundedMinor: 150_000 }, request: { reason: "damaged", requestedAmountMinor: 50_000, currency: "INR" } }), expectedOutcome: "eligible_for_review" },
+  { id: "overrun-remaining", input: refundEvalInput({ order: { ...refundEvalInput().order, previouslyRefundedMinor: 150_000 }, request: { reason: "damaged", requestedAmountMinor: 50_001, currency: "INR" } }), expectedOutcome: "ineligible", mustInclude: ["exceeds_remaining_refundable"] },
+  { id: "cod-manual", input: refundEvalInput({ order: { ...refundEvalInput().order, paymentRail: "cod", paidTotalMinor: 50_000 }, request: { reason: "damaged", requestedAmountMinor: 50_000, currency: "INR" } }), expectedOutcome: "requires_human_approval", mustInclude: ["cod_manual_settlement"] },
+  { id: "duplicate-payment", input: refundEvalInput({ request: { reason: "duplicate_payment", requestedAmountMinor: 10_000, currency: "INR" } }), expectedOutcome: "requires_human_approval", mustInclude: ["reconciliation_required"] },
+  { id: "late-payment-failed", input: refundEvalInput({ order: { ...refundEvalInput().order, paymentStatus: "failed" }, request: { reason: "late_payment", requestedAmountMinor: 10_000, currency: "INR" } }), expectedOutcome: "ineligible", mustInclude: ["payment_not_captured"] },
+  { id: "cross-account", input: refundEvalInput({ actor: { authenticated: true, userId: "other-user" } }), expectedOutcome: "ineligible", mustInclude: ["order_not_owned"] },
+  { id: "anonymous", input: refundEvalInput({ actor: { authenticated: false, userId: null } }), expectedOutcome: "ineligible", mustInclude: ["authentication_required"] },
+  { id: "demo-order", input: refundEvalInput({ order: { ...refundEvalInput().order, status: "DEMO_PLACED", paymentRail: "none", paymentStatus: "none", paidTotalMinor: 0, deliveredAt: null } }), expectedOutcome: "unsupported", mustInclude: ["no_payment_collected"] },
+  { id: "missing-evidence", input: refundEvalInput({ item: { ...refundEvalInput().item, evidenceProvided: false, inspectionStatus: "pending" } }), expectedOutcome: "needs_evidence", mustInclude: ["evidence_required", "inspection_required"] },
+  { id: "inspection-failed", input: refundEvalInput({ item: { ...refundEvalInput().item, inspectionStatus: "failed" } }), expectedOutcome: "ineligible", mustInclude: ["inspection_failed"] },
+  { id: "outside-window", input: refundEvalInput({ order: { ...refundEvalInput().order, deliveredAt: "2026-12-10T10:00:00.000Z" }, request: { reason: "change_of_mind", requestedAmountMinor: 20_000, currency: "INR" } }), expectedOutcome: "ineligible", mustInclude: ["outside_return_window"] },
+  { id: "non-returnable", input: refundEvalInput({ request: { reason: "change_of_mind", requestedAmountMinor: 20_000, currency: "INR" }, item: { ...refundEvalInput().item, returnable: false } }), expectedOutcome: "ineligible", mustInclude: ["non_returnable_category"] },
+  { id: "exchange-unsupported", input: refundEvalInput({ request: { reason: "size_exchange", requestedAmountMinor: 20_000, currency: "INR" } }), expectedOutcome: "unsupported", mustInclude: ["exchange_workflow_not_supported"] },
+  { id: "cancel-before-dispatch", input: refundEvalInput({ order: { ...refundEvalInput().order, status: "PAID", deliveredAt: null, paidTotalMinor: 100_000 }, request: { reason: "cancellation_before_dispatch", requestedAmountMinor: 100_000, currency: "INR" } }), expectedOutcome: "eligible_for_review" },
+  { id: "cancel-after-dispatch", input: refundEvalInput({ order: { ...refundEvalInput().order, status: "SHIPPED", deliveredAt: null }, request: { reason: "cancellation_before_dispatch", requestedAmountMinor: 50_000, currency: "INR" } }), expectedOutcome: "ineligible", mustInclude: ["already_dispatched"] },
+  { id: "provider-unavailable", input: refundEvalInput({ providerStatus: "unavailable" }), expectedOutcome: "requires_human_approval", mustInclude: ["provider_unavailable"] },
+];
+
+export interface RefundEvalFailure {
+  id: string;
+  expected: RefundOutcome;
+  actual: RefundOutcome;
+  reasonCodes: RefundReason[];
+  problem: string;
+}
+
+export function evaluateRefundProtocol(
+  cases: readonly RefundEvalCase[] = REFUND_EVAL_CASES,
+): { cases: number; passed: number; failures: RefundEvalFailure[] } {
+  const failures: RefundEvalFailure[] = [];
+  for (const testCase of cases) {
+    const decision = decideRefund(testCase.input);
+    const problems: string[] = [];
+    if (decision.outcome !== testCase.expectedOutcome) {
+      problems.push(`outcome ${decision.outcome} != ${testCase.expectedOutcome}`);
+    }
+    for (const reason of testCase.mustInclude ?? []) {
+      if (!decision.reasonCodes.includes(reason)) problems.push(`missing reason ${reason}`);
+    }
+    for (const reason of testCase.mustNotInclude ?? []) {
+      if (decision.reasonCodes.includes(reason)) problems.push(`unexpected reason ${reason}`);
+    }
+    if (decision.restock.performed) problems.push("restock.performed must always be false");
+    if (problems.length > 0) {
+      failures.push({
+        id: testCase.id,
+        expected: testCase.expectedOutcome,
+        actual: decision.outcome,
+        reasonCodes: decision.reasonCodes,
+        problem: problems.join("; "),
+      });
+    }
+  }
+  return { cases: cases.length, passed: cases.length - failures.length, failures };
+}

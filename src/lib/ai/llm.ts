@@ -1,6 +1,7 @@
 import { getEnv, isAiConfigured } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import type { AssistantIntent } from "@/lib/ai/types";
+import { findUngroundedClaims } from "@/lib/ai/grade/grounding";
 
 export interface LlmConfig {
   baseUrl?: string;
@@ -63,9 +64,10 @@ function extractOrderNumbers(text: string): string[] {
 }
 
 /**
- * Rejects LLM output that invents prices or order numbers not present in the
- * grounded facts. Product cards, policy citations and orders shown in the UI
- * are always deterministic regardless of this check.
+ * Rejects LLM output that invents amounts, order numbers, percentages,
+ * durations, dates, URLs or email addresses not present in the grounded facts.
+ * Product cards, policy citations and orders shown in the UI are always
+ * deterministic regardless of this check.
  */
 export function validateGroundedReply(text: string, allowedFacts: string): string | null {
   const cleaned = text.replace(/^["'`]+|["'`]+$/g, "").replace(/\r\n/g, "\n").trim();
@@ -79,6 +81,16 @@ export function validateGroundedReply(text: string, allowedFacts: string): strin
   for (const orderNumber of extractOrderNumbers(cleaned)) {
     if (!allowedOrders.has(orderNumber)) return null;
   }
+  // Extended claim checks: percentages, durations, dates, URLs and emails.
+  const extendedViolations = findUngroundedClaims(cleaned, allowedFacts).filter(
+    (violation) =>
+      violation.kind === "percent" ||
+      violation.kind === "duration" ||
+      violation.kind === "date" ||
+      violation.kind === "url" ||
+      violation.kind === "email",
+  );
+  if (extendedViolations.length > 0) return null;
   return cleaned;
 }
 

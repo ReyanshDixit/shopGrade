@@ -58,6 +58,14 @@ export interface AssistantPolicy {
   heading: string | null;
   excerpt: string;
   updatedAt: string;
+  /** Versioned knowledge metadata for the exact approved section cited. */
+  docId?: string;
+  version?: string;
+  sectionId?: string | null;
+  contentHash?: string;
+  citationUrl?: string;
+  effectiveDate?: string;
+  approvalStatus?: string;
 }
 
 export interface AssistantOrderItem {

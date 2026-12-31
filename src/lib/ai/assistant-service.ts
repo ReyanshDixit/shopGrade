@@ -1,6 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { formatMinor } from "@/lib/money";
-import { buildPolicyContext } from "@/lib/policies";
+import {
+  buildApprovedKnowledgeContext,
+  excerptForKnowledgeHit,
+} from "@/lib/ai/grade/knowledge";
 import type { SessionUser } from "@/lib/auth/types";
 import {
   CATEGORY_BROWSE_TERMS,
@@ -355,11 +358,16 @@ async function handlePolicy(
   parsed: ParsedAssistantQuery,
   llm?: LlmRewriteOptions,
 ): Promise<AssistantDraft> {
-  const { context, citations } = buildPolicyContext(parsed.raw, 2);
-  if (citations.length === 0) {
+  // Approved, versioned public policy sections only (ACL filtered before
+  // retrieval); no private records or drafts are ever part of this index.
+  const { context, citations, abstained } = await buildApprovedKnowledgeContext(parsed.raw, {
+    limit: 2,
+    roles: [],
+  });
+  if (abstained || citations.length === 0) {
     return {
       reply:
-        "I couldn't match that to a specific ShopGrade policy. I can answer questions about refunds, cancellations, returns and exchanges, shipping, payments, accounts, privacy, cookies, warranty and terms — or you can browse every policy document.",
+        "I couldn't match that to a specific approved ShopGrade policy section, so I won't guess. I can answer questions about refunds, cancellations, returns and exchanges, shipping, payments, accounts, privacy, cookies, warranty and terms — or you can browse every policy document.",
       grounded: false,
       aiGenerated: false,
       products: [],
@@ -373,36 +381,45 @@ async function handlePolicy(
     };
   }
 
-  const top = citations[0]!;
-  const second = citations[1];
-  const lead = top.heading
-    ? `Here's what the ShopGrade ${top.title} says under "${top.heading}":`
-    : `Here's the relevant part of the ShopGrade ${top.title}:`;
+  const topHit = citations[0]!;
+  const top = topHit.chunk;
+  const secondHit = citations[1];
+  const topExcerpt = excerptForKnowledgeHit(topHit, parsed.raw);
+  const lead = `Here's what the ShopGrade ${top.title} says under "${top.sectionHeading}":`;
   const draftReply = [
     lead,
     "",
-    top.excerpt,
+    topExcerpt,
     "",
-    `Source: ${top.title}${top.heading ? ` — ${top.heading}` : ""} (${top.href})`,
-    ...(second
-      ? [`Also see: ${second.title}${second.heading ? ` — ${second.heading}` : ""} (${second.href})`]
+    `Source: ${top.title} — ${top.sectionHeading} (${top.citationUrl}, version ${top.version}, effective ${top.effectiveDate})`,
+    ...(secondHit
+      ? [
+          `Also see: ${secondHit.chunk.title} — ${secondHit.chunk.sectionHeading} (${secondHit.chunk.citationUrl})`,
+        ]
       : []),
   ].join("\n");
 
   const policies: AssistantPolicy[] = citations.map((hit) => ({
-    slug: hit.slug,
-    title: hit.title,
-    category: hit.category,
-    href: hit.href,
-    heading: hit.heading,
-    excerpt: hit.excerpt,
-    updatedAt: hit.updatedAt,
+    slug: hit.chunk.slug,
+    title: hit.chunk.title,
+    category: hit.chunk.category,
+    href: hit.chunk.citationUrl,
+    heading: hit.chunk.sectionHeading,
+    excerpt: excerptForKnowledgeHit(hit, parsed.raw),
+    updatedAt: hit.chunk.updatedAt,
+    docId: hit.chunk.docId,
+    version: hit.chunk.version,
+    sectionId: hit.chunk.sectionId,
+    contentHash: hit.chunk.contentHash,
+    citationUrl: hit.chunk.citationUrl,
+    effectiveDate: hit.chunk.effectiveDate,
+    approvalStatus: hit.chunk.approvalStatus,
   }));
 
   const actions: AssistantAction[] = citations.map((hit, index) => ({
     type: "open_policy",
-    label: hit.heading ? `${hit.title}: ${hit.heading}` : `Read ${hit.title}`,
-    href: hit.href,
+    label: `${hit.chunk.title}: ${hit.chunk.sectionHeading}`,
+    href: hit.chunk.citationUrl,
     primary: index === 0,
   }));
 
@@ -410,7 +427,7 @@ async function handlePolicy(
     {
       message: parsed.raw,
       intent: "policy",
-      facts: `POLICY EXCERPTS FROM SHOPGRADE POLICY DOCUMENTS:\n${context}`,
+      facts: `POLICY EXCERPTS FROM APPROVED SHOPGRADE POLICY DOCUMENTS:\n${context}`,
       draftReply,
     },
     llm,
