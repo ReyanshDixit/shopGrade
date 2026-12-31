@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { Loader2, Search, X } from "lucide-react";
 import { formatMinor } from "@/lib/money";
 import { apiFetch } from "@/lib/api-client";
-import { catalogSourceShortLabel } from "@/lib/catalog/source";
 
 interface Suggestion {
   id: string;
@@ -135,7 +134,7 @@ export function SearchBar({ className = "" }: { className?: string }) {
                   >
                     <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[#efeae0] bg-white p-1 text-xs font-semibold text-muted">
                       {item.image ? (
-                        // eslint-disable-next-line @next/next/no-img-element -- thumbnails come from remote dataset/CDN or presigned S3 hosts not known at build time
+                        // eslint-disable-next-line @next/next/no-img-element -- thumbnails come from remote catalog/CDN or presigned S3 hosts not known at build time
                         <img
                           src={item.image}
                           alt=""
@@ -150,9 +149,7 @@ export function SearchBar({ className = "" }: { className?: string }) {
                       <span className="block truncate text-sm font-semibold text-ink">
                         {item.name}
                       </span>
-                      <span className="block text-xs text-muted">
-                        {item.brand} · {catalogSourceShortLabel(item.catalogSource)}
-                      </span>
+                      <span className="block text-xs text-muted">{item.brand}</span>
                     </span>
                     <span className="text-sm font-semibold text-ink">
                       {formatMinor(item.priceMinor, item.currency)}

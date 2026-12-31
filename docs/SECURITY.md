@@ -7,11 +7,15 @@ This document describes the controls implemented in the codebase and the deploym
 - Passwords are hashed with Argon2id (`@node-rs/argon2`); password policy requires at least 10 characters with lower, upper and numeric characters. Login failures return a generic message and run a dummy hash verification to reduce user enumeration through timing.
 - Access tokens are short-lived JWTs (15 minutes by default) signed with `AUTH_SECRET` (minimum 32 characters) in httpOnly, `SameSite=Lax`, `Secure` (production) cookies.
 - Refresh tokens are opaque 48-byte random values stored only as SHA-256 hashes, scoped to `/api/auth`, rotated on every refresh. Presentation of a revoked token revokes the entire token family and clears cookies.
-- Google OIDC uses PKCE with S256, a signed short-lived state cookie and strict redirect URI validation. Accounts link only on verified email; a new OAuth user gets the `CUSTOMER` role.
-- Logout revokes the refresh-token family, clears cookies and writes an audit-friendly log line.
+- Google sign-in uses Auth.js v5 (`next-auth@5.0.0-beta.32`) with the Google provider, PKCE and Auth.js's own state/nonce/CSRF handling; sessions are signed JWT cookies (`authjs.session-token`, httpOnly, `SameSite=Lax`, `Secure` in production, 30-day expiry). The `signIn` callback independently verifies the Google ID token server-side (`src/lib/auth/google-token.ts`): RS256 signature against Google's JWKS, issuer `https://accounts.google.com`, audience `GOOGLE_CLIENT_ID`, expiry, `sub`/`email` presence and `email_verified === true`. Missing or invalid tokens reject sign-in. Accounts link only on verified email; a new OAuth user gets the `CUSTOMER` role; inactive users are rejected.
+- AUTH_SECRET: required in production (>= 32 chars, `getAuthSecret()` throws when missing); the same secret signs Auth.js JWT sessions and legacy `sg_access` tokens.
+- `getSessionUser()` accepts either session and always re-reads the `User` row from PostgreSQL, so role changes and deactivation take effect immediately. Legacy sessions are also checked on every request.
+- Logout calls Auth.js `signOut()` from the UI, revokes the refresh-token family when present, clears cookies and writes an audit-friendly log line.
 - Password reset and email verification tokens are 32-byte random values stored only as SHA-256 hashes with single-use consumption and expiry (30 minutes for reset, 24 hours for verification). Forgot-password always returns the same generic message to limit enumeration; reset and password change revoke refresh-token families.
 - Customers can delete their own account after re-entering their password (or typing `DELETE` for OAuth-only accounts). Seller and admin accounts cannot be self-deleted from the storefront.
-- Session cookies cannot be read by JavaScript. Admin pages are client-rendered and call `/api/admin/*` only after the server-side layout check passes.
+- Session cookies are httpOnly and cannot be read by JavaScript.
+- Admin RBAC is enforced on the server twice: every `/api/admin/*` route calls `requireRole([...])` (`401` for anonymous, `403` for wrong role) and every `/admin/*` page calls `requirePageRole()` — anonymous users are redirected to `/login?next=...` and authenticated non-admins receive a real HTTP `403` from the Next.js `forbidden()` boundary (`src/app/forbidden.tsx`, `experimental.authInterrupts`). Admin API routes also check ownership for sellers and reject role/stock/total mass assignment.
+- Grade's `place_demo_order` and `get_order_status` tools require the session user inside the tool itself; `get_order_status` queries `Order` with `userId = session.user.id`, so another account's order number returns "not found"; `place_demo_order` rejects guests and is limited to 5 orders per 5 minutes per account regardless of request wording.
 
 ## Authorization
 
@@ -23,7 +27,7 @@ This document describes the controls implemented in the codebase and the deploym
 
 - Same-origin enforcement on `POST`/`PUT`/`PATCH`/`DELETE`: if an `Origin` header is present it must match the request host or `APP_URL` host; requests with `Sec-Fetch-Site: cross-site` and no `Origin` are rejected.
 - JSON endpoints require `Content-Type: application/json` and reject bodies over 1 MB with `413`.
-- Security headers are set globally in `next.config.ts`: Content-Security-Policy, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` (camera/microphone/geolocation disabled), HSTS in production, and `X-Powered-By` is disabled.
+- Security headers are set globally in `next.config.ts`: Content-Security-Policy, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` (camera/microphone/geolocation/payment/usb disabled), HSTS in production, and `X-Powered-By` is disabled.
 - CSP allows `'unsafe-inline'` styles for Next.js and does not enable `unsafe-eval`; review the policy when adding third-party scripts.
 - Error responses never include stack traces. Unexpected errors are logged and sent to Sentry when configured, and the client receives only a generic message and request ID.
 
@@ -50,7 +54,7 @@ This document describes the controls implemented in the codebase and the deploym
 ## Rate limiting and abuse controls
 
 - Sliding-window rate limits are enforced in `src/lib/rate-limit.ts` with an atomic Redis Lua script and an in-process fallback when Redis is unavailable.
-- Defaults: login 10/min/IP, register 10/min/IP, refresh 60/min/IP, checkout 10/min per user or guest identity, product search 120/min/IP, typeahead 90/min/IP, admin writes 60/min/IP, image presign 30/min/IP, assistant 30/min/IP, password forgot/change 5 per 15 min, password reset 10 per 15 min, email verification 20 per 15 min/IP and 3 resends per 15 min per user.
+- Defaults: login 10/min/IP, register 10/min/IP, refresh 60/min/IP, checkout 10/min per user or guest identity, product search 120/min/IP, typeahead 90/min/IP, admin writes 60/min/IP, image presign 30/min/IP, `/api/agent` 20/min/IP (plus 5 demo orders per 5 minutes per account inside `place_demo_order`), legacy `/api/assistant` 30/min/IP, password forgot/change 5 per 15 min, password reset 10 per 15 min, email verification 20 per 15 min/IP and 3 resends per 15 min per user.
 - Set `RATE_LIMIT_FAIL_CLOSED=true` in production if you prefer rejecting requests during a Redis outage instead of falling back to per-instance memory limits.
 - IP addresses come from `x-forwarded-for` (first value) or `x-real-ip`. Only trust these headers behind a proxy you control; otherwise clients can spoof them. Put a WAF/load balancer in front and strip inbound forwarding headers.
 - Because limits are keyed per IP (and per user for checkout), run a shared Redis so multiple web instances enforce one limit.
@@ -76,9 +80,10 @@ This document describes the controls implemented in the codebase and the deploym
 - Cookies are httpOnly and scoped. A cookie consent banner and privacy/terms pages are included; review and adapt them with counsel for your jurisdiction (GDPR/DPDP/CCPA) before launch.
 - Password reset, email verification, password change, saved addresses and customer self-service deletion are implemented. MFA is not implemented, and email verification is recorded without being enforced as a checkout gate.
 - Password-reset and verification links are delivered only when `RESEND_API_KEY` is configured; without it, no email leaves the system.
-- The optional AI assistant never sends order data to an external model and skips LLM rewriting for order intents. Product/policy prompts contain only catalog or policy text. Conversations are stored only in the browser tab's `sessionStorage`; the server keeps no chat transcript.
+- Grade (the ShopGrade Concierge) runs its embeddings and optional tool-planning model on the operator-configured local Ollama endpoint; order data is never sent to an AI model, `get_order_status` results are formatted deterministically from PostgreSQL and the legacy external reply rewriter is skipped for order intents. Product/policy prompts contain only catalog or policy text. Conversations are stored only in the browser tab's `sessionStorage` (`shopgrade_grade_thread_v1`, last 24 messages); the server keeps no chat transcript. Demo orders collect no payment and write no `Payment` row.
 - The optional Supabase integration is storage-only and server-mediated through the service-role key; `SUPABASE_ANON_KEY` is reserved for future client features and is not required. If you add Row Level Security policies in Supabase, keep the media bucket read-only for anon and write-only for the service role.
-- Razorpay, Stripe, Supabase and AI keys belong in the secret manager; rotate them independently. Leaving AI and Supabase variables blank keeps the deterministic assistant and S3-compatible storage active.
+- Razorpay, Stripe, Supabase, Google OAuth and AI keys belong in the secret manager; rotate them independently. Leaving AI and Supabase variables blank keeps the deterministic Grade tool loop and S3-compatible storage active.
+- Browser extension (platform): the Chrome/Firefox manifests request only `storage`, `activeTab` and `scripting`, with no broad `host_permissions` and no always-on `content_scripts`. The audit collector is injected via `chrome.scripting.executeScript` into the active tab only when the user starts an audit, so the extension does not read pages in the background.
 
 ## Supply chain and build
 

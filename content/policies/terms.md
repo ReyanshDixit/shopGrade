@@ -24,7 +24,7 @@ You must be at least 18 years old, or have permission from a parent or guardian,
 
 ## 3. Catalog, demo data and pricing
 
-This ShopGrade deployment ships a dataset-backed **demo catalog**. Product names, brands and images come from documented public datasets, while prices, discounts, ratings, review counts, stock, badges and delivery estimates are simulated and are not supplier-authoritative. Product provenance (`DEMO`, `SUPPLIER` or `UNVERIFIED`) is shown where applicable; `UNVERIFIED` listings cannot be purchased.
+This ShopGrade deployment ships the **ShopGrade demo fashion catalog** (Men, Women, Boys and Girls). Product records, prices, stock and orders live in the ShopGrade database; ratings, review counts, badges and delivery estimates are demo fields and are not supplier-authoritative. Product source labels (`DEMO`, `SUPPLIER` or `UNVERIFIED`) are shown where applicable; `UNVERIFIED` listings cannot be purchased.
 
 All prices are shown in Indian Rupees (INR) and include the tax estimate shown at checkout. We try to display accurate information, but errors can occur. If a listing or price is clearly incorrect, we may cancel the affected order and refund the amount paid under the [Cancellation Policy](/policies/cancellation).
 
@@ -62,13 +62,13 @@ We may suspend accounts, cancel orders or restrict access for violations.
 
 ## 8. Shopping assistant
 
-The ShopGrade assistant recommends products from the live catalog and answers policy questions from ShopGrade's policy documents. Recommendations, ratings, review counts and stock for the demo catalog are simulated and are informational; always check the product page, size/variant, price and stock before buying. The assistant does not give medical, legal or financial advice. Do not enter payment credentials, OTPs, passwords or sensitive information into the assistant.
+**Grade**, the ShopGrade Concierge, recommends products from the live catalog, estimates shipping, places demo orders and answers policy and order questions using structured tools over ShopGrade's own data. Ratings, review counts and stock are shown for information; always check the product page, size/variant, price and stock before buying. Grade does not give medical, legal or financial advice. Do not enter payment credentials, OTPs, passwords or sensitive information into the assistant.
 
-When an external AI provider is configured, replies may be refined by that provider using your message and catalog/policy context as described in the [Privacy Policy](/policies/privacy). Replies can occasionally be inaccurate or incomplete; the policy pages and your order records prevail.
+Grade uses a local AI model (Ollama) when the operator configures one for embeddings and tool planning; otherwise it runs deterministically inside our own application. No order data is sent to any external AI provider; order lookups happen server-side against your own account. Replies can occasionally be inaccurate or incomplete; the policy pages and your order records prevail.
 
 ## 9. Intellectual property
 
-The ShopGrade name, design, software and original content belong to ShopGrade or its licensors. Dataset product data and images remain subject to their source licences (Amazon Berkeley Objects, CC BY 4.0; DummyJSON, MIT) and third-party brand owners retain their rights. You may not imply endorsement by any brand, Amazon or dataset authors. You receive a limited, personal, non-transferable right to use the storefront for shopping and information.
+The ShopGrade name, design, software and original content belong to ShopGrade or its licensors. Catalog product names, artwork and descriptions are generated for this demo storefront, and third-party brand owners retain their rights. You may not imply endorsement by any brand. You receive a limited, personal, non-transferable right to use the storefront for shopping and information.
 
 ## 10. Disclaimers and limitation of liability
 

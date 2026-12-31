@@ -9,6 +9,7 @@ import {
   Check,
   ExternalLink,
   FileText,
+  GraduationCap,
   Loader2,
   LogIn,
   Package,
@@ -36,15 +37,16 @@ import type {
 } from "@/lib/ai/types";
 import type { CartDto } from "@/lib/services/cart-service";
 
-const STORAGE_KEY = "shopgrade_assistant_thread_v1";
+const STORAGE_KEY = "shopgrade_grade_thread_v1";
 const MAX_STORED_MESSAGES = 24;
 const MAX_HISTORY_MESSAGES = 8;
 
 const STARTER_PROMPTS = [
-  "Show me a T-shirt in size M under ₹8,000 with good reviews",
-  "What is your refund timeline?",
+  "Show me warm jackets for a 10-year-old boy",
+  "Show girls dresses",
+  "Show boys clothes",
+  "Estimate shipping to 560001 for sgf0015",
   "Where is my last order?",
-  "How do I use Cash on Delivery?",
 ];
 
 interface ThreadMessage {
@@ -448,6 +450,13 @@ function GroundingBadges({ response }: { response: AssistantResponse }) {
       label: "Your account orders",
     });
   }
+  if (response.toolCalls && response.toolCalls.length > 0) {
+    const names = [...new Set(response.toolCalls.map((call) => call.name))];
+    badges.push({
+      icon: <GraduationCap className="h-3.5 w-3.5" aria-hidden="true" />,
+      label: `Grade tools: ${names.join(", ")}`,
+    });
+  }
   if (response.aiGenerated) {
     badges.push({
       icon: <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />,
@@ -492,11 +501,11 @@ function AssistantBubble({
         )}
         aria-hidden="true"
       >
-        <Sparkles className="h-4 w-4" />
+        <GraduationCap className="h-4 w-4" />
       </span>
       <div className="min-w-0 max-w-full flex-1 rounded-[24px] rounded-tl-lg border border-[#e6e1d6] bg-white px-4 py-3.5 shadow-[0_1px_2px_rgba(20,32,26,0.03)]">
         <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-moss">
-          ShopGrade Assistant
+          Grade · ShopGrade Concierge
         </p>
 
         {message.failed ? (
@@ -571,7 +580,7 @@ function TypingBubble({ compact }: { compact: boolean }) {
         )}
         aria-hidden="true"
       >
-        <Sparkles className="h-4 w-4" />
+        <GraduationCap className="h-4 w-4" />
       </span>
       <div className="inline-flex items-center gap-2 rounded-[24px] rounded-tl-lg border border-[#e6e1d6] bg-white px-4 py-3 text-xs font-medium text-muted">
         <span className="flex items-center gap-1" aria-hidden="true">
@@ -579,7 +588,7 @@ function TypingBubble({ compact }: { compact: boolean }) {
           <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-moss [animation-delay:-0.1s]" />
           <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-moss" />
         </span>
-        Searching the catalog, policies and your account...
+        Grade is checking the catalog, shipping rules and your orders...
       </div>
     </div>
   );
@@ -598,14 +607,15 @@ function EmptyState({
   return (
     <div className="mx-auto flex max-w-lg flex-col items-center px-1 py-5 text-center sm:py-8">
       <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-forest text-lime">
-        <Sparkles className="h-6 w-6" aria-hidden="true" />
+        <GraduationCap className="h-6 w-6" aria-hidden="true" />
       </span>
       <h2 className="mt-3 font-display text-2xl font-extrabold tracking-[-0.035em] text-ink">
-        What can I help you find?
+        Hi, I&apos;m Grade. What can I help you find?
       </h2>
       <p className="mt-2 max-w-md text-sm leading-6 text-muted">
-        Ask in plain English or Hinglish. I search the live ShopGrade catalog, answer from
-        our policy documents and can check your own orders when you are signed in.
+        I&apos;m the ShopGrade Concierge. Ask in English or Hinglish for fashion across Men,
+        Women, Boys and Girls, delivery estimates, policy answers, or a demo order. I can
+        check your real orders when you are signed in.
       </p>
       <div className="mt-5 flex w-full flex-col gap-2">
         {prompts.map((prompt) => (
@@ -626,7 +636,7 @@ function EmptyState({
       </div>
       <p className="mt-4 inline-flex items-center gap-1.5 text-[11px] leading-4 text-muted">
         <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        Grounded in catalog, policy and order data. I never ask for OTPs, UPI PINs or card details.
+        Grounded in the live catalog, shipping rules, policies and your account orders. Grade never asks for OTPs, UPI PINs or card details.
       </p>
     </div>
   );
@@ -741,7 +751,7 @@ export function AssistantChat({
     setMessages(nextMessages);
 
     try {
-      const response = await apiFetch<AssistantResponse>("/api/assistant", {
+      const response = await apiFetch<AssistantResponse>("/api/agent", {
         method: "POST",
         json: {
           message: text,
@@ -768,7 +778,7 @@ export function AssistantChat({
       const failure: ThreadMessage = {
         id: createMessageId(),
         role: "assistant",
-        content: `I couldn't reach the assistant just now${detail}. Please try again in a moment.`,
+        content: `I couldn't reach Grade just now${detail}. Please try again in a moment.`,
         failed: true,
       };
       const withFailure = [...messagesRef.current, failure];
@@ -837,17 +847,17 @@ export function AssistantChat({
       {mode === "widget" ? (
         <div className="flex items-center gap-3 bg-forest px-4 py-3.5 text-cream">
           <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-lime text-ink">
-            <Sparkles className="h-5 w-5" aria-hidden="true" />
+            <GraduationCap className="h-5 w-5" aria-hidden="true" />
           </span>
           <div className="min-w-0 flex-1">
             <p className="font-display text-base font-extrabold leading-tight tracking-[-0.03em] text-white">
-              Shopping Assistant
+              Grade
             </p>
-            <p className="text-[11px] text-cream/70">Catalog, policies and your orders</p>
+            <p className="text-[11px] text-cream/70">ShopGrade Concierge · fashion, delivery, orders</p>
           </div>
           <Link
             href="/assistant"
-            aria-label="Open full-page assistant"
+            aria-label="Open full-page Grade chat"
             className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 text-cream transition-colors hover:bg-white/20"
             onClick={onClose}
           >
@@ -855,7 +865,7 @@ export function AssistantChat({
           </Link>
           <button
             type="button"
-            aria-label="Close assistant"
+            aria-label="Close Grade"
             onClick={onClose}
             className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 text-cream transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime"
           >
@@ -887,7 +897,7 @@ export function AssistantChat({
         ref={scrollRef}
         role="log"
         aria-live="polite"
-        aria-label="Conversation with the ShopGrade assistant"
+        aria-label="Conversation with Grade, the ShopGrade Concierge"
         className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain bg-[#faf8f2] px-3.5 py-4 sm:px-5"
       >
         {messages.length === 0 && !loading ? (
@@ -928,7 +938,7 @@ export function AssistantChat({
             onClick={onClose}
             className="text-[11px] font-semibold text-moss hover:text-forest"
           >
-            Open full-page assistant
+            Open full-page Grade chat
           </Link>
           <button
             type="button"
@@ -943,7 +953,7 @@ export function AssistantChat({
       <form onSubmit={handleSubmit} className="border-t border-[#e6e1d6] bg-white p-3 sm:p-4">
         <div className="flex items-end gap-2 rounded-[24px] border border-[#dcd6c8] bg-cream/60 p-1.5 transition-colors focus-within:border-forest focus-within:bg-white focus-within:ring-2 focus-within:ring-forest/15">
           <label htmlFor={inputId} className="sr-only">
-            Message the ShopGrade assistant
+            Message Grade, the ShopGrade Concierge
           </label>
           <textarea
             id={inputId}
@@ -953,7 +963,7 @@ export function AssistantChat({
             maxLength={1000}
             onChange={handleInputChange}
             onKeyDown={handleKeyDown}
-            placeholder="Ask for a product, policy or your order..."
+            placeholder="Ask Grade for fashion, delivery, a demo order or your order status..."
             className="max-h-32 min-h-10 flex-1 resize-none bg-transparent px-3 py-2 text-sm leading-6 text-ink placeholder:text-muted/80 focus:outline-none"
             autoComplete="off"
             enterKeyHint="send"

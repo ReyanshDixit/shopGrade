@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { signOut } from "next-auth/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { LogOut } from "lucide-react";
 import { toast } from "sonner";
@@ -11,7 +12,12 @@ export function LogoutButton() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const mutation = useMutation({
-    mutationFn: async () => apiFetch<{ loggedOut: boolean }>("/api/auth/logout", { method: "POST" }),
+    mutationFn: async () => {
+      const result = await apiFetch<{ loggedOut: boolean }>("/api/auth/logout", { method: "POST" });
+      // End the Auth.js Google session cookie as well (a no-op for password sessions).
+      await signOut({ redirect: false }).catch(() => undefined);
+      return result;
+    },
     onSuccess: () => {
       queryClient.clear();
       toast.success("Signed out");

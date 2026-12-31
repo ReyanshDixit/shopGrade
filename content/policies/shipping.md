@@ -65,4 +65,4 @@ If your order contains items from different warehouses, they may arrive in more 
 
 ## Demo storefront note
 
-This ShopGrade deployment uses a dataset-backed demo catalog with simulated prices, stock and listing data. Shipping timelines and fees described here apply to orders placed on this storefront, while real courier integration must be configured by the store operator before a commercial launch.
+This ShopGrade deployment uses the ShopGrade demo fashion catalog. Shipping timelines, zones and fees described here are calculated by the shipping rules configured on the server (metro, rest of India and remote zones); live courier tracking integration must be configured by the store operator before a commercial launch. Demo orders placed through Grade collect no payment and follow the same shipping estimates.

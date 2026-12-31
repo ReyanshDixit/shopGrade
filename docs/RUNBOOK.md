@@ -69,7 +69,7 @@ All variables are validated in `src/lib/env.ts`. Missing optional integrations d
 | --- | --- | --- |
 | `APP_URL` | production | Public origin used for Stripe redirects, OAuth and same-origin checks |
 | `DATABASE_URL` | yes | PostgreSQL connection string with `?schema=public` for Prisma |
-| `AUTH_SECRET` | yes (prod) | Minimum 32 characters; signing key for access JWTs and OAuth state |
+| `AUTH_SECRET` | yes (prod) | Minimum 32 characters; signing key for Auth.js sessions and legacy access JWTs. Required in production (`getAuthSecret()` throws when missing) |
 | `REDIS_URL` | recommended | Cache, rate limits, locks and BullMQ. Without it the app uses in-memory fallbacks and cannot enqueue jobs |
 | `ACCESS_TOKEN_TTL_SECONDS` / `REFRESH_TOKEN_TTL_DAYS` | no | Defaults 900 / 30 |
 | `MEILISEARCH_URL`, `MEILISEARCH_API_KEY`, `MEILISEARCH_INDEX` | recommended | Without them search uses the PostgreSQL fallback |
@@ -77,9 +77,10 @@ All variables are validated in `src/lib/env.ts`. Missing optional integrations d
 | `STRIPE_API_BASE` | never in prod | Local `stripe-mock` override |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | optional | Enable UPI checkout when key id + secret are set; webhook secret verifies `/api/payments/webhook/razorpay` |
 | `PAYMENTS_COD_ENABLED` | no | Default `true`; set `false` to hide Cash on Delivery |
-| `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL`, `AI_TIMEOUT_MS` | no | Optional assistant reply rewriting; blank keeps the deterministic assistant |
+| `OLLAMA_BASE_URL`, `OLLAMA_EMBED_MODEL`, `OLLAMA_CHAT_MODEL`, `OLLAMA_TIMEOUT_MS`, `AGENT_LLM_ENABLED` | no | Local Ollama for Grade: `nomic-embed-text` embeddings (pgvector hybrid search) and optional chat tool planning (`qwen2.5:7b-instruct` default or `llama3.2:3b`). Leave `OLLAMA_BASE_URL` blank for deterministic Grade + lexical search |
+| `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL`, `AI_TIMEOUT_MS` | no | Optional legacy policy/product reply rewriter; blank keeps deterministic replies |
 | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_STORAGE_BUCKET`, `SUPABASE_MEDIA_PUBLIC_BASE_URL` | no | Optional Supabase Storage adapter for media; overrides S3 when URL, service-role key and bucket are set |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | for Google login | Without them the OAuth start route rejects the request |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | for Google login | Auth.js derives the redirect URI from the request origin: `http://localhost:3000/api/auth/callback/google` (dev) or `https://<domain>/api/auth/callback/google` (prod). Without both, the login page hides the Google button and `/api/auth/providers` returns `{}` |
 | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_PUBLIC_BASE_URL`, `S3_FORCE_PATH_STYLE`, `CDN_URL_PREFIX` | for media | Missing S3 config rejects image upload presign |
 | `RESEND_API_KEY`, `EMAIL_FROM` | no | Without a key email jobs complete as skipped |
 | `RATE_LIMIT_FAIL_CLOSED` | no | `true` rejects requests when Redis rate limiting errors instead of falling back to memory |
@@ -87,7 +88,7 @@ All variables are validated in `src/lib/env.ts`. Missing optional integrations d
 | `LOG_LEVEL`, `OTEL_SERVICE_NAME`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `SENTRY_DSN` | no | Observability exporters |
 | `WORKER_CONCURRENCY`, `WORKER_RATE_LIMIT_MAX`, `WORKER_RATE_LIMIT_DURATION_MS` | no | Defaults 5, 100, 1000 |
 | `RESERVATION_TTL_MINUTES`, `OUTBOX_POLL_INTERVAL_MS`, `RESERVATION_SWEEP_INTERVAL_MS` | no | Defaults 35, 10000, 60000 |
-| `SEED_REFRESH`, `SEED_CLEANUP_LEGACY`, `SEED_DATASET_PATH`, `SEED_ADMIN_PASSWORD`, `SEED_DEMO_PASSWORD` | seed/catalog import only | Dev-only seed and catalog import controls |
+| `SEED_REFRESH`, `SEED_CLEANUP_LEGACY`, `SEED_DATASET_PATH`, `SEED_ADMIN_PASSWORD`, `SEED_DEMO_PASSWORD` | seed/catalog import only | Dev-only seed and catalog import controls (`SEED_DATASET_PATH` points at a committed fashion catalog JSON with the same schema) |
 
 ## 3. Production deployment checklist
 
@@ -101,6 +102,8 @@ All variables are validated in `src/lib/env.ts`. Missing optional integrations d
 8. Set `APP_URL` to the public HTTPS origin, `S3_PUBLIC_BASE_URL` or `CDN_URL_PREFIX` to the CDN origin.
 9. Configure `METRICS_TOKEN` and scrape `/api/metrics` from Prometheus. Send OTLP traces to your collector and set `SENTRY_DSN`.
 10. Run `pnpm search:reindex` once after the first deploy or after Meilisearch data loss.
+11. Database needs the `pgvector` extension (`CREATE EXTENSION vector`, done by migration `20261231000000_grade_agent`); on managed Postgres ensure the extension is allowlisted before migrating. Run `pnpm catalog:embed` after seeding/importing so Grade's hybrid search has vectors.
+12. Register the Google OAuth redirect URIs in Google Cloud Console: `http://localhost:3000/api/auth/callback/google` (dev) and `https://<domain>/api/auth/callback/google` (prod), then set `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`.
 
 ### Docker notes
 
@@ -147,7 +150,7 @@ Migrations are forward-only SQL files under `prisma/migrations`. For production,
 
 ### Seed / reseed
 
-`pnpm db:seed` is idempotent: it upserts demo users and addresses, then imports the committed dataset (`data/catalog/shopgrade-demo-catalog.json`) using deterministic ids (`sgc…`), refreshes non-order-referenced rows in place, removes stale dataset rows (archiving order-referenced ones), cleans legacy synthetic `sgprod*` rows and empty legacy categories, purges Redis catalog caches and resets the Meilisearch index. `pnpm catalog:import` runs the catalog part only (`--no-refresh` keeps existing rows and only adds missing ones; `--no-cleanup` skips stale/legacy cleanup). Both refuse production and non-local database hosts unless `SEED_ALLOW_REMOTE_DATABASE=true` is set. For a clean catalog, reset a disposable database. Never run the seed against production customer data.
+`pnpm db:seed` is idempotent: it upserts demo users and addresses, seeds the three `ShippingRule` rows, then imports the committed 160-product fashion catalog (`data/catalog/fashion-catalog.json`) under deterministic ids (`sgf…`), refreshes non-order-referenced rows in place, removes stale rows (archiving order-referenced ones), cleans legacy `sgc*`/`sgprod*` rows and empty legacy categories, purges Redis catalog caches and resets the Meilisearch index. It does not seed any orders; order history starts empty and only shows real orders placed by that account. Run `pnpm catalog:embed` afterwards to backfill 768-dim Ollama embeddings. `pnpm catalog:import` runs the catalog part only (`--no-refresh` keeps existing rows and only adds missing ones; `--no-cleanup` skips stale/legacy cleanup). Both refuse production and non-local database hosts unless `SEED_ALLOW_REMOTE_DATABASE=true` is set. For a clean catalog, reset a disposable database. Never run the seed against production customer data.
 
 ### Stripe webhook retries
 
@@ -172,7 +175,7 @@ Payment/order/reservation state changes are transactional, so a crash either com
 
 ### Rotating secrets
 
-- `AUTH_SECRET`: rotating invalidates all access tokens and OAuth states; users can still refresh if refresh tokens remain valid. Schedule during low traffic or force re-login.
+- `AUTH_SECRET`: rotating invalidates all Auth.js sessions and legacy access tokens; password users can still refresh while refresh tokens remain valid, Google users must sign in again. Schedule during low traffic or force re-login.
 - Stripe keys: update `STRIPE_SECRET_KEY`, roll web pods; update webhook secret in Stripe dashboard and env together.
 - S3 keys / DB password: rotate in the secret manager and restart web and worker.
 
@@ -202,11 +205,21 @@ The integration job does not run `pnpm e2e` because it requires stripe-mock; run
 
 ## 9. Optional integrations
 
-### Shopping assistant and policies
+### Grade, Ollama and policies
 
 - Policy documents live in `content/policies/*.md`; editing them requires a rebuild/redeploy because they are bundled with the app. `/policies`, `/policies/<slug>`, `/sitemap.xml` and `/robots.txt` are generated from the app.
-- The assistant works with no AI configuration. To enable optional reply rewriting, set `AI_BASE_URL`, `AI_MODEL` and (if required) `AI_API_KEY`, then restart web. Check logs for `AI provider request failed; using deterministic reply` or `AI reply failed grounding validation; using deterministic reply`; both mean the deterministic reply was served.
-- Order questions are answered only from the signed-in session. Guests get a sign-in action by design.
+- Grade works with no AI configuration. To enable pgvector hybrid search and Ollama tool planning:
+  ```bash
+  ollama pull nomic-embed-text
+  ollama pull qwen2.5:7b-instruct   # or llama3.2:3b on smaller machines
+  # .env: OLLAMA_BASE_URL=http://localhost:11434, OLLAMA_CHAT_MODEL=..., AGENT_LLM_ENABLED=true
+  pnpm catalog:embed
+  ```
+  Restart web afterwards; embeddings and hybrid search work as soon as `OLLAMA_BASE_URL` is set, even with `AGENT_LLM_ENABLED=false`.
+- Check logs for `Grade Ollama chat failed; using deterministic tool loop` (timeout/HTTP failure → deterministic planner served the same tool results) or `Grade chat reply failed grounding validation` (invented amount/order number → deterministic reply). On CPU-only hosts chat planning can take tens of seconds; set `AGENT_LLM_ENABLED=false` for fast grounded responses or use a GPU.
+- Order placement and order status come only from the signed-in session (`place_demo_order`, `get_order_status`); guests get a sign-in action. Demo orders (`DEMO_PLACED`) write no `Payment` row and can be cancelled by an admin like other unpaid orders.
+- After any catalog import or admin product edit, run `pnpm catalog:embed` (content-hash incremental) so new/changed products get vectors; without a vector they still appear via the lexical fallback.
+- Legacy reply rewriting is still available via `AI_BASE_URL`, `AI_MODEL` and (if required) `AI_API_KEY`; check for `AI provider request failed; using deterministic reply`.
 
 ### Supabase storage
 

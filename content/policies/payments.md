@@ -61,7 +61,7 @@ A payment receipt is emailed to the address provided at checkout after payment s
 
 ## Demo deployment note
 
-ShopGrade's demo catalog uses simulated prices, discounts and stock. When live payment keys (Stripe or Razorpay) are not configured, the checkout exposes only the methods that are actually available and will clearly show an error if a selected method cannot be started. Never treat simulated demo orders as supplier-confirmed purchases.
+ShopGrade's demo catalog prices, stock and orders are managed in the ShopGrade database. When live payment keys (Stripe or Razorpay) are not configured, the checkout exposes only the methods that are actually available and will clearly show an error if a selected method cannot be started. Demo orders placed through Grade collect no payment and are recorded with the status `demo_placed`; they are not payment receipts.
 
 ## Related policies
 

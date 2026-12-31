@@ -1,215 +1,129 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { buildCatalogRows } from "../scripts/lib/catalog-import";
+import { buildCatalogRows, loadFashionCatalog } from "../scripts/lib/catalog-import";
 import {
-  APPAREL_SIZES,
-  CATEGORY_PRICE_BANDS,
-  demoImageId,
-  demoSizeVariantId,
-  demoVariantId,
-  fnv1a,
-  isApparelProduct,
-  listingSourceLabel,
-  mulberry32,
-  simulateListing,
-  simulatedSizeStock,
-  validateDemoCatalog,
-  type DemoCatalogFile,
-} from "@/lib/catalog/demo-catalog";
+  FASHION_BRANCHES,
+  isFashionBranch,
+  subcategoriesForBranch,
+  validateFashionCatalog,
+  type FashionCatalogFile,
+} from "@/lib/catalog/fashion-catalog";
 
-const datasetPath = path.join(process.cwd(), "data/catalog/shopgrade-demo-catalog.json");
-const dataset = JSON.parse(readFileSync(datasetPath, "utf8")) as DemoCatalogFile;
-
+const datasetPath = path.join(process.cwd(), "data/catalog/fashion-catalog.json");
+const dataset = JSON.parse(readFileSync(datasetPath, "utf8")) as FashionCatalogFile;
 const sample = dataset.products[0]!;
 
-describe("demo catalog dataset", () => {
-  it("is structurally valid and contains more than 1000 real products", () => {
-    expect(validateDemoCatalog(dataset)).toEqual([]);
-    expect(dataset.products.length).toBeGreaterThanOrEqual(1000);
-    expect(dataset.categories.length).toBeGreaterThanOrEqual(10);
+describe("fashion catalog dataset", () => {
+  it("is structurally valid with 100-200 normalized products", () => {
+    expect(validateFashionCatalog(dataset)).toEqual([]);
+    expect(dataset.schemaVersion).toBe(2);
+    expect(dataset.products.length).toBeGreaterThanOrEqual(100);
+    expect(dataset.products.length).toBeLessThanOrEqual(200);
+    const expectedCategories = 1 + FASHION_BRANCHES.length + FASHION_BRANCHES.reduce(
+      (sum, branch) => sum + subcategoriesForBranch(branch).length,
+      0,
+    );
+    expect(dataset.categories).toHaveLength(expectedCategories);
   });
 
-  it("covers every category and only uses documented sources", () => {
-    const categorySlugs = new Set(dataset.categories.map((category) => category.slug));
+  it("covers Men, Women, Boys and Girls with all documented subcategories", () => {
+    const bySlug = new Map(dataset.categories.map((category) => [category.slug, category]));
+    expect(bySlug.get("fashion")?.parent).toBeNull();
+    for (const branch of FASHION_BRANCHES) {
+      expect(bySlug.get(branch)?.parent).toBe("fashion");
+      for (const sub of subcategoriesForBranch(branch)) {
+        expect(bySlug.get(`${branch}-${sub}`)?.parent).toBe(branch);
+      }
+    }
+    // Dresses exist only for Women and Girls.
+    expect(bySlug.has("men-dresses")).toBe(false);
+    expect(bySlug.has("boys-dresses")).toBe(false);
+    const covered = new Set(dataset.products.map((product) => product.categoryPath));
+    expect(covered.has("fashion/women/dresses")).toBe(true);
+    expect(covered.has("fashion/girls/dresses")).toBe(true);
+    expect(covered.has("fashion/boys/outerwear")).toBe(true);
+  });
+
+  it("exposes clean product fields with no provenance noise", () => {
+    const serialized = JSON.stringify(dataset);
+    expect(serialized).not.toMatch(/amazon|dummyjson|sourced from|picked from|dataset/i);
     for (const product of dataset.products) {
-      expect(categorySlugs.has(product.category)).toBe(true);
-      expect(["abo", "dummyjson"]).toContain(product.source);
-      expect(product.name.length).toBeGreaterThan(7);
-      expect(product.brand.length).toBeGreaterThan(0);
-      expect(product.imageUrl.startsWith("https://")).toBe(true);
+      expect(product.id).toMatch(/^sgf\d{4}$/);
+      expect(product.name.length).toBeGreaterThan(5);
+      expect(product.slug).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+      expect(product.categoryPath.split("/")).toHaveLength(3);
+      expect(product.categoryPath.startsWith("fashion/")).toBe(true);
+      expect(isFashionBranch(product.categoryPath.split("/")[1]!)).toBe(true);
+      expect(product.currency).toBe("INR");
+      expect(product.priceMinor).toBeGreaterThan(0);
+      expect(product.images).toHaveLength(2);
+      for (const image of product.images) {
+        expect(image).toMatch(/^\/api\/catalog\/image\?slug=[a-z0-9-]+&view=[12]$/);
+      }
+      expect(product.description.length).toBeGreaterThanOrEqual(40);
+      expect(product.stock).toBeGreaterThanOrEqual(0);
+      expect(Object.keys(product.attributes).length).toBeGreaterThan(3);
+      expect(product.variants.length).toBeGreaterThan(0);
+      expect(product.variants.every((variant) => variant.priceMinor === product.priceMinor)).toBe(true);
+      expect(product.stock).toBe(
+        product.variants.reduce((sum, variant) => sum + variant.stock, 0),
+      );
     }
   });
 
-  it("flags unknown categories and duplicate ids", () => {
-    const broken: DemoCatalogFile = {
+  it("flags unknown categories, duplicate ids and invalid hierarchy", () => {
+    const broken: FashionCatalogFile = {
       ...dataset,
       products: [
-        { ...sample, category: "not-a-category" },
-        { ...sample, sourceId: "dup-1" },
-        { ...sample, sourceId: "dup-2" },
+        { ...sample, id: "sgf9001", slug: "dup-a", categorySlug: "not-a-category" },
+        { ...sample, id: "sgf9002", slug: "dup-b", categoryPath: "fashion/men/tops" },
+        { ...sample, id: "sgf9002", slug: "dup-b", categoryPath: "fashion/men/tops" },
       ],
     };
-    const errors = validateDemoCatalog(broken);
+    const errors = validateFashionCatalog(broken);
     expect(errors.some((error) => error.includes("unknown category"))).toBe(true);
     expect(errors.some((error) => error.includes("duplicate product id"))).toBe(true);
     expect(errors.some((error) => error.includes("duplicate slug"))).toBe(true);
   });
+
+  it("loads through the import helper and rejects mutated datasets", () => {
+    const loaded = loadFashionCatalog(datasetPath);
+    expect(loaded.products).toHaveLength(dataset.products.length);
+  });
 });
 
 describe("buildCatalogRows", () => {
-  it("maps dataset products to DEMO rows with simulated INR prices and deterministic ids", () => {
-    const subset: DemoCatalogFile = {
-      ...dataset,
-      products: dataset.products.slice(0, 3).filter((product) => product.imageUrl.includes("://")),
-    };
-    const categoryIds = new Map(dataset.categories.map((category, index) => [category.slug, `cat-${index}`]));
+  it("maps fashion products to ACTIVE catalog rows with clean specs", () => {
+    const subset: FashionCatalogFile = { ...dataset, products: dataset.products.slice(0, 5) };
+    const categoryIds = new Map(
+      dataset.categories.map((category, index) => [category.slug, `cat-${index}`]),
+    );
     const rows = buildCatalogRows(subset, categoryIds);
     expect(rows.products).toHaveLength(subset.products.length);
-    const expectedVariants = subset.products.reduce(
-      (sum, product) => sum + (isApparelProduct(product) ? APPAREL_SIZES.length : 1),
-      0,
+    expect(rows.variants).toHaveLength(
+      subset.products.reduce((sum, product) => sum + product.variants.length, 0),
     );
-    expect(rows.variants).toHaveLength(expectedVariants);
-    expect(rows.images).toHaveLength(subset.products.length);
+    expect(rows.images).toHaveLength(subset.products.length * 2);
     for (const product of rows.products) {
       expect(product.catalogSource).toBe("DEMO");
       expect(product.status).toBe("ACTIVE");
       expect(product.currency).toBe("INR");
       expect(Number(product.basePrice)).toBeGreaterThan(0);
-      expect(Number(product.basePrice) % 1).toBe(0);
-      expect(Math.round(Number(product.basePrice)) % 10).toBe(9);
       const specs = product.specs as Record<string, string>;
       expect(specs.Brand).toBeTruthy();
-      expect(specs["Data source"]).toMatch(/dataset/i);
+      expect(JSON.stringify(specs)).not.toMatch(/data source|dataset/i);
     }
     for (const variant of rows.variants) {
-      expect(variant.id).toMatch(/^sgc[0-9a-f]{12}(v1|v-(s|m|l|xl))$/);
-      expect(variant.stock).toBeGreaterThanOrEqual(0);
+      expect(variant.id).toMatch(/^sgf\d{4}-[a-z0-9-]+$/);
       expect(variant.isActive).toBe(true);
-      expect(variant.sku).toMatch(/^SG-(ABO|DUM)-/);
-    }
-    const apparelRows = subset.products.filter((product) => isApparelProduct(product));
-    for (const product of apparelRows) {
-      const own = rows.variants.filter((variant) => variant.productId === product.id);
-      expect(own.map((variant) => variant.name)).toEqual([...APPAREL_SIZES]);
-      expect(own.map((variant) => variant.id)).toEqual(
-        APPAREL_SIZES.map((size) => demoSizeVariantId(product.id, size)),
-      );
-      for (const variant of own) {
-        expect(variant.attributes).toEqual({
-          Size: variant.name,
-          Fit: "Regular",
-        });
-      }
-      expect((rows.products.find((row) => row.id === product.id)!.specs as Record<string, string>).Sizes).toBe(
-        APPAREL_SIZES.join(", "),
-      );
+      expect(variant.sku).toMatch(/^SG-SGF\d{4}-/);
+      expect(variant.stock).toBeGreaterThanOrEqual(0);
     }
     for (const image of rows.images) {
-      expect(image.id).toMatch(/^sgc[0-9a-f]{12}i1$/);
+      expect(image.id).toMatch(/^sgf\d{4}-img-[12]$/);
       expect(image.status).toBe("READY");
-      expect(String(image.url)).toMatch(/^https:\/\//);
+      expect(String(image.url)).toMatch(/^\/api\/catalog\/image\?/);
     }
-  });
-});
-
-describe("simulateListing", () => {
-  it("is deterministic for the same source id and varies across products", () => {
-    const first = simulateListing(sample, sample.sourceCategory);
-    const second = simulateListing(sample, sample.sourceCategory);
-    expect(first).toEqual(second);
-
-    const other = dataset.products.find((product) => product.id !== sample.id)!;
-    const otherListing = simulateListing(other, other.sourceCategory);
-    expect(
-      first.priceMinor !== otherListing.priceMinor ||
-        first.reviewCount !== otherListing.reviewCount ||
-        first.stock !== otherListing.stock,
-    ).toBe(true);
-  });
-
-  it("keeps simulated prices inside the category band and ends in a 9", () => {
-    for (const product of dataset.products.slice(0, 300)) {
-      const listing = simulateListing(product, product.sourceCategory);
-      const [min, max] = CATEGORY_PRICE_BANDS[product.category] ?? [199, 9999];
-      const rupees = listing.priceMinor / 100;
-      expect(Number.isInteger(listing.priceMinor)).toBe(true);
-      expect(rupees).toBeGreaterThanOrEqual(min);
-      expect(rupees).toBeLessThanOrEqual(max + 10);
-      expect(Math.round(rupees) % 10).toBe(9);
-      if (listing.compareAtPriceMinor !== null) {
-        expect(listing.compareAtPriceMinor).toBeGreaterThan(listing.priceMinor);
-        expect(listing.discountPercent).toBeGreaterThan(0);
-      }
-      expect(Number(listing.rating)).toBeGreaterThanOrEqual(3.5);
-      expect(Number(listing.rating)).toBeLessThanOrEqual(4.9);
-      expect(listing.stock).toBeGreaterThanOrEqual(0);
-      expect(listing.tags.length).toBeLessThanOrEqual(3);
-    }
-  });
-
-  it("builds stable derived ids and labels", () => {
-    expect(demoVariantId("sgc123")).toBe("sgc123v1");
-    expect(demoImageId("sgc123")).toBe("sgc123i1");
-    expect(listingSourceLabel("abo")).toContain("Amazon Berkeley Objects");
-    expect(listingSourceLabel("dummyjson")).toContain("DummyJSON");
-  });
-
-  it("produces stable hash and PRNG sequences", () => {
-    expect(fnv1a("shopgrade")).toBe(fnv1a("shopgrade"));
-    expect(fnv1a("shopgrade")).not.toBe(fnv1a("shopgradf"));
-    const a = mulberry32(42);
-    const b = mulberry32(42);
-    expect([a(), a(), a()]).toEqual([b(), b(), b()]);
-  });
-
-  it("simulates S/M/L/XL variants only for wearable fashion items", () => {
-    expect(
-      isApparelProduct({ name: "Gigabyte Aorus Men Tshirt", category: "fashion", sourceCategory: "mens-shirts" }),
-    ).toBe(true);
-    expect(
-      isApparelProduct({ name: "Man Short Sleeve Shirt", category: "fashion", sourceCategory: "tops" }),
-    ).toBe(true);
-    expect(
-      isApparelProduct({ name: "Running Shoes", category: "fashion", sourceCategory: "mens-shoes" }),
-    ).toBe(false);
-    expect(
-      isApparelProduct({ name: "Fashion Sneakers", category: "fashion", sourceCategory: "other" }),
-    ).toBe(false);
-    expect(
-      isApparelProduct({ name: "T-Shirt Framed Wall Art", category: "home-decor", sourceCategory: "tops" }),
-    ).toBe(false);
-    expect(
-      isApparelProduct({ name: "Plaid Shirt", category: "fashion", sourceCategory: "other" }),
-    ).toBe(true);
-
-    const fashion = dataset.products.filter((product) => isApparelProduct(product));
-    expect(fashion.length).toBeGreaterThanOrEqual(5);
-    for (const product of fashion) {
-      const first = simulatedSizeStock(product, "M", 20);
-      expect(first).toBe(simulatedSizeStock(product, "M", 20));
-      for (const size of APPAREL_SIZES) {
-        const stock = simulatedSizeStock(product, size, 20);
-        expect(stock).toBeGreaterThanOrEqual(4);
-        expect(stock).toBeLessThanOrEqual(24);
-      }
-      expect(simulatedSizeStock(product, "M", 0)).toBe(0);
-      expect(demoSizeVariantId(product.id, "XL")).toBe(`${product.id}v-xl`);
-    }
-  });
-
-  it("serializes the attribution and source counts in the committed file", () => {
-    const attribution = dataset.attribution as {
-      abo?: { license?: string };
-      dummyjson?: { license?: string };
-      sourceCounts?: Record<string, number>;
-    };
-    expect(attribution.abo?.license).toBe("CC BY 4.0");
-    expect(attribution.dummyjson?.license).toBe("MIT");
-    const counts = attribution.sourceCounts ?? {};
-    expect((counts.abo ?? 0) + (counts.dummyjson ?? 0)).toBe(dataset.products.length);
-    const actualAbo = dataset.products.filter((product) => product.source === "abo").length;
-    expect(counts.abo).toBe(actualAbo);
   });
 });

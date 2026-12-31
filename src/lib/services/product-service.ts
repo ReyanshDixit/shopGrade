@@ -54,6 +54,7 @@ export const cardInclude = {
   category: { select: { name: true, slug: true } },
   images: {
     orderBy: { position: "asc" },
+    skip: 0,
     take: 1,
     select: { url: true, alt: true },
   },

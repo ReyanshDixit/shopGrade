@@ -4,8 +4,8 @@ All endpoints are JSON over HTTP under `/api`. Prices in responses are integer m
 
 ## Conventions
 
-- **Auth**: session cookies `sg_access` (JWT, 15 min) and `sg_refresh` (opaque, rotated, scoped to `/api/auth`). Send cookies with requests; guest carts use the `sg_cart` cookie issued by `GET /api/cart`.
-- **Mutations**: `POST`/`PATCH`/`PUT`/`DELETE` require `Content-Type: application/json` where a body exists and must be same-origin (browser `Origin` must match the host or `APP_URL`). Requests with a foreign `Origin` receive `403`.
+- **Auth**: email/password sessions use `sg_access` (JWT, 15 min) and `sg_refresh` (opaque, rotated, scoped to `/api/auth`); Google sign-in creates an Auth.js session cookie (`authjs.session-token`, HTTP-only, 30 days). Both are accepted by `getSessionUser()` on every route and page. Send cookies with requests; guest carts use the `sg_cart` cookie issued by `GET /api/cart`.
+- **Mutations**: `POST`/`PATCH`/`PUT`/`DELETE` require `Content-Type: application/json` where a body exists and must be same-origin (browser `Origin` must match the host or `APP_URL`). Requests with a foreign `Origin` or `Sec-Fetch-Site: cross-site` receive `403`. Auth.js endpoints (`/api/auth/*`) use Auth.js's own CSRF token cookie instead.
 - **Validation**: invalid input returns `422` with `error.details: [{ path, message }]`.
 - **Errors**:
 
@@ -52,7 +52,11 @@ Query parameters (all optional):
 | `page` | integer 1..500, default 1 |
 | `limit` | integer 1..48, default 12 |
 
-Response: `{ products: ProductCard[], total, page, limit, pages, backend: "meilisearch" | "postgres", facets: { categories, brands, tags, price }, query }`. Product cards include `catalogSource` (`DEMO`, `UNVERIFIED` or `SUPPLIER`) and `purchasable`. `DEMO` (dataset-backed demo listing with simulated INR commercial fields) and `SUPPLIER` listings are purchasable; `UNVERIFIED` listings are not. Rate limit 120/min/IP.
+Response: `{ products: ProductCard[], total, page, limit, pages, backend: "meilisearch" | "postgres", facets: { categories, brands, tags, price }, query }`. Product cards include `catalogSource` (`DEMO`, `UNVERIFIED` or `SUPPLIER`) and `purchasable`. `DEMO` (the committed ShopGrade fashion catalog) and `SUPPLIER` listings are purchasable; `UNVERIFIED` listings are not. Hierarchical queries are parsed by `parseFashionQuery`: `q=fashion` lists all 160 products, `q=boys clothes` only Boys (40), `q=girls dresses` only Girls > Dresses (10), `q=warm jacket for a 10-year-old boy` ranks Boys outerwear with pgvector + full-text when Ollama is configured. Rate limit 120/min/IP.
+
+### `GET /api/catalog/image?slug=&view=`
+
+Deterministic SVG artwork for a catalog product (`view=1|2`). Loads the active product from PostgreSQL when present and falls back to a slug-derived drawing; safe for `<img>` hosts, returns `400` for invalid slugs.
 
 ### `GET /api/products/:slug`
 
@@ -62,11 +66,17 @@ Returns `{ product: ProductDetail }` for `ACTIVE` products; `404` for drafts/arc
 
 Typeahead product suggestions; returns `{ products }` limited to compact card fields. Rate limit 90/min/IP.
 
-### `POST /api/assistant`
+### `POST /api/agent` (Grade — ShopGrade Concierge)
 
-Body: `{ "message": "Show me a T-shirt in size M under ₹8,000", "conversationId": "optional", "history": [{ "role": "user" | "assistant", "content": "..." }] }`. `message` is 1–1000 characters; `history` is optional and capped at 12 entries. Session and cart are resolved server-side from cookies; no order or user identifiers are accepted from the client.
+Body: `{ "message": "warm jacket for a 10-year-old boy", "conversationId": "optional", "history": [{ "role": "user" | "assistant", "content": "..." }] }`. `message` is 1–1000 characters; `history` is optional and capped at 12 entries. Session and cart are resolved server-side from cookies; no order, user or cart identifiers are accepted from the client. Same-origin CSRF applies.
 
-Returns `{ reply, intent, grounded, aiGenerated, products, policies, orders, actions, suggestions, filters, conversationId, relaxed? }` with `Cache-Control: no-store`. Intents: `product_search | policy | order_status | order_history | cart_help | checkout_help | greeting | help | fallback`. Order intents require a signed-in session; guests receive a sign-in action instead of order data. Rate limit 30/min/IP. See [ASSISTANT.md](ASSISTANT.md) for grounding and optional LLM rules.
+Returns `{ reply, intent, grounded, aiGenerated, products, policies, orders, actions, suggestions, filters, conversationId, agent: { name: "Grade", title: "ShopGrade Concierge", icon: "grade" }, toolCalls[], retrieval? }` with `Cache-Control: no-store`. Intents: `product_search | shipping_estimate | order_placed | order_status | order_history | policy | cart_help | checkout_help | greeting | help | fallback`.
+
+Tools executed server-side: `search_products`, `get_product_details`, `place_demo_order`, `get_order_status`, `estimate_shipping`. `place_demo_order` and `get_order_status` require a signed-in session; guests receive a sign-in action instead of order data. A demo order writes a real `Order` with status `DEMO_PLACED`, decrements stock and returns an `SG-…` order number; no payment is collected. Another account asking for that order number receives "not found". Rate limit 20/min/IP; 5 demo orders per 5 minutes per account inside the tool. See [ASSISTANT.md](ASSISTANT.md) for tool schemas, RAG pipeline and grounding rules.
+
+### `POST /api/assistant` (legacy)
+
+Same request body as `/api/agent`; deterministic product/policy/cart/checkout/greeting/help endpoint kept for compatibility. Returns `{ reply, intent, grounded, aiGenerated, products, policies, orders, actions, suggestions, filters, conversationId, relaxed? }` with `Cache-Control: no-store`. Rate limit 30/min/IP.
 
 Typeahead; returns `{ results: [{ id, slug, name, brand, priceMinor, currency, catalogSource, image }] }` up to 5 items. Rate limit 90/min/IP.
 
@@ -114,13 +124,26 @@ Revokes the refresh-token family (when present), clears cookies and returns `{ l
 
 Returns `{ user: { id, email, name, role } }` or `401`.
 
-### `GET /api/auth/oauth/google`
+### Auth.js Google sign-in (`/api/auth/*`)
 
-Redirects to Google with PKCE (`S256`) and a signed state cookie. Returns `503` when Google OAuth is not configured.
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /api/auth/providers` | Lists configured providers (`google` when `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set; `{}` otherwise) |
+| `GET /api/auth/csrf` | Issues the Auth.js CSRF token cookie used by the sign-in POST |
+| `POST /api/auth/signin/google` | Starts Google OAuth: `302` to `accounts.google.com/o/oauth2/v2/auth` with `redirect_uri=<origin>/api/auth/callback/google`, `scope=openid email profile`, PKCE `S256`, `state`, `nonce` and `prompt=select_account` |
+| `GET /api/auth/callback/google` | Auth.js callback: exchanges the code, verifies the Google ID token server-side (JWKS signature, issuer, audience, expiry, `email_verified`), links/creates the local `CUSTOMER` user, sets the HTTP-only `authjs.session-token` cookie and redirects to `callbackUrl` (typically `/dashboard`) |
+| `GET /api/auth/session` | Returns `{ user: { name, email, id, role }, expires }` or `null` |
+| `POST /api/auth/signout` | Clears the Auth.js session cookie (CSRF token required) |
 
-### `GET /api/auth/oauth/google/callback`
+Failures (denied consent, unverified Google email, invalid token, inactive account) redirect to `/login?error=...` where the page shows a branded message (`AccessDenied`, `OAuthCallback`, etc.). The redirect URI is derived from the request origin: `http://localhost:3000/api/auth/callback/google` in development and `https://<domain>/api/auth/callback/google` in production. The old custom `/api/auth/oauth/google/*` routes were removed.
 
-Validates state and code, links or creates a `CUSTOMER` account, sets session cookies and redirects to the `next` path. Failures redirect to `/login` with an error code or return `400` for invalid state.
+### Pages
+
+| Page | Access |
+| --- | --- |
+| `/dashboard` | signed-in users; links to Grade, orders and admin (for staff) |
+| `/account` | signed-in users; profile, addresses and order history (empty state when the account has no orders) |
+| `/admin/*` | `ADMIN`/`SELLER` per section; anonymous → `307 /login?next=...`, authenticated non-admin → HTTP `403` (`src/app/forbidden.tsx`) |
 
 ## Checkout and orders (session optional)
 
@@ -289,6 +312,7 @@ Prometheus text exposition. Requires `Authorization: Bearer <METRICS_TOKEN>` whe
 | `POST /api/auth/password/reset` | 10/15 min/IP |
 | `POST /api/auth/verify-email` / resend | 20/15 min/IP / 3 emails per 15 min per user |
 | `POST /api/checkout` | 10/min/user or guest identity |
+| `POST /api/agent` | 20/min/IP; 5 demo orders per 5 min per account |
 | `POST /api/assistant` | 30/min/IP |
 | `GET /api/orders/confirmation` | 60/min/IP |
 | Account updates / deletion | 30/min / 10 per 15 min |

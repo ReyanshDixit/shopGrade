@@ -410,7 +410,7 @@ export function CheckoutView({
             </dl>
             {hasDemoItems ? (
               <p className="mt-4 rounded-xl bg-cream px-3.5 py-2.5 text-[11px] leading-4 text-muted">
-                Demo catalog items: prices, discounts and stock are simulated in INR.
+                Demo checkout: no real payment is collected for catalog items.
               </p>
             ) : null}
           </>

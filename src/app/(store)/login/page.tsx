@@ -16,6 +16,13 @@ const ERROR_MESSAGES: Record<string, string> = {
   oauth_cancelled: "Google sign-in was cancelled. You can try again or use your email.",
   oauth_state: "That sign-in link expired or could not be verified. Please try again.",
   oauth_failed: "We could not complete Google sign-in. Please try again or use your email.",
+  AccessDenied: "Google sign-in was denied or the Google email is not verified. Try another account or use your email.",
+  OAuthAccountNotLinked: "This email is already registered. Sign in with your email and password, or use the same Google account.",
+  OAuthCallback: "We could not verify the Google sign-in response. Please try again.",
+  OAuthCallbackError: "We could not verify the Google sign-in response. Please try again.",
+  Configuration: "Google sign-in is not configured correctly on this deployment.",
+  Verification: "That sign-in link expired. Please try again.",
+  google_unverified: "Your Google email must be verified before signing in with Google.",
 };
 
 export default async function LoginPage({

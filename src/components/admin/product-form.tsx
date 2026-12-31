@@ -362,15 +362,15 @@ export function ProductForm({
               </Select>
               <Select
                 label="Catalog source"
-                hint="Demo and supplier listings can be purchased with simulated or verified data. Unverified listings stay visible only to admins."
+                hint="Catalog and supplier listings can be purchased. Unverified listings stay visible only to admins."
                 value={form.catalogSource}
                 onChange={(event) =>
                   setField("catalogSource", event.target.value as typeof form.catalogSource)
                 }
               >
-                <option value="DEMO">Demo listing — dataset-backed, simulated INR price</option>
+                <option value="DEMO">Catalog product — available in the storefront</option>
                 <option value="UNVERIFIED">Unverified — not for sale</option>
-                <option value="SUPPLIER">Supplier data — verified feed</option>
+                <option value="SUPPLIER">Supplier listing — connected feed</option>
               </Select>
             </div>
           </section>
@@ -427,7 +427,7 @@ export function ProductForm({
                     <li key={image.id} className="flex flex-col gap-2">
                       <div className="relative aspect-square overflow-hidden rounded-[20px] bg-sand">
                         {image.status === "READY" && image.url ? (
-                          // eslint-disable-next-line @next/next/no-img-element -- uploaded media and dataset images live on S3/remote hosts configured at runtime
+                          // eslint-disable-next-line @next/next/no-img-element -- uploaded media and catalog images live on S3/remote hosts configured at runtime
                           <img
                             src={image.url}
                             alt={image.alt}

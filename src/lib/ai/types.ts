@@ -3,6 +3,8 @@ export type AssistantIntent =
   | "policy"
   | "order_status"
   | "order_history"
+  | "order_placed"
+  | "shipping_estimate"
   | "cart_help"
   | "checkout_help"
   | "greeting"
@@ -113,6 +115,25 @@ export interface AssistantFilters {
   wantsReviews?: boolean;
 }
 
+export interface AssistantToolTrace {
+  name: string;
+  arguments: Record<string, unknown>;
+  ok: boolean;
+  summary: string;
+}
+
+export interface AssistantAgentMeta {
+  name: "Grade";
+  title: "ShopGrade Concierge";
+  icon: "grade";
+}
+
+export interface AssistantRetrievalMeta {
+  backend: "hybrid" | "lexical" | "none";
+  embeddingUsed: boolean;
+  categoryPath: string | null;
+}
+
 export interface AssistantResponse {
   reply: string;
   intent: AssistantIntent;
@@ -127,6 +148,10 @@ export interface AssistantResponse {
   conversationId: string;
   /** Optional constraints the assistant relaxed to show options. */
   relaxed?: { size?: boolean; budget?: boolean; gender?: boolean; brand?: boolean };
+  /** Grade agent identity and structured tool-call trace. */
+  agent?: AssistantAgentMeta;
+  toolCalls?: AssistantToolTrace[];
+  retrieval?: AssistantRetrievalMeta | null;
 }
 
 export interface AssistantHistoryMessage {

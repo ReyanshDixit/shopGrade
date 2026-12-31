@@ -107,7 +107,9 @@ export function AccountOrders({ highlightOrderId }: { highlightOrderId?: string 
               </div>
               <div className="flex flex-col items-end gap-2">
                 <Badge tone={orderStatusTone(order.status)}>
-                  {order.status.replaceAll("_", " ")}
+                  {order.status === "DEMO_PLACED"
+                    ? "Demo order placed"
+                    : order.status.replaceAll("_", " ")}
                 </Badge>
                 <span className="font-display text-lg font-bold tracking-[-0.02em]">
                   {formatMinor(order.totalMinor, order.currency)}
@@ -124,7 +126,7 @@ export function AccountOrders({ highlightOrderId }: { highlightOrderId?: string 
                 <li key={`${order.id}-${index}`} className="flex items-center gap-3 text-sm">
                   <span className="h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-sand">
                     {item.image ? (
-                      // eslint-disable-next-line @next/next/no-img-element -- order history thumbnails reference dataset CDN or presigned S3 URLs
+                      // eslint-disable-next-line @next/next/no-img-element -- order history thumbnails reference catalog CDN or presigned S3 URLs
                       <img
                         src={item.image}
                         alt={item.imageAlt}

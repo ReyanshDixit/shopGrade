@@ -60,7 +60,7 @@ Processors act on our instructions under appropriate safeguards. We do not share
 
 ## Artificial intelligence and the shopping assistant
 
-The shopping assistant answers from ShopGrade's catalog and policy documents. By default it runs with deterministic rules inside our own application. If the store operator configures an external AI provider (OpenAI-compatible or Ollama), your message and relevant catalog/policy context may be sent to that provider to improve the wording of the reply; your name, email, delivery address and order history are not included. If you use the assistant while signed in, order details are read server-side only to answer your own questions and are filtered so you only see your orders.
+Grade, the ShopGrade Concierge, answers using tools over ShopGrade's catalog, shipping rules, policy documents and — when you are signed in — your own orders. Product search, shipping and policy questions work without any AI model. If the store operator configures a local Ollama endpoint, your message and search query may be sent to that local model to plan tool calls and generate embeddings for similarity search; your name, email, delivery address and order history are not sent to any external AI provider. If an external reply-rewriting provider (`AI_BASE_URL`) is configured, only catalog or policy context is sent for policy/product replies, never order intents. Order details are read server-side only to answer your own questions and are filtered so you only see your own orders.
 
 Do not type payment credentials, OTPs, passwords or other sensitive personal data into the assistant.
 

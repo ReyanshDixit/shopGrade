@@ -14,7 +14,7 @@ interface ExtensionManifest {
   host_permissions: string[];
   action: { default_popup: string };
   icons: Record<string, string>;
-  content_scripts: Array<{
+  content_scripts?: Array<{
     matches: string[];
     js: string[];
     run_at: string;
@@ -42,15 +42,12 @@ describe("MV3 manifests", () => {
       expect(manifest.version).toBe(packageJson.version);
       expect(manifest.name).toContain("ShopGrade");
       expect(manifest.permissions).toEqual(["storage", "activeTab", "scripting"]);
-      expect(manifest.host_permissions).toEqual(["http://*/*", "https://*/*"]);
+      // No broad host access or always-on content scripts: the collector is
+      // injected only into the active tab when the user starts an audit.
+      expect(manifest.host_permissions).toEqual([]);
+      expect(manifest.content_scripts).toBeUndefined();
       expect(manifest.action.default_popup).toBe("popup.html");
       expect(manifest.icons["128"]).toBe("icons/icon-128.png");
-      expect(manifest.content_scripts).toHaveLength(1);
-      expect(manifest.content_scripts[0]).toMatchObject({
-        matches: ["http://*/*", "https://*/*"],
-        js: ["content.js"],
-        run_at: "document_start",
-      });
       expect(manifest.content_security_policy.extension_pages).toContain("script-src 'self'");
       expect(JSON.stringify(manifest)).not.toContain("http://localhost");
     }

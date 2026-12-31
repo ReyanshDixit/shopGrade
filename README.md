@@ -1,22 +1,24 @@
 # ShopGrade
 
-A Next.js e-commerce application built with TypeScript, PostgreSQL, Prisma, Redis, BullMQ, Meilisearch, Stripe and optional Razorpay, AI and Supabase integrations. It includes a storefront with a grounded shopping assistant and policy library, admin dashboard, inventory reservations, guest and account checkout, payment webhooks, faceted search, OAuth/OIDC, media processing and observability. It is not production-ready catalog or fulfillment data: authoritative supplier data, tax rules, shipping operations and returns workflows still need to be supplied and configured.
+ShopGrade is a commerce demo platform plus a Shopify storefront audit platform. The storefront is a Next.js 15 application (TypeScript, PostgreSQL + pgvector, Prisma, Redis, BullMQ, Meilisearch, Stripe and optional Razorpay, Supabase and Ollama) with a clean 160-product fashion catalog, **Grade — the ShopGrade Concierge** agent, Google sign-in via Auth.js, server-side RBAC, checkout and observability. The audit platform (`platform/`) is a separate monorepo with the shared audit engine, extension, web app, CLI and backend. Catalog and fulfillment data are demo-grade: authoritative supplier data, tax rules, carrier tracking and returns workflows still need to be supplied before a commercial launch.
 
 ## What is included
 
-- **Storefront**: home page, faceted catalog, product detail, guest cart, cart merge on login/register, guest and account checkout, order confirmation, account order history, privacy, terms and cookie consent.
-- **Shopping assistant**: `/assistant` page and floating widget that answer natural-language product, policy and order questions in English or Hinglish from live catalog rows, policy documents and the signed-in customer's own orders. Works without an AI key; an optional OpenAI-compatible or Ollama-style model only rewrites grounded reply text. See [Shopping assistant and policy library](docs/ASSISTANT.md).
-- **Policy library**: 11 customer-facing policy documents (refund, cancellation, returns, shipping, payments, account, privacy, terms, warranty, cookies, FAQ) under `/policies`, with section excerpts cited by the assistant.
-- **Admin dashboard**: revenue/order metrics, order search and fulfilment transitions, product list/create/edit, and presigned multi-image upload with async processing.
-- **Identity**: email/password with Argon2id, JWT access cookies, opaque rotating refresh cookies with reuse detection, Google OIDC with PKCE + signed state, RBAC for `CUSTOMER`, `SELLER` and `ADMIN`. Self-service password reset, email verification, password change, saved addresses and customer account deletion are built in.
+- **Storefront**: home page, hierarchical fashion catalog, product detail, guest cart, cart merge on login/register, guest and account checkout, order confirmation, account order history (honest empty state; no seeded fake orders), dashboard, privacy, terms and cookie consent.
+- **Grade — ShopGrade Concierge**: named RAG/tool agent (own icon, system prompt and `/api/agent` route) with `search_products`, `get_product_details`, `place_demo_order`, `get_order_status` and `estimate_shipping` tools. Embeddings come from local Ollama `nomic-embed-text` stored in PostgreSQL pgvector; an optional local chat model plans tool calls and always falls back to the deterministic grounded loop. Demo orders are real `DEMO_PLACED` orders in the database, scoped to the signed-in account. See [docs/ASSISTANT.md](docs/ASSISTANT.md).
+- **Fashion catalog**: 160 clean products across `Men`, `Women`, `Boys`, `Girls` and `tops`, `bottoms`, `dresses`, `outerwear`, `footwear`, `accessories` (27 categories), with hierarchical + hybrid BM25/full-text + vector search (`fashion`, `boys clothes`, `girls dresses`, `warm jacket for a 10-year-old boy`). Records expose id, name, slug, category path, price, currency, images, description, stock and attributes. See [docs/CATALOG.md](docs/CATALOG.md).
+- **Policy library**: 11 customer-facing policy documents (refund, cancellation, returns, shipping, payments, account, privacy, terms, warranty, cookies, FAQ) under `/policies`, with section excerpts cited by Grade.
+- **Admin dashboard**: revenue/order metrics, order search and fulfilment transitions, product list/create/edit, and presigned multi-image upload with async processing. Every `/admin/*` page and `/api/admin/*` route enforces `CUSTOMER` < `SELLER` < `ADMIN` RBAC server-side (`403` for authenticated non-admins).
+- **Identity**: email/password with Argon2id, JWT access cookies, opaque rotating refresh cookies with reuse detection, **Google sign-in via Auth.js v5** (branded "Continue with Google" button, server-side Google ID-token verification, HTTP-only session cookies, role in session), RBAC for `CUSTOMER`, `SELLER` and `ADMIN`. Self-service password reset, email verification, password change, saved addresses and customer account deletion are built in.
+- **Audit platform** (`platform/`): shared 28-check audit engine, React UI kit + Storybook, web app/PWA, Chrome/Firefox extension (manifest permissions narrowed to `storage`, `activeTab`, `scripting`; collector injected into the active tab only), CLI, Fastify + tRPC backend.
 - **Inventory**: row-level conditional SQL reservations, reservation lifecycle, expiry sweeper, cancel/release, consume on verified payment, restock on full refund.
 - **Payments**: card checkout through Stripe hosted Checkout, UPI through Razorpay Payment Links (optional keys), and Cash on Delivery without any provider keys. Raw-body webhook verification, `WebhookEvent` deduplication, checkout idempotency keys, guest confirmation tokens and automatic refund for late payments on cancelled orders.
-- **Search**: Meilisearch primary with facets/sort/typeahead; automatic PostgreSQL full-text + trigram fallback.
+- **Search**: hierarchical fashion query parser + hybrid PostgreSQL full-text (`ts_rank_cd`) and pgvector cosine similarity over Ollama embeddings when Ollama is configured; Meilisearch with facets/sort/typeahead otherwise; automatic lexical/PostgreSQL fallbacks.
 - **Media**: S3-compatible presigned uploads, sharp processing into 320/640/1280 px AVIF and WebP variants, CDN-ready public URLs. An optional Supabase Storage adapter takes over presign/upload/download/public URLs when `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and `SUPABASE_STORAGE_BUCKET` are set; local S3 remains the default.
 - **Reliability**: BullMQ worker queues for email, search sync, image processing, outbox relay and reservation expiry; Redis cache-aside with in-process fallback.
 - **Observability**: Pino structured logs with request IDs, Prometheus metrics, OpenTelemetry OTLP traces and Sentry exception capture.
 - **Security**: strict security headers/CSP, same-origin mutation checks, Redis/memory sliding-window rate limits, Zod validation, audit logs, httpOnly cookies.
-- **Demo catalog**: 1,666 dataset-backed demo listings across 13 categories loaded from `data/catalog/shopgrade-demo-catalog.json`. Product names, brands, descriptions and imagery are real data from documented public datasets (Amazon Berkeley Objects, CC BY 4.0, and DummyJSON, MIT); prices, discounts, ratings, review counts, stock and badges are simulated deterministically in INR and clearly labelled as demo data. Not supplier-authoritative.
+- **Demo catalog**: 160 deterministic fashion products in `data/catalog/fashion-catalog.json` (27 categories: `fashion` → Men/Women/Boys/Girls → tops/bottoms/dresses/outerwear/footwear/accessories). Images are deterministic SVGs served from `/api/catalog/image`; no third-party image hosts or marketplace provenance labels. Demo merchandise, not supplier-authoritative.
 
 ## Stack
 
@@ -25,11 +27,11 @@ A Next.js e-commerce application built with TypeScript, PostgreSQL, Prisma, Redi
 | Web | Next.js 15.5.7, React 19.1.1, TypeScript 5.9.3, Tailwind CSS 4.1.17, Radix UI, TanStack Query 5, Zod 3 |
 | Data | PostgreSQL 16, Prisma 6.19.0 |
 | Cache / queues | Redis 7, BullMQ 5.65.1, ioredis 5 |
-| Search | Meilisearch 1.12, PostgreSQL full-text fallback |
+| Search | PostgreSQL full-text + pgvector hybrid (Ollama `nomic-embed-text`), Meilisearch 1.12, lexical fallback |
 | Payments | Stripe Node SDK 18.5.0 (hosted Checkout), Razorpay Payment Links + webhooks (optional), Cash on Delivery |
 | Media | S3 API (LocalStack S3 for local dev, any S3-compatible store in production), optional Supabase Storage REST adapter, sharp 0.35.6 |
-| Assistant | Deterministic grounded engine in TypeScript; optional OpenAI-compatible or Ollama-style chat completions |
-| Auth | `jose`, `@node-rs/argon2`, Google OIDC |
+| Grade agent | Deterministic tool loop in TypeScript; local Ollama chat tool planning (`qwen2.5:7b-instruct` default / `llama3.2:3b`), pgvector RAG |
+| Auth | NextAuth/Auth.js v5 (`next-auth@5.0.0-beta.32`), `jose`, `@node-rs/argon2`, Google OAuth |
 | Ops | Vitest 3, ESLint 9, Docker Compose, GitHub Actions, Pino, prom-client, OpenTelemetry, Sentry |
 
 ## Quick start
@@ -44,7 +46,11 @@ openssl rand -base64 48
 pnpm install
 docker compose up -d postgres redis meilisearch localstack
 pnpm db:migrate
-pnpm db:seed # local demo users + 1,666-product dataset catalog; refuses production and remote databases by default
+pnpm db:seed # local demo users, shipping rules + 160-product fashion catalog; refuses production and remote databases by default
+# optional: local embeddings + Grade tool planning via Ollama
+# ollama pull nomic-embed-text && ollama pull llama3.2:3b
+# set OLLAMA_BASE_URL=http://localhost:11434 in .env, then:
+pnpm catalog:embed
 pnpm dev
 ```
 
@@ -67,9 +73,9 @@ These accounts and their default passwords exist only for local development. Do 
 | Seller | `seller@shopgrade.local` | `ShopGrade#2026` |
 | Customer | `customer@shopgrade.local` | `ShopGrade#2026` |
 
-Override seed passwords with `SEED_ADMIN_PASSWORD` and `SEED_DEMO_PASSWORD` before running the seed. `pnpm db:seed` also imports/refreshes the 1,666-product dataset catalog, cleans legacy synthetic rows and resets the Meilisearch index; `pnpm catalog:import` refreshes only the catalog. Re-running is idempotent (order-referenced rows are updated in place). Use `SEED_REFRESH=false` / `SEED_CLEANUP_LEGACY=false` (or `--no-refresh` / `--no-cleanup` on `pnpm catalog:import`) to change refresh behaviour. The seed blocks `NODE_ENV=production` and non-local database hosts unless `SEED_ALLOW_REMOTE_DATABASE=true` is explicitly set for an intentional non-production demo database.
+Override seed passwords with `SEED_ADMIN_PASSWORD` and `SEED_DEMO_PASSWORD` before running the seed. `pnpm db:seed` imports/refreshes the 160-product fashion catalog and 3 shipping rules, resets the search index and does not create any orders. `pnpm catalog:import` refreshes only the catalog, and `pnpm catalog:embed` backfills 768-dim pgvector embeddings for changed products. Re-running is idempotent (order-referenced rows are updated in place). Use `SEED_REFRESH=false` / `SEED_CLEANUP_LEGACY=false` (or `--no-refresh` / `--no-cleanup` on `pnpm catalog:import`) to change refresh behaviour. The seed blocks `NODE_ENV=production` and non-local database hosts unless `SEED_ALLOW_REMOTE_DATABASE=true` is explicitly set for an intentional non-production demo database.
 
-The demo catalog mixes real product information from public datasets with simulated commercial fields (price, discounts, ratings, stock, badges). Do not present it as supplier-authoritative or publish real listings until an authoritative supplier catalog/feed is provided. Dataset attribution, licensing (ABO CC BY 4.0 requires attribution and a change notice; DummyJSON is MIT) and the provenance rules are documented in [Catalog data and import path](docs/CATALOG.md) and `data/catalog/README.md`.
+The catalog is a clean, normalized demo fashion assortment generated by `scripts/generate-fashion-catalog.mjs`; ratings, review counts and badges are demo fields. Do not present it as supplier-authoritative until an authoritative supplier feed is imported; the path to real data is in [docs/CATALOG.md](docs/CATALOG.md) and [docs/MIGRATION.md](docs/MIGRATION.md).
 
 ## Payments
 
@@ -105,16 +111,26 @@ Checkout accepts `paymentMethod`: `card` (Stripe, default), `upi` (Razorpay Paym
 - **UPI via Razorpay** activates when `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` are set. Point the Razorpay webhook to `https://<domain>/api/payments/webhook/razorpay` with `payment.captured` and `payment.failed` events and set `RAZORPAY_WEBHOOK_SECRET`.
 - **Guest checkout** works for all methods. A guest receives a one-time `guestAccessToken` (stored hashed on the order and returned once) that unlocks `/checkout/confirmation?orderId=...&access=...`; signed-in customers see the order under `/account`.
 
-## Shopping assistant and policies
+## Grade — ShopGrade Concierge and policies
 
-Open `/assistant` (or the floating "Ask assistant" button) and ask in English or Hinglish, for example:
+Open `/assistant` (or the floating **Ask Grade** button) and ask in English or Hinglish, for example:
 
-- "Show me a T-shirt in size M under ₹8,000 with good reviews"
-- "Show size L instead" or "Show the highest rated options"
-- "What is your refund timeline?"
-- "Where is my last order?"
+- "Show me boys clothes" / "Show girls dresses" / "warm jacket for a 10-year-old boy"
+- "Estimate shipping for sgf0015 to 560001"
+- "Place a demo order for sgf0098 quantity 1 to 560001" (signed in)
+- "Where is my last order?" / "What is your refund timeline?"
 
-Products, prices, ratings, stock, cited policy sections and orders come from ShopGrade data. The assistant works fully without an AI key; when `AI_MODEL` plus `AI_BASE_URL`/`AI_API_KEY` are configured, the model may reword the deterministic reply but cannot add products, prices, policy facts or order details. Order intents are never sent to an external model. Policy documents live in `content/policies/` and are served at `/policies` and `/policies/<slug>` (`/privacy` and `/terms` redirect there). Full details, API contract and privacy rules: [docs/ASSISTANT.md](docs/ASSISTANT.md).
+`fashion` returns all 160 products; `boys clothes` filters to Boys; `girls dresses` filters to Girls > Dresses. Grade searches with hierarchical filters and hybrid full-text + pgvector similarity (Ollama `nomic-embed-text`), estimates shipping from the `ShippingRule` table, and places real `DEMO_PLACED` orders (stock decremented, no payment) or reads order status only for the signed-in account. It works fully without a chat model; when Ollama chat planning is enabled it can only call the five structured tools and its final text is rejected if it invents rupee amounts or order numbers. Policy documents live in `content/policies/` and are served at `/policies` and `/policies/<slug>` (`/privacy` and `/terms` redirect there). Full details, API contract, tool definitions and RAG pipeline: [docs/ASSISTANT.md](docs/ASSISTANT.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Google sign-in (Auth.js)
+
+1. In Google Cloud Console create an OAuth 2.0 Web client and add authorised redirect URIs:
+   - Development: `http://localhost:3000/api/auth/callback/google`
+   - Production: `https://<your-domain>/api/auth/callback/google`
+2. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env` (plus `AUTH_SECRET`), then restart.
+3. Click **Continue with Google** on `/login`. The browser goes to `/api/auth/signin/google` → Google → `/api/auth/callback/google`; Auth.js verifies the Google ID token server-side against Google's JWKS, links or creates a `CUSTOMER` account, attaches role to the session and redirects to `/dashboard`.
+
+Without both Google variables the button is hidden and `/api/auth/providers` returns `{}`. `GOOGLE_REDIRECT_URI` is not needed anymore.
 
 ## Commands
 
@@ -129,8 +145,10 @@ Products, prices, ratings, stock, cited policy sections and orders come from Sho
 | `pnpm test` | Vitest unit tests |
 | `pnpm prisma validate` | Validate Prisma schema |
 | `pnpm db:migrate` | Apply committed migrations (`prisma migrate deploy`) |
-| `pnpm db:seed` | Seed local demo users, import the dataset catalog and reset the search index |
-| `pnpm catalog:import` | Refresh only the dataset-backed demo catalog and search index (`--no-refresh`, `--no-cleanup`) |
+| `pnpm db:seed` | Seed local demo users, shipping rules, import the 160-product fashion catalog and reset the search index |
+| `pnpm catalog:import` | Refresh only the fashion catalog and search index (`--no-refresh`, `--no-cleanup`) |
+| `pnpm catalog:embed` | Backfill 768-dim Ollama embeddings into pgvector for changed products |
+| `pnpm search:reindex` | Rebuild the Meilisearch index from PostgreSQL |
 | `pnpm smoke` | HTTP smoke test against a running server |
 | `pnpm e2e` | Full API end-to-end flow, including signed webhooks |
 | `pnpm search:reindex` | Rebuild the Meilisearch index from PostgreSQL in batches |
@@ -173,16 +191,17 @@ All variables are validated in `src/lib/env.ts`. The important groups are:
 - Search: `MEILISEARCH_URL`, `MEILISEARCH_API_KEY`, `MEILISEARCH_INDEX`. Leave the URL empty to force PostgreSQL search.
 - Stripe: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, optional `STRIPE_API_BASE`.
 - India payments: `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, `PAYMENTS_COD_ENABLED` (default `true`). COD works without keys; UPI is offered only when Razorpay keys exist.
-- Assistant AI (optional): `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL`, `AI_TIMEOUT_MS`. Without them the deterministic grounded engine handles every request.
+- Grade / Ollama (optional): `OLLAMA_BASE_URL`, `OLLAMA_EMBED_MODEL` (default `nomic-embed-text`), `OLLAMA_CHAT_MODEL` (default `qwen2.5:7b-instruct`; `llama3.2:3b` works on smaller machines), `OLLAMA_TIMEOUT_MS` (default 12000), `AGENT_LLM_ENABLED` (`false` forces deterministic tool planning while keeping embeddings/hybrid search). Without `OLLAMA_BASE_URL`, Grade runs deterministically and search falls back to lexical/full-text.
+- Assistant AI (optional legacy rewriter): `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL`, `AI_TIMEOUT_MS`. Without them the deterministic grounded engine handles every request.
 - Supabase (optional): `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_STORAGE_BUCKET`, `SUPABASE_MEDIA_PUBLIC_BASE_URL`. Used only for media storage when URL, service role key and bucket are present; Postgres/Prisma and local S3 remain the default.
-- Google OIDC: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`.
+- Google sign-in: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (Auth.js derives the callback as `<origin>/api/auth/callback/google`).
 - Storage: `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_PUBLIC_BASE_URL`, `S3_FORCE_PATH_STYLE`, optional `CDN_URL_PREFIX`. When Supabase storage is configured it replaces S3 for presign, upload, download and derivative public URLs; `CDN_URL_PREFIX` still wins for public URLs.
 - Email: `RESEND_API_KEY`, `EMAIL_FROM`. Without a key, email jobs complete as skipped.
 - Observability: `LOG_LEVEL`, `OTEL_SERVICE_NAME`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `SENTRY_DSN`, `METRICS_TOKEN`.
 - Worker: `WORKER_CONCURRENCY`, `WORKER_RATE_LIMIT_MAX`, `WORKER_RATE_LIMIT_DURATION_MS`, `RESERVATION_TTL_MINUTES`, `OUTBOX_POLL_INTERVAL_MS`, `RESERVATION_SWEEP_INTERVAL_MS`.
 - Rate limit: `RATE_LIMIT_FAIL_CLOSED=true` makes Redis errors reject requests instead of using the in-memory fallback.
 
-Optional integrations degrade explicitly: missing Stripe keys return 503 for card checkout, missing Razorpay keys return 503 for UPI, missing S3/Supabase storage rejects uploads, missing AI keys use the deterministic assistant, missing Redis uses in-process cache/rate limits and skips queue enqueue paths, missing Meilisearch uses PostgreSQL search, and password-reset/verification email is skipped (logged) without `RESEND_API_KEY`. Production still requires `DATABASE_URL` and `AUTH_SECRET`.
+Optional integrations degrade explicitly: missing Stripe keys return 503 for card checkout, missing Razorpay keys return 503 for UPI, missing S3/Supabase storage rejects uploads, missing Ollama runs Grade deterministically with lexical search, missing Redis uses in-process cache/rate limits and skips queue enqueue paths, missing Meilisearch uses PostgreSQL search, and password-reset/verification email is skipped (logged) without `RESEND_API_KEY`. Production still requires `DATABASE_URL` and `AUTH_SECRET`.
 
 ### Optional Supabase storage
 
@@ -202,7 +221,7 @@ These are deliberate caps, not unlimited capacity claims. Raise them only with l
 
 | Budget | Default |
 | --- | --- |
-| Demo catalog | 1,666 dataset-backed products across 13 categories; real product info/images, simulated INR price, rating and stock |
+| Demo catalog | 160 products across 27 categories (fashion → Men/Women/Boys/Girls → 6 subcategories); demo prices, ratings and stock in PostgreSQL |
 | Meilisearch result window | 20,000 hits (`maxTotalHits`) |
 | PostgreSQL fallback query window | 1,000 full-text matches, 2,000 tag rows scanned, 1,000 candidates for relevance sort |
 | Facet values per dimension | 30 returned, 100 indexed in Meilisearch |
@@ -210,7 +229,8 @@ These are deliberate caps, not unlimited capacity claims. Raise them only with l
 | Auth endpoints | 10 logins and 10 registrations per minute per IP |
 | Password reset / change | 5 forgot per 15 min/IP, 5 change per 15 min, 10 reset per 15 min/IP |
 | Email verification | 20 verify per 15 min/IP, 3 resend per user per 15 min |
-| Shopping assistant | 30 messages per minute per IP |
+| Grade agent (`/api/agent`) | 20 messages per minute per IP; 5 demo orders per 5 minutes per account |
+| Legacy assistant (`/api/assistant`) | 30 messages per minute per IP |
 | Cart line quantity | 10 units per line |
 | Image upload | 8 MB, JPEG/PNG/WebP/AVIF only |
 | Worker | concurrency 5, limiter 100 jobs/second (both configurable) |
@@ -228,19 +248,21 @@ src/lib/auth/            Password, tokens, OAuth, sessions, RBAC
 src/lib/services/        Cart, checkout, orders, inventory, products, search, admin
 src/lib/queue/           BullMQ client and processors
 src/lib/search/          Meilisearch adapter and query builders
-src/lib/ai/              Assistant parser, catalog ranking, order grounding, LLM adapter, service
+src/lib/ai/grade/        Grade identity, system prompt, tool schemas/executor, Ollama plan loop, embeddings
+src/lib/ai/              Legacy deterministic assistant (parser, catalog ranking, order grounding, LLM adapter)
+src/lib/search/          Meilisearch adapter, fashion query parser, pgvector hybrid search
 src/lib/policies/        Policy markdown loader, retrieval and excerpts
 src/lib/storage/         S3 presign, object I/O, optional Supabase Storage adapter
 content/policies/        Customer-facing policy documents (markdown)
 src/instrumentation.ts   Sentry + OpenTelemetry bootstrap
-src/lib/catalog/         Provenance/purchasability rules and demo catalog simulation
+src/lib/catalog/         Fashion catalog schema/validator and source rules
 src/worker/              Standalone worker entrypoint
-data/catalog/            Committed demo catalog dataset and attribution README
-prisma/                  Schema and SQL migration
+data/catalog/            Committed 160-product fashion catalog and README
+prisma/                  Schema and SQL migrations (incl. pgvector + Grade)
 scripts/                 Seed, catalog import, smoke, end-to-end
 tests/                   Vitest unit tests
 infra/                   LocalStack S3 bucket bootstrap
-docs/                    Architecture, security, runbook, API reference
+docs/                    Architecture, Assistant, Catalog, Migration, Security, Runbook, API
 ```
 
 ## Audit platform monorepo
@@ -261,9 +283,10 @@ Platform changes on `main` are verified by `.github/workflows/platform-ci.yml`. 
 
 ## Documentation
 
-- [Architecture](docs/ARCHITECTURE.md)
-- [Shopping assistant and policy library](docs/ASSISTANT.md)
+- [Architecture](docs/ARCHITECTURE.md) — monorepo layout, schema, RAG pipeline, agent tools, Google Auth flow
+- [Grade agent and policy library](docs/ASSISTANT.md)
 - [Catalog data and import path](docs/CATALOG.md)
+- [Migration plan: simulated to real](docs/MIGRATION.md)
 - [Security](docs/SECURITY.md)
 - [Runbook](docs/RUNBOOK.md)
 - [API reference](docs/API.md)
@@ -271,13 +294,14 @@ Platform changes on `main` are verified by `.github/workflows/platform-ci.yml`. 
 ## Known gaps before a real launch
 
 - No MFA yet; email verification is recorded on the account but not enforced as a checkout gate. Password-reset and verification emails need `RESEND_API_KEY` to actually deliver (jobs are logged and skipped without it).
-- No authoritative supplier catalog importer/exporter is implemented. `DEMO` listings come from documented public datasets (ABO CC BY 4.0 + DummyJSON MIT) and use simulated INR prices, discounts, ratings and stock; supplier-authoritative `SUPPLIER` data is still required before real listings or a production launch, and ABO attribution/brand-rights review is required if the demo dataset is kept publicly.
+- No authoritative supplier catalog importer/exporter is implemented. `DEMO` listings come from the deterministic fashion catalog generator and include demo ratings/review counts; supplier-authoritative `SUPPLIER` data is still required before real listings or a production launch (see [docs/MIGRATION.md](docs/MIGRATION.md)).
 - Tax is currently a fixed 18% estimate; product tax classes, jurisdiction rules and tax-provider integration are not implemented.
-- Shipping carrier integration and delivery tracking are not implemented; policy timelines are published commitments, not carrier SLAs.
+- Shipping cost/ETA come from the deterministic `ShippingRule` table (metro/rest/remote) and Grade's `estimate_shipping` tool; live carrier rate/tracking integration is not implemented, and policy timelines are published commitments, not carrier SLAs.
 - Returns, exchanges, cancellations and refunds are described in the policy library and handled through support/account flows, but there is no self-service RMA workflow. Full-refund webhooks restock inventory without confirming physical return or inspection; do not rely on this behavior for returned goods until a returns workflow exists.
 - Cash on Delivery payment collection is marked pending at confirmation and is not reconciled automatically with a courier remittance feed.
-- The optional assistant LLM can reword grounded replies only; intent parsing is rule-based and may fall back to generic help for unusual phrasing.
-- Product ratings and review counts on demo listings are simulated and are not backed by a review system.
+- Grade's deterministic planner and tool loop always work; the optional local Ollama chat model only plans calls to the five structured tools and its final wording is rejected if it invents amounts or order numbers. On CPU-only hosts chat planning can be slow (set `AGENT_LLM_ENABLED=false` or use a GPU). Unusual phrasing may fall back to generic help.
+- Product ratings and review counts on demo listings are demo fields and are not backed by a review system.
+- Demo orders (`DEMO_PLACED`) collect no payment and bypass reservations, decrementing physical stock in a single transaction; staff have no dedicated demo-order cleanup UI (cancel or delete through admin/DB operations).
 - Categories are seeded; the admin API exposes category options but no category CRUD.
 - Rate limits are per API instance IP key; put a trusted proxy/WAF in front and verify `x-forwarded-for` handling before relying on them at scale.
 - Search sync is eventually consistent through BullMQ/Cron. PostgreSQL is the source of truth; rebuild Meilisearch after downtime.

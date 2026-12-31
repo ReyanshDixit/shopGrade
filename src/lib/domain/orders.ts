@@ -6,7 +6,8 @@ export type OrderStatusValue =
   | "SHIPPED"
   | "DELIVERED"
   | "CANCELLED"
-  | "REFUNDED";
+  | "REFUNDED"
+  | "DEMO_PLACED";
 
 export const FULFILLMENT_TRANSITIONS: Record<string, readonly OrderStatusValue[]> = {
   PAID: ["PROCESSING"],
@@ -53,6 +54,7 @@ export function statusLabel(status: string): string {
     DELIVERED: "Delivered",
     CANCELLED: "Cancelled",
     REFUNDED: "Refunded",
+    DEMO_PLACED: "Demo order placed",
   };
   return labels[status] ?? status;
 }

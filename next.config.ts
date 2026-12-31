@@ -42,6 +42,11 @@ const nextConfig: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
   reactStrictMode: true,
+  // Enables forbidden() so authenticated non-admins get a real HTTP 403 on
+  // /admin/* pages instead of only a client-side redirect.
+  experimental: {
+    authInterrupts: true,
+  },
   serverExternalPackages: [
     "@node-rs/argon2",
     "@prisma/client",

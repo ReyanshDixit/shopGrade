@@ -50,7 +50,6 @@ const envSchema = z.object({
   STRIPE_API_BASE: optionalUrl,
   GOOGLE_CLIENT_ID: optionalString,
   GOOGLE_CLIENT_SECRET: optionalString,
-  GOOGLE_REDIRECT_URI: optionalUrl,
   S3_ENDPOINT: optionalUrl,
   S3_REGION: z.string().min(1).default("us-east-1"),
   S3_BUCKET: optionalString,
@@ -82,6 +81,13 @@ const envSchema = z.object({
   AI_API_KEY: optionalString,
   AI_MODEL: optionalString,
   AI_TIMEOUT_MS: intFromEnv(12_000, 1_000),
+  // Grade agent: local Ollama embeddings + chat model (optional; grounded
+  // deterministic tool loop works without it).
+  OLLAMA_BASE_URL: optionalUrl,
+  OLLAMA_EMBED_MODEL: z.string().min(1).default("nomic-embed-text"),
+  OLLAMA_CHAT_MODEL: z.string().min(1).default("qwen2.5:7b-instruct"),
+  OLLAMA_TIMEOUT_MS: intFromEnv(8_000, 500),
+  AGENT_LLM_ENABLED: optionalFlag,
   // Optional Supabase storage/CDN adapter. Local S3-compatible storage remains default.
   SUPABASE_URL: optionalUrl,
   SUPABASE_ANON_KEY: optionalString,
@@ -159,9 +165,7 @@ export function isS3Configured(): boolean {
 
 export function isGoogleOAuthConfigured(): boolean {
   const env = getEnv();
-  return Boolean(
-    env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET && env.GOOGLE_REDIRECT_URI,
-  );
+  return Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
 }
 
 export function isEmailConfigured(): boolean {
@@ -175,6 +179,18 @@ export function isMetricsPublicInDev(): boolean {
 export function isAiConfigured(): boolean {
   const env = getEnv();
   return Boolean(env.AI_MODEL && (env.AI_BASE_URL || env.AI_API_KEY));
+}
+
+export function isOllamaConfigured(): boolean {
+  const env = getEnv();
+  return Boolean(env.OLLAMA_BASE_URL);
+}
+
+/** True when Grade should ask the local Ollama chat model to plan tool calls. */
+export function isGradeLlmEnabled(): boolean {
+  const env = getEnv();
+  if (!env.OLLAMA_BASE_URL) return false;
+  return env.AGENT_LLM_ENABLED !== false;
 }
 
 export function isSupabaseConfigured(): boolean {

@@ -3,14 +3,14 @@
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
-import { Sparkles } from "lucide-react";
+import { GraduationCap } from "lucide-react";
 import { AssistantChat } from "@/components/store/assistant-chat";
 
 const COOKIE_CONSENT_KEY = "shopgrade_cookie_consent_v1";
 const CONSENT_EVENT = "shopgrade:cookie-consent-changed";
 
 /**
- * Floating shopping assistant entry point. It stays hidden until the cookie
+ * Floating Grade (ShopGrade Concierge) entry point. It stays hidden until the cookie
  * banner is answered so the two floating surfaces never overlap.
  */
 export function AssistantWidget() {
@@ -47,16 +47,16 @@ export function AssistantWidget() {
       <Dialog.Trigger asChild>
         <button
           type="button"
-          aria-label="Open the ShopGrade shopping assistant"
+          aria-label="Open Grade, the ShopGrade Concierge"
           className="fixed bottom-5 right-5 z-40 inline-flex h-14 items-center gap-2 rounded-full bg-forest p-2 text-sm font-bold text-white shadow-soft transition-all hover:bg-moss focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest focus-visible:ring-offset-2 sm:pr-5"
         >
           <span
             className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-lime text-ink"
             aria-hidden="true"
           >
-            <Sparkles className="h-5 w-5" />
+            <GraduationCap className="h-5 w-5" />
           </span>
-          <span className="hidden sm:inline">Ask assistant</span>
+          <span className="hidden sm:inline">Ask Grade</span>
         </button>
       </Dialog.Trigger>
       <Dialog.Portal>
@@ -69,9 +69,9 @@ export function AssistantWidget() {
             target?.querySelector("textarea")?.focus();
           }}
         >
-          <Dialog.Title className="sr-only">ShopGrade shopping assistant</Dialog.Title>
+          <Dialog.Title className="sr-only">Grade · ShopGrade Concierge</Dialog.Title>
           <Dialog.Description className="sr-only">
-            Ask about products, policies or your own orders. Answers are grounded in ShopGrade data.
+            Ask Grade for fashion, shipping estimates, demo orders, policy answers or your own order status. Answers are grounded in ShopGrade data.
           </Dialog.Description>
           <AssistantChat mode="widget" onClose={() => setOpen(false)} />
         </Dialog.Content>

@@ -23,7 +23,9 @@ Cookies are small text files stored by your browser. They help a website remembe
 | `sg_access` | Short-lived signed-in session token so account pages and checkout know who you are | First-party, HttpOnly, SameSite=Lax | Up to 15 minutes (refreshed automatically) |
 | `sg_refresh` | Rotating refresh token that keeps you signed in securely | First-party, HttpOnly, SameSite=Lax, scoped to `/api/auth` | Up to 30 days or until you sign out |
 | `sg_cart` | Anonymous bag identifier for guest shopping | First-party, HttpOnly, SameSite=Lax | Up to 30 days |
-| `sg_oauth` | Temporary state value that protects Google sign-in from cross-site request forgery | First-party, HttpOnly, SameSite=Lax | A few minutes during sign-in |
+| `authjs.session-token` | Signed-in session created by Google sign-in (Auth.js) | First-party, HttpOnly, SameSite=Lax | Up to 30 days or until you sign out |
+| `authjs.csrf-token` | Protects Auth.js sign-in and sign-out requests from cross-site request forgery | First-party, HttpOnly, SameSite=Lax | A few hours |
+| `authjs.callback-url` | Remembers where to return you after Google sign-in | First-party, HttpOnly, SameSite=Lax | A few hours |
 
 These cookies are strictly necessary to provide the cart, sign-in and checkout you ask for. In production they are marked `Secure` and are only sent over HTTPS.
 
@@ -35,7 +37,7 @@ We store a single preference key in your browser's local storage:
 | --- | --- | --- |
 | `shopgrade_cookie_consent_v1` | Remembers that you dismissed the cookie notice so we do not show it on every page | Until you clear site data |
 
-The shopping assistant chat is kept in page memory only and is not saved to local storage. Optionally, our rate limiter uses your IP address in server-side memory or Redis for a short window to prevent abuse; this is not a browser cookie.
+The Grade chat thread is kept in your browser tab's `sessionStorage` (`shopgrade_grade_thread_v1`, last 24 messages) so it survives page navigation, and is cleared when the tab closes; the server stores no chat transcript. Optionally, our rate limiter uses your IP address in server-side memory or Redis for a short window to prevent abuse; this is not a browser cookie.
 
 ## Cookies we do not use
 

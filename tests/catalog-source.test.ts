@@ -8,30 +8,31 @@ import {
   isSimulatedCatalogSource,
 } from "@/lib/catalog/source";
 
-describe("catalog provenance rules", () => {
-  it("lists every provenance source", () => {
+describe("catalog listing states", () => {
+  it("lists every catalog source", () => {
     expect([...CATALOG_SOURCES]).toEqual(["DEMO", "UNVERIFIED", "SUPPLIER"]);
   });
 
-  it("allows dataset-backed DEMO and verified SUPPLIER listings to be purchased", () => {
+  it("allows catalog DEMO and SUPPLIER listings to be purchased", () => {
     expect(isPurchasableSource("DEMO")).toBe(true);
     expect(isPurchasableSource("SUPPLIER")).toBe(true);
     expect(isPurchasableSource("UNVERIFIED")).toBe(false);
   });
 
-  it("flags simulated vs supplier-authoritative listings", () => {
+  it("flags non-supplier listings", () => {
     expect(isSimulatedCatalogSource("DEMO")).toBe(true);
     expect(isSimulatedCatalogSource("UNVERIFIED")).toBe(true);
     expect(isSimulatedCatalogSource("SUPPLIER")).toBe(false);
   });
 
-  it("labels sources for storefront and search surfaces", () => {
-    expect(catalogSourceLabel("DEMO")).toBe("Demo catalog · simulated INR price");
-    expect(catalogSourceLabel("SUPPLIER")).toBe("Supplier feed");
+  it("labels sources for storefront and search surfaces without provenance noise", () => {
+    expect(catalogSourceLabel("DEMO")).toBe("ShopGrade catalog");
+    expect(catalogSourceLabel("SUPPLIER")).toBe("Supplier listing");
     expect(catalogSourceLabel("UNVERIFIED")).toBe("Unverified listing");
-    expect(catalogSourceShortLabel("DEMO")).toBe("Demo");
+    expect(catalogSourceShortLabel("DEMO")).toBe("Catalog");
     expect(catalogSourceShortLabel("SUPPLIER")).toBe("Supplier");
     expect(catalogSourceShortLabel("UNVERIFIED")).toBe("Unverified");
     expect(LISTING_NOT_PURCHASABLE_MESSAGE).toMatch(/verified/i);
+    expect(catalogSourceLabel("DEMO")).not.toMatch(/simulated|dataset/i);
   });
 });

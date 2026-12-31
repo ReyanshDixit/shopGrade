@@ -52,17 +52,17 @@ const BENEFITS = [
   {
     icon: Truck,
     title: "Free delivery over ₹999",
-    copy: "Flat ₹79 below ₹999 in this demo storefront.",
+    copy: "Flat ₹79 below ₹999, with metro delivery in 1-2 days.",
   },
   {
     icon: BadgeCheck,
-    title: "Real brands, real imagery",
-    copy: "Names, brands and photos come from a documented public dataset.",
+    title: "Fashion for everyone",
+    copy: "160 hand-picked styles across Men, Women, Boys and Girls.",
   },
   {
     icon: PackageCheck,
-    title: "Clearly simulated prices",
-    copy: "INR prices, discounts, ratings and stock are demo values.",
+    title: "Meet Grade",
+    copy: "Your ShopGrade Concierge finds products and places demo orders.",
   },
   {
     icon: ShieldCheck,
@@ -97,7 +97,7 @@ export default async function HomePage() {
     name: "ShopGrade",
     url: absoluteUrl("/"),
     description:
-      "ShopGrade is an India-focused demo storefront with a documented demo catalog, simulated INR prices and a shopping assistant grounded in catalog, policy and order data.",
+      "ShopGrade is an India-focused fashion storefront with Grade, the ShopGrade Concierge that searches the live catalog, estimates shipping and places demo orders grounded in real order data.",
     contactPoint: [
       {
         "@type": "ContactPoint",
@@ -139,16 +139,17 @@ export default async function HomePage() {
           <div>
             <span className="inline-flex items-center gap-2 rounded-full bg-cream px-3.5 py-1.5 text-xs font-bold text-forest">
               {totalProducts > 0
-                ? `${totalProducts.toLocaleString("en-IN")}+ products · demo catalog`
-                : "Demo catalog"}
+                ? `${totalProducts.toLocaleString("en-IN")} products · Men, Women, Boys & Girls`
+                : "Fashion for the whole family"}
             </span>
             <h1 className="mt-5 max-w-xl font-display text-4xl font-extrabold leading-[1.02] tracking-[-0.045em] text-ink sm:text-5xl lg:text-6xl">
               Big brands. Clear prices. One easy bag.
             </h1>
             <p className="mt-5 max-w-lg text-base leading-7 text-muted">
-              Shop electronics, fashion, home and more with real brand imagery,
-              straightforward simulated INR prices, and a bag that keeps every
-              item and total in view.
+              Shop tops, bottoms, dresses, outerwear, footwear and accessories
+              for Men, Women, Boys and Girls. Grade, your ShopGrade Concierge,
+              helps you find the right piece and estimates delivery before you
+              order.
             </p>
             <div className="mt-7 flex flex-wrap gap-3">
               <Link href="/products" className={buttonStyles({ variant: "primary", size: "lg", className: "rounded-xl" })}>
@@ -166,7 +167,7 @@ export default async function HomePage() {
               </li>
               <li className="inline-flex items-center gap-1.5">
                 <BadgeCheck className="h-4 w-4 text-moss" aria-hidden="true" />
-                Demo prices labelled on every listing
+                Grade helps with sizes, delivery and demo orders
               </li>
             </ul>
           </div>

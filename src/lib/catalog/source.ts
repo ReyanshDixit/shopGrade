@@ -1,14 +1,12 @@
 import type { CatalogSource } from "@prisma/client";
 
 /**
- * Catalog provenance rules.
+ * Catalog listing states.
  *
- * - DEMO: dataset-backed demo listing. Product names, brands and images come
- *   from a documented public dataset; prices, discounts, ratings and stock are
- *   simulated in INR and are safe to purchase in this demo storefront.
- * - UNVERIFIED: manually entered or legacy record without a documented source.
- *   It stays visible for admins but cannot be purchased.
- * - SUPPLIER: record imported from an identified supplier feed. Purchasable.
+ * - DEMO: curated ShopGrade fashion catalog product. Purchasable in the demo
+ *   storefront; demo orders never collect real payment.
+ * - UNVERIFIED: manually entered record awaiting review. Hidden from purchase.
+ * - SUPPLIER: record imported from a connected supplier feed. Purchasable.
  */
 export const CATALOG_SOURCES = [
   "DEMO",
@@ -27,9 +25,9 @@ export function isSimulatedCatalogSource(source: CatalogSource): boolean {
 export function catalogSourceLabel(source: CatalogSource): string {
   switch (source) {
     case "DEMO":
-      return "Demo catalog · simulated INR price";
+      return "ShopGrade catalog";
     case "SUPPLIER":
-      return "Supplier feed";
+      return "Supplier listing";
     case "UNVERIFIED":
       return "Unverified listing";
   }
@@ -38,7 +36,7 @@ export function catalogSourceLabel(source: CatalogSource): string {
 export function catalogSourceShortLabel(source: CatalogSource): string {
   switch (source) {
     case "DEMO":
-      return "Demo";
+      return "Catalog";
     case "SUPPLIER":
       return "Supplier";
     case "UNVERIFIED":

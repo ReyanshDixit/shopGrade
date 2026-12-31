@@ -48,6 +48,7 @@ enum OrderStatus {
   DELIVERED
   CANCELLED
   REFUNDED
+  DEMO_PLACED
 }
 
 enum PaymentStatus {
@@ -203,6 +204,7 @@ model Product {
   images       ProductImage[]
   cartItems    CartItem[]
   orderItems   OrderItem[]
+  embedding    ProductEmbedding?
 
   @@index([status, categoryId])
   @@index([status, brand])
@@ -445,4 +447,34 @@ model AuditLog {
 
   @@index([entityType, entityId])
   @@index([createdAt])
+}
+
+/// Vector embedding for RAG retrieval. The `embedding` column is a pgvector
+/// `vector(768)` created by the hand-written migration and is queried with raw
+/// SQL, so Prisma exposes it as an Unsupported field.
+model ProductEmbedding {
+  productId   String                     @id
+  model       String                     @default("nomic-embed-text")
+  dimensions  Int                        @default(768)
+  contentHash String
+  embedding   Unsupported("vector(768)")?
+  updatedAt   DateTime                   @updatedAt
+  product     Product                    @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([model])
+}
+
+/// Deterministic shipping and ETA rules used by the Grade agent and checkout
+/// estimates. Rates are stored in minor units (paise).
+model ShippingRule {
+  zone                     String   @id
+  name                     String
+  minDays                  Int
+  maxDays                  Int
+  baseRateMinor            Int
+  perItemMinor             Int
+  freeShippingThresholdMinor Int?
+  codAvailable             Boolean  @default(true)
+  isActive                 Boolean  @default(true)
+  updatedAt                DateTime @updatedAt
 }

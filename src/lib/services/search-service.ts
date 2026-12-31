@@ -1,6 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
-import { isMeiliConfigured } from "@/lib/env";
+import { isMeiliConfigured, isOllamaConfigured } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { metrics } from "@/lib/metrics";
 import { cardInclude, toProductCard, type ProductCardDto } from "@/lib/services/product-service";
@@ -11,6 +11,8 @@ import {
   maxPageFor,
 } from "@/lib/search/query";
 import { getMeiliClient, productsIndexUid } from "@/lib/search/meili";
+import { parseFashionQuery, type FashionQueryIntent } from "@/lib/search/fashion-query";
+import { hybridRankedIds } from "@/lib/search/hybrid-search";
 import type { ProductSearchInput } from "@/lib/validation/schemas";
 
 export interface FacetValue {
@@ -75,16 +77,73 @@ async function loadCategoryNamesBySlug(): Promise<Map<string, string>> {
   return new Map(categories.map((category) => [category.slug, category.name]));
 }
 
-async function searchMeili(input: ProductSearchInput): Promise<SearchResult> {
+/**
+ * Expands a category slug to itself plus all descendants, so selecting "Men"
+ * includes men-tops, men-bottoms and so on. Returns [] for an unknown slug.
+ */
+export async function resolveCategorySlugs(slug: string): Promise<string[]> {
+  const categories = await db().category.findMany({
+    select: { id: true, slug: true, parentId: true },
+  });
+  const bySlug = new Map(categories.map((category) => [category.slug, category]));
+  const root = bySlug.get(slug);
+  if (!root) return [];
+  const childrenByParent = new Map<string, { id: string; slug: string }[]>();
+  for (const category of categories) {
+    if (!category.parentId) continue;
+    const list = childrenByParent.get(category.parentId) ?? [];
+    list.push({ id: category.id, slug: category.slug });
+    childrenByParent.set(category.parentId, list);
+  }
+  const result = new Set<string>([root.slug]);
+  const stack = [root.id];
+  while (stack.length > 0) {
+    const id = stack.pop()!;
+    for (const child of childrenByParent.get(id) ?? []) {
+      if (!result.has(child.slug)) {
+        result.add(child.slug);
+        stack.push(child.id);
+      }
+    }
+  }
+  return [...result];
+}
+
+/** Resolves the category slugs implied by explicit filters and query hierarchy. */
+export async function resolveSearchCategorySlugs(
+  input: ProductSearchInput,
+  intent: FashionQueryIntent,
+): Promise<string[] | null> {
+  const explicit = input.category ? await resolveCategorySlugs(input.category) : null;
+  const fromQuery = intent.isFashion && intent.categorySlugs.length > 0 ? intent.categorySlugs : null;
+  if (explicit && fromQuery) {
+    return explicit.filter((slug) => fromQuery.includes(slug));
+  }
+  return explicit ?? fromQuery;
+}
+
+async function searchMeili(
+  input: ProductSearchInput,
+  categorySlugs: string[] | null,
+  intent: FashionQueryIntent,
+): Promise<SearchResult> {
   const started = performance.now();
   const meili = getMeiliClient();
   if (!meili) throw new Error("Meilisearch is not configured");
+  if (categorySlugs !== null && categorySlugs.length === 0) {
+    return emptyResult(input, "meilisearch", 0);
+  }
   const index = meili.index(productsIndexUid());
-  const filters = buildMeiliFilter(input);
+  const filters = buildMeiliFilter({ ...input, category: undefined });
+  if (categorySlugs && categorySlugs.length > 0) {
+    const escaped = categorySlugs.map((slug) => `categorySlug = ${JSON.stringify(slug)}`).join(" OR ");
+    filters.push(categorySlugs.length === 1 ? escaped : `(${escaped})`);
+  }
   const sort = buildMeiliSort(input.sort, Boolean(input.q));
+  const query = intent.isFashion ? intent.searchText : input.q;
 
   const [response, categoryNames] = await Promise.all([
-    index.search<{ id: string }>(input.q, {
+    index.search<{ id: string }>(query, {
       filter: filters.join(" AND "),
       facets: ["categorySlug", "brand", "tags"],
       sort,
@@ -129,9 +188,9 @@ async function searchMeili(input: ProductSearchInput): Promise<SearchResult> {
   };
 }
 
-function baseWhere(input: ProductSearchInput): Prisma.ProductWhereInput {
+function baseWhere(input: ProductSearchInput, categorySlugs: string[] | null): Prisma.ProductWhereInput {
   const where: Prisma.ProductWhereInput = { status: "ACTIVE" };
-  if (input.category) where.category = { slug: input.category };
+  if (categorySlugs) where.category = { slug: { in: categorySlugs } };
   if (input.tag) where.tags = { has: input.tag };
   if (input.minPrice !== undefined || input.maxPrice !== undefined) {
     where.basePrice = {
@@ -142,18 +201,25 @@ function baseWhere(input: ProductSearchInput): Prisma.ProductWhereInput {
   return where;
 }
 
-async function fullTextMatchedIds(query: string): Promise<string[]> {
+async function fullTextMatchedIds(
+  query: string,
+  categorySlugs: string[] | null,
+): Promise<string[]> {
   const term = query.trim();
   if (!term) return [];
   const like = `%${escapeLikePattern(term)}%`;
+  const categoryFilter = categorySlugs
+    ? Prisma.sql`AND p."categoryId" IN (SELECT "id" FROM "Category" WHERE "slug" IN (${Prisma.join(categorySlugs)}))`
+    : Prisma.empty;
   const rows = await db().$queryRaw<{ id: string }[]>(Prisma.sql`
     SELECT p."id"
     FROM "Product" p
     WHERE p."status" = 'ACTIVE'
+      ${categoryFilter}
       AND (
         to_tsvector(
           'english',
-          coalesce(p."name", '') || ' ' || coalesce(p."brand", '') || ' ' || coalesce(p."description", '')
+          coalesce(p."name", '') || ' ' || coalesce(p."brand", '') || ' ' || coalesce(p."description", '') || ' ' || array_to_string(p."tags", ' ')
         ) @@ websearch_to_tsquery('english', ${term})
         OR p."name" ILIKE ${like} ESCAPE '\\'
         OR p."brand" ILIKE ${like} ESCAPE '\\'
@@ -161,7 +227,7 @@ async function fullTextMatchedIds(query: string): Promise<string[]> {
     ORDER BY ts_rank(
       to_tsvector(
         'english',
-        coalesce(p."name", '') || ' ' || coalesce(p."brand", '') || ' ' || coalesce(p."description", '')
+        coalesce(p."name", '') || ' ' || coalesce(p."brand", '') || ' ' || coalesce(p."description", '') || ' ' || array_to_string(p."tags", ' ')
       ),
       websearch_to_tsquery('english', ${term})
     ) DESC, p."createdAt" DESC
@@ -185,12 +251,45 @@ function orderByFor(sort: ProductSearchInput["sort"]): Prisma.ProductOrderByWith
   }
 }
 
-async function searchPostgres(input: ProductSearchInput): Promise<SearchResult> {
+async function searchPostgres(
+  input: ProductSearchInput,
+  categorySlugs: string[] | null,
+  intent: FashionQueryIntent,
+): Promise<SearchResult> {
   const started = performance.now();
-  const base = baseWhere(input);
+  if (categorySlugs !== null && categorySlugs.length === 0) {
+    metrics.searchRequests.inc({ backend: "postgres" });
+    return emptyResult(input, "postgres", 0);
+  }
+  const base = baseWhere(input, categorySlugs);
   let matchedIds: string[] | null = null;
-  if (input.q.trim()) {
-    matchedIds = await fullTextMatchedIds(input.q);
+  const trimmedQuery = input.q.trim();
+  const hierarchyOnly = intent.isFashion && intent.searchText.length === 0;
+  if (trimmedQuery && !hierarchyOnly) {
+    // Hybrid BM25/full-text + pgvector ranking. Falls back to lexical matching
+    // inside hybridRankedIds when Ollama embeddings are not available.
+    try {
+      const ranked = await hybridRankedIds({
+        query: trimmedQuery,
+        categorySlugs: categorySlugs ?? undefined,
+        brand: input.brand,
+        tag: input.tag,
+        minPriceMinor: input.minPrice !== undefined ? Math.round(input.minPrice * 100) : undefined,
+        maxPriceMinor: input.maxPrice !== undefined ? Math.round(input.maxPrice * 100) : undefined,
+        limit: 60,
+      });
+      if (ranked.ids.length > 0) {
+        matchedIds = ranked.ids;
+      }
+    } catch (error) {
+      logger.warn(
+        { err: error instanceof Error ? error.message : String(error) },
+        "hybrid search ranking failed; using PostgreSQL full-text fallback",
+      );
+    }
+    if (!matchedIds) {
+      matchedIds = await fullTextMatchedIds(intent.searchText || trimmedQuery, categorySlugs);
+    }
     if (matchedIds.length === 0) {
       metrics.searchRequests.inc({ backend: "postgres" });
       return emptyResult(input, "postgres", Math.round((performance.now() - started) * 100) / 100);
@@ -304,17 +403,39 @@ async function searchPostgres(input: ProductSearchInput): Promise<SearchResult> 
 }
 
 export async function searchProducts(input: ProductSearchInput): Promise<SearchResult> {
-  if (isMeiliConfigured()) {
+  const intent = parseFashionQuery(input.q);
+  const categorySlugs = await resolveSearchCategorySlugs(input, intent);
+
+  // When Ollama embeddings are configured, PostgreSQL hybrid retrieval
+  // (full-text BM25-style ranking + pgvector cosine similarity) is the primary
+  // engine so semantic queries like "warm jacket for a 10-year-old boy" work.
+  // Meilisearch remains the fast lexical path/fallback and is used for
+  // typeahead when embeddings are not configured.
+  if (isOllamaConfigured()) {
     try {
-      return await searchMeili(input);
+      const hybrid = await searchPostgres(input, categorySlugs, intent);
+      if (hybrid.total > 0 || hybrid.products.length > 0 || (categorySlugs !== null && categorySlugs.length === 0)) {
+        return hybrid;
+      }
     } catch (error) {
       logger.warn(
         { err: error instanceof Error ? error.message : String(error) },
-        "meilisearch query failed, falling back to PostgreSQL full-text search",
+        "PostgreSQL hybrid search failed, falling back to Meilisearch",
       );
     }
   }
-  return searchPostgres(input);
+
+  if (isMeiliConfigured()) {
+    try {
+      return await searchMeili(input, categorySlugs, intent);
+    } catch (error) {
+      logger.warn(
+        { err: error instanceof Error ? error.message : String(error) },
+        "meilisearch query failed, falling back to PostgreSQL hybrid search",
+      );
+    }
+  }
+  return searchPostgres(input, categorySlugs, intent);
 }
 
 export async function typeaheadProducts(

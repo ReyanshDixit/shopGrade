@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { signIn } from "next-auth/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, CircleAlert, MailCheck } from "lucide-react";
 import { toast } from "sonner";
@@ -70,17 +71,46 @@ function SuccessNotice({ children }: { children: React.ReactNode }) {
 }
 
 function GoogleButton({ next, label }: { next?: string; label: string }) {
-  const href = `/api/auth/oauth/google${next ? `?next=${encodeURIComponent(next)}` : ""}`;
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const callbackUrl = safeNext(next) ?? "/dashboard";
+
+  async function continueWithGoogle() {
+    setError(null);
+    setPending(true);
+    try {
+      await signIn("google", { callbackUrl });
+    } catch {
+      setPending(false);
+      setError("Could not start Google sign-in. Please try again.");
+    }
+  }
+
   return (
-    <a href={href} className={buttonStyles({ variant: "secondary", className: "w-full" })}>
-      <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
-        <path fill="#4285F4" d="M23.5 12.3c0-.9-.1-1.7-.2-2.5H12v4.8h6.5c-.3 1.5-1.1 2.8-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.9z" />
-        <path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.2 0-5.9-2.1-6.8-5H1.2v3.1C3.2 21.3 7.3 24 12 24z" />
-        <path fill="#FBBC05" d="M5.2 14.3c-.2-.7-.4-1.5-.4-2.3s.1-1.6.4-2.3V6.6H1.2C.4 8.2 0 10 0 12s.4 3.8 1.2 5.4l4-3.1z" />
-        <path fill="#EA4335" d="M12 4.7c1.8 0 3.4.6 4.6 1.8l3.4-3.4C18 1.2 15.2 0 12 0 7.3 0 3.2 2.7 1.2 6.6l4 3.1c.9-2.9 3.6-5 6.8-5z" />
-      </svg>
-      {label}
-    </a>
+    <div>
+      <button
+        type="button"
+        onClick={() => void continueWithGoogle()}
+        disabled={pending}
+        className={buttonStyles({ variant: "secondary", className: "w-full" })}
+      >
+        {pending ? (
+          <span
+            className="h-4 w-4 animate-spin rounded-full border-2 border-moss/30 border-t-moss"
+            aria-hidden="true"
+          />
+        ) : (
+          <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
+            <path fill="#4285F4" d="M23.5 12.3c0-.9-.1-1.7-.2-2.5H12v4.8h6.5c-.3 1.5-1.1 2.8-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.9z" />
+            <path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.2 0-5.9-2.1-6.8-5H1.2v3.1C3.2 21.3 7.3 24 12 24z" />
+            <path fill="#FBBC05" d="M5.2 14.3c-.2-.7-.4-1.5-.4-2.3s.1-1.6.4-2.3V6.6H1.2C.4 8.2 0 10 0 12s.4 3.8 1.2 5.4l4-3.1z" />
+            <path fill="#EA4335" d="M12 4.7c1.8 0 3.4.6 4.6 1.8l3.4-3.4C18 1.2 15.2 0 12 0 7.3 0 3.2 2.7 1.2 6.6l4 3.1c.9-2.9 3.6-5 6.8-5z" />
+          </svg>
+        )}
+        {pending ? "Connecting to Google..." : label}
+      </button>
+      {error ? <ErrorAlert message={error} /> : null}
+    </div>
   );
 }
 

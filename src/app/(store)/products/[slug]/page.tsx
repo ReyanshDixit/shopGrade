@@ -6,7 +6,6 @@ import { ProductGallery } from "@/components/store/product-gallery";
 import { AddToCart } from "@/components/store/add-to-cart";
 import { ProductCard } from "@/components/store/product-card";
 import { RatingStars } from "@/components/store/rating-stars";
-import { catalogSourceLabel } from "@/lib/catalog/source";
 import {
   getProductBySlug,
   getRelatedProducts,
@@ -209,14 +208,9 @@ export default async function ProductDetailPage({
           <div className="flex items-start gap-2.5 rounded-xl bg-[#f1eee6] px-4 py-3 text-xs leading-5 text-muted">
             <Info className="mt-0.5 h-4 w-4 shrink-0 text-moss" aria-hidden="true" />
             <p>
-              <span className="font-semibold text-ink">
-                {catalogSourceLabel(product.catalogSource)}.
-              </span>{" "}
-              {product.catalogSource === "DEMO"
-                ? "Product name, brand and image come from a documented public dataset. Price, discount, ratings and stock are simulated for this demo and are not supplier-authoritative."
-                : product.catalogSource === "SUPPLIER"
-                  ? "Listing data comes from an identified supplier feed."
-                  : "This listing has not been verified against a catalog source and cannot be purchased."}
+              <span className="font-semibold text-ink">Free delivery over ₹999.</span>{" "}
+              Easy 7-day returns on unused items. Ask Grade, your ShopGrade
+              Concierge, for delivery estimates or to place a demo order.
             </p>
           </div>
 

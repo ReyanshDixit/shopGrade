@@ -157,9 +157,9 @@ export function CartView({ cancelled = false }: { cancelled?: boolean }) {
         ) : null}
         {hasDemoItems ? (
           <p className="rounded-xl bg-cream px-4 py-3 text-xs leading-5 text-muted">
-            <span className="font-semibold text-ink">Demo catalog:</span> item names,
-            brands and images come from a public dataset; prices, discounts and
-            stock are simulated in INR.
+            <span className="font-semibold text-ink">Demo checkout:</span> no real
+            payment is collected. Orders are stored with status demo_placed and
+            you can track them in your account.
           </p>
         ) : null}
         <div className="overflow-hidden rounded-2xl border border-[#e6e1d6] bg-white px-4 sm:px-6">

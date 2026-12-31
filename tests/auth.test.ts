@@ -1,13 +1,9 @@
-import { createHash } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 import { hashPassword, verifyPassword } from "@/lib/auth/password";
-import {
-  signAccessToken,
-  signOAuthState,
-  verifyAccessToken,
-  verifyOAuthState,
-} from "@/lib/auth/tokens";
-import { createPkcePair, sanitizeNextPath } from "@/lib/auth/oauth";
+import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair } from "jose";
+import { signAccessToken, verifyAccessToken } from "@/lib/auth/tokens";
+import { sanitizeNextPath } from "@/lib/auth/oauth";
+import { GoogleIdTokenError, verifyGoogleIdToken } from "@/lib/auth/google-token";
 import { generateOpaqueToken, sha256Hex, stableRequestHash } from "@/lib/crypto";
 import { resetEnvCache } from "@/lib/env";
 
@@ -67,43 +63,86 @@ describe("access tokens", () => {
     expect(await verifyAccessToken(expired)).toBeNull();
   });
 
-  it("does not accept an OAuth state token as an access token", async () => {
-    const stateToken = await signOAuthState({ state: "s", codeVerifier: "v", next: "/account" });
-    expect(await verifyAccessToken(stateToken)).toBeNull();
+});
+
+describe("sanitizeNextPath", () => {
+  it("allows same-origin absolute paths and blocks open redirects", () => {
+    expect(sanitizeNextPath("/dashboard")).toBe("/dashboard");
+    expect(sanitizeNextPath("/account?tab=orders")).toBe("/account?tab=orders");
+    expect(sanitizeNextPath("https://evil.example")).toBe("/");
+    expect(sanitizeNextPath("//evil.example")).toBe("/");
+    expect(sanitizeNextPath("/\\evil.example")).toBe("/");
+    expect(sanitizeNextPath(null)).toBe("/");
+    expect(sanitizeNextPath("dashboard")).toBe("/");
   });
 });
 
-describe("OAuth state and PKCE", () => {
-  it("round-trips signed OAuth state", async () => {
-    const signed = await signOAuthState({
-      state: "state-abc",
-      codeVerifier: "verifier-xyz",
-      next: "/checkout",
+describe("Google ID token verification", () => {
+  const audience = "shopgrade-test.apps.googleusercontent.com";
+  const now = 1_800_000_000;
+
+  async function setup() {
+    const { publicKey, privateKey } = await generateKeyPair("RS256");
+    const jwk = await exportJWK(publicKey);
+    jwk.kid = "test-key";
+    jwk.alg = "RS256";
+    jwk.use = "sig";
+    const jwks = createLocalJWKSet({ keys: [jwk] });
+    const sign = (claims: Record<string, unknown>, options?: { iss?: string; aud?: string; exp?: number }) =>
+      new SignJWT({
+        email: "shopper@example.com",
+        email_verified: true,
+        name: "Shopper",
+        ...claims,
+      })
+        .setProtectedHeader({ alg: "RS256", kid: "test-key" })
+        .setIssuer(options?.iss ?? "https://accounts.google.com")
+        .setAudience(options?.aud ?? audience)
+        .setSubject(typeof claims.sub === "string" ? claims.sub : "google-sub-123")
+        .setIssuedAt(now - 60)
+        .setExpirationTime(options?.exp ?? now + 3600)
+        .sign(privateKey);
+    return { jwks, sign };
+  }
+
+  it("accepts a valid Google ID token and normalizes claims", async () => {
+    const { jwks, sign } = await setup();
+    const claims = await verifyGoogleIdToken(await sign({}), { audience, jwks, now });
+    expect(claims).toMatchObject({
+      sub: "google-sub-123",
+      email: "shopper@example.com",
+      emailVerified: true,
+      name: "Shopper",
     });
-    const verified = await verifyOAuthState(signed);
-    expect(verified).toEqual({
-      state: "state-abc",
-      codeVerifier: "verifier-xyz",
-      next: "/checkout",
-    });
-    expect(await verifyOAuthState(`${signed}tamper`)).toBeNull();
   });
 
-  it("derives the PKCE S256 challenge from the verifier", () => {
-    const { verifier, challenge } = createPkcePair();
-    expect(verifier.length).toBeGreaterThanOrEqual(43);
-    expect(challenge).toBe(createHash("sha256").update(verifier).digest("base64url"));
-    const second = createPkcePair();
-    expect(second.verifier).not.toBe(verifier);
+  it("rejects wrong audience, issuer, expiry and signature", async () => {
+    const { jwks, sign } = await setup();
+    await expect(
+      verifyGoogleIdToken(await sign({}, { aud: "other-client" }), { audience, jwks, now }),
+    ).rejects.toBeInstanceOf(GoogleIdTokenError);
+    await expect(
+      verifyGoogleIdToken(await sign({}, { iss: "https://evil.example" }), { audience, jwks, now }),
+    ).rejects.toBeInstanceOf(GoogleIdTokenError);
+    await expect(
+      verifyGoogleIdToken(await sign({}, { exp: now - 120 }), { audience, jwks, now }),
+    ).rejects.toBeInstanceOf(GoogleIdTokenError);
+    await expect(
+      verifyGoogleIdToken(await sign({}), { audience, jwks: createLocalJWKSet({ keys: [] }), now }),
+    ).rejects.toBeInstanceOf(GoogleIdTokenError);
+    await expect(
+      verifyGoogleIdToken("not-a-jwt", { audience, jwks, now }),
+    ).rejects.toBeInstanceOf(GoogleIdTokenError);
   });
 
-  it("sanitises redirect targets against open redirects", () => {
-    expect(sanitizeNextPath("/checkout", "/account")).toBe("/checkout");
-    expect(sanitizeNextPath("//evil.example", "/account")).toBe("/account");
-    expect(sanitizeNextPath("https://evil.example", "/account")).toBe("/account");
-    expect(sanitizeNextPath("/\\evil", "/account")).toBe("/account");
-    expect(sanitizeNextPath(undefined, "/account")).toBe("/account");
-    expect(sanitizeNextPath(`/${"a".repeat(250)}`, "/account")).toBe("/account");
+  it("surfaces unverified Google email as emailVerified false", async () => {
+    const { jwks, sign } = await setup();
+    const claims = await verifyGoogleIdToken(await sign({ email_verified: false }), {
+      audience,
+      jwks,
+      now,
+    });
+    expect(claims.emailVerified).toBe(false);
   });
 });
 

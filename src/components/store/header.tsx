@@ -21,11 +21,11 @@ interface SessionUser {
 
 const NAV_LINKS = [
   { href: "/products", label: "Shop all" },
+  { href: "/products?category=men", label: "Men" },
+  { href: "/products?category=women", label: "Women" },
+  { href: "/products?category=boys", label: "Boys" },
+  { href: "/products?category=girls", label: "Girls" },
   { href: "/products?tag=deal", label: "Deals" },
-  { href: "/products?sort=newest", label: "New arrivals" },
-  { href: "/products?category=electronics", label: "Electronics" },
-  { href: "/products?category=fashion", label: "Fashion" },
-  { href: "/products?category=home-kitchen", label: "Home & Kitchen" },
 ];
 
 export function Header() {
@@ -62,7 +62,7 @@ export function Header() {
   return (
     <>
       <div className="bg-forest px-4 py-2 text-center text-xs font-medium tracking-[0.01em] text-cream/90">
-        Free delivery on orders over ₹999 · Demo catalog with clearly simulated INR prices
+        Free delivery on orders over ₹999 · Ask Grade, your ShopGrade Concierge
       </div>
       <header className="sticky top-0 z-40 border-b border-[#e6e1d6] bg-white/95 backdrop-blur-xl">
         <div className="mx-auto flex h-[68px] max-w-7xl items-center gap-3 px-4 sm:px-6 lg:gap-5 lg:px-8">

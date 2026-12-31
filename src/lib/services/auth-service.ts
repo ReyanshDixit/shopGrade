@@ -433,12 +433,11 @@ export interface OAuthProfile {
   emailVerified: boolean;
 }
 
-export async function loginWithOAuth(input: {
-  profile: OAuthProfile;
-  guestToken?: string | null;
-  ip?: string;
-}): Promise<AuthResult> {
-  const { profile } = input;
+/**
+ * Finds, links or creates the local User + OAuthAccount for a verified OAuth
+ * profile. Shared by the Auth.js Google callback and any legacy OAuth caller.
+ */
+export async function upsertOAuthUser(profile: OAuthProfile): Promise<DbUser> {
   if (!profile.emailVerified) {
     throw unauthorized("Google account email must be verified");
   }
@@ -475,8 +474,15 @@ export async function loginWithOAuth(input: {
       },
     });
     if (existingByEmail) {
-      await db().oAuthAccount.create({
-        data: {
+      await db().oAuthAccount.upsert({
+        where: {
+          provider_providerAccountId: {
+            provider: profile.provider,
+            providerAccountId: profile.providerAccountId,
+          },
+        },
+        update: {},
+        create: {
           userId: existingByEmail.id,
           provider: profile.provider,
           providerAccountId: profile.providerAccountId,
@@ -510,6 +516,16 @@ export async function loginWithOAuth(input: {
   }
 
   if (!user.isActive) throw forbidden("This account has been disabled");
+  return user;
+}
+
+export async function loginWithOAuth(input: {
+  profile: OAuthProfile;
+  guestToken?: string | null;
+  ip?: string;
+}): Promise<AuthResult> {
+  const { profile } = input;
+  const user = await upsertOAuthUser(profile);
   const tokens = await buildTokens(user.id, user);
   let mergedCart = false;
   if (input.guestToken) {

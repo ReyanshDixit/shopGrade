@@ -1,24 +1,24 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
-  FileText,
   PackageCheck,
+  GraduationCap,
   ScanSearch,
   ShieldCheck,
-  Sparkles,
+  Truck,
 } from "lucide-react";
 import { AssistantChat } from "@/components/store/assistant-chat";
 import { buttonStyles } from "@/components/ui/button";
 
 export const metadata: Metadata = {
-  title: "Shopping Assistant",
+  title: "Grade · ShopGrade Concierge",
   description:
-    "Ask ShopGrade's shopping assistant for products by size, budget and reviews, policy answers from our policy documents, and your own order status.",
+    "Ask Grade, the ShopGrade Concierge, for fashion across Men, Women, Boys and Girls, shipping estimates from rules, demo orders and your own order status.",
   alternates: { canonical: "/assistant" },
   openGraph: {
-    title: "Shopping Assistant · ShopGrade",
+    title: "Grade · ShopGrade Concierge",
     description:
-      "Natural-language product search, grounded policy answers and your own order status in one place.",
+      "Hybrid fashion search, deterministic shipping estimates, demo orders and real order status in one place.",
     url: "/assistant",
   },
 };
@@ -26,23 +26,23 @@ export const metadata: Metadata = {
 const CAPABILITIES = [
   {
     icon: ScanSearch,
-    title: "Live catalog search",
-    body: "Sizes, budgets, brands, deals and ratings — read from the real catalog.",
+    title: "Hybrid fashion search",
+    body: "Keyword + semantic search across Men, Women, Boys and Girls. Try “warm jacket for a 10-year-old boy”.",
   },
   {
-    icon: FileText,
-    title: "Policy answers",
-    body: "Refunds, delivery, returns, payments and more, with links to the exact section.",
+    icon: Truck,
+    title: "Shipping estimates",
+    body: "Deterministic cost and ETA from the shipping rules table for any destination or pincode.",
   },
   {
     icon: PackageCheck,
-    title: "Your orders only",
-    body: "Order status and history for the signed-in account, never anyone else's.",
+    title: "Real demo orders",
+    body: "Places a real order with status demo_placed and confirms shipping and ETA. No payment is taken.",
   },
   {
     icon: ShieldCheck,
-    title: "Grounded by default",
-    body: "Works without an AI key, and never sends order history to an external AI provider.",
+    title: "Your orders only",
+    body: "Order status and history come from your account, never anyone else's. Answers stay grounded.",
   },
 ];
 
@@ -60,18 +60,19 @@ export default async function AssistantPage({
       <section className="grain overflow-hidden rounded-[28px] bg-forest px-6 py-10 text-cream sm:px-10 lg:px-12 lg:py-12">
         <div className="max-w-3xl">
           <p className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.14em] text-lime">
-            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-            Shopping assistant
+            <GraduationCap className="h-3.5 w-3.5" aria-hidden="true" />
+            Grade · ShopGrade Concierge
           </p>
           <h1 className="mt-4 font-display text-4xl font-extrabold leading-[1.05] tracking-[-0.045em] text-white sm:text-5xl">
-            Ask in your own words.
+            Meet Grade, your ShopGrade Concierge.
             <br />
-            Get answers from real data.
+            Fashion picks, delivery and demo orders.
           </h1>
           <p className="mt-4 max-w-2xl text-base leading-7 text-cream/80">
-            Looking for a T-shirt in size M under ₹8,000 with good reviews? Need the refund
-            timeline or your latest order status? Ask here in English or Hinglish — product
-            picks, policy citations and orders come straight from ShopGrade data.
+            Looking for a warm jacket for a 10-year-old boy, girls dresses or boys clothes?
+            Ask Grade in English or Hinglish. Grade searches the live fashion catalog,
+            estimates shipping from real rules, places demo orders with status demo_placed
+            and checks your own order status.
           </p>
           <div className="mt-6 flex flex-wrap items-center gap-3">
             <Link href="/policies" className={buttonStyles({ variant: "accent" })}>
@@ -105,7 +106,7 @@ export default async function AssistantPage({
       </div>
 
       <p className="mt-5 text-center text-xs leading-5 text-muted">
-        Prefer reading the source? Every policy is on the{" "}
+        Prefer reading the source? Grade&apos;s policy answers come from the{" "}
         <Link href="/policies" className="font-semibold text-moss underline-offset-2 hover:underline">
           policies page
         </Link>

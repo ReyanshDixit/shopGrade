@@ -77,6 +77,8 @@ function confirmationMessage(order: ConfirmationOrder): string {
       return "This order was cancelled. Any reserved stock has been released.";
     case "REFUNDED":
       return "This order has been refunded.";
+    case "DEMO_PLACED":
+      return "Demo order placed. No payment was collected; shipping and ETA were confirmed by Grade.";
     default:
       return "Your order has been received.";
   }
@@ -357,7 +359,7 @@ export function CheckoutConfirmation({
           </div>
         </dl>
         <p className="mt-4 rounded-xl bg-cream px-3.5 py-2.5 text-[11px] leading-4 text-muted">
-          Demo catalog items: prices, discounts and stock are simulated in INR.
+          Demo checkout: no real payment was collected for catalog items.
         </p>
       </section>
 

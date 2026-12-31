@@ -16,7 +16,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Shop all products",
   description:
-    "Browse 1,000+ products across electronics, fashion, home and more. Demo catalog with clearly simulated INR prices.",
+    "Browse 160 fashion products for Men, Women, Boys and Girls across tops, bottoms, dresses, outerwear, footwear and accessories.",
 };
 
 const TAG_LABELS: Record<string, string> = {
@@ -127,7 +127,7 @@ export default async function ProductsPage({
         <p className="max-w-2xl text-sm text-muted">
           {filtersActive
             ? `${result.total.toLocaleString("en-IN")} matching product${result.total === 1 ? "" : "s"} found.`
-            : "Real brand names and product imagery from a documented dataset. Prices, discounts, ratings and stock are simulated in INR for this demo."}
+            : "Fashion for Men, Women, Boys and Girls across tops, bottoms, dresses, outerwear, footwear and accessories."}
         </p>
       </div>
 

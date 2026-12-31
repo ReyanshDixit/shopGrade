@@ -41,6 +41,8 @@ export function orderStatusTone(
     case "PROCESSING":
     case "SHIPPED":
       return "amber";
+    case "DEMO_PLACED":
+      return "lime";
     case "CANCELLED":
     case "REFUNDED":
       return "red";

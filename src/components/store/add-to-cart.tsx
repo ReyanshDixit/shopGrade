@@ -86,7 +86,7 @@ export function AddToCart({
         ) : null}
         <span className="w-full text-xs text-muted">
           {canPurchase
-            ? "Simulated INR price · inclusive of estimated taxes · delivery calculated in your bag"
+            ? "Price in INR · inclusive of estimated taxes · delivery calculated in your bag"
             : "This listing is unavailable until its catalog source is verified."}
         </span>
       </div>

@@ -41,7 +41,7 @@ export function SafeImage({
   }
 
   return (
-    // Remote catalog images come from dataset CDNs and are rendered without a
+    // Remote catalog images come from catalog/CDN hosts and are rendered without a
     // fixed host allowlist, so a plain <img> is used instead of next/image.
     // eslint-disable-next-line @next/next/no-img-element
     <img

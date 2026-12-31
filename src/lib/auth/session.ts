@@ -1,5 +1,5 @@
 import { cookies, headers } from "next/headers";
-import { redirect } from "next/navigation";
+import { forbidden as forbiddenPage, redirect } from "next/navigation";
 import type { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { forbidden, unauthorized } from "@/lib/errors";
@@ -9,7 +9,6 @@ import type { AppRole, SessionUser, TokenPair } from "@/lib/auth/types";
 export const ACCESS_COOKIE = "sg_access";
 export const REFRESH_COOKIE = "sg_refresh";
 export const CART_COOKIE = "sg_cart";
-export const OAUTH_STATE_COOKIE = "sg_oauth";
 export const CART_COOKIE_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
 
 function secureCookies(): boolean {
@@ -98,14 +97,9 @@ export async function getCartToken(): Promise<string | null> {
   return store.get(CART_COOKIE)?.value ?? null;
 }
 
-export async function getSessionUser(): Promise<SessionUser | null> {
-  const store = await cookies();
-  const token = store.get(ACCESS_COOKIE)?.value;
-  if (!token) return null;
-  const claims = await verifyAccessToken(token);
-  if (!claims) return null;
+async function loadActiveUser(userId: string): Promise<SessionUser | null> {
   const user = await db().user.findUnique({
-    where: { id: claims.id },
+    where: { id: userId },
     select: { id: true, email: true, name: true, role: true, isActive: true },
   });
   if (!user?.isActive) return null;
@@ -115,6 +109,33 @@ export async function getSessionUser(): Promise<SessionUser | null> {
     name: user.name,
     role: user.role as AppRole,
   };
+}
+
+/**
+ * Resolves the signed-in user from either the legacy ShopGrade access-token
+ * cookie or the Auth.js (NextAuth) session cookie created by Google sign-in.
+ * The database row is always re-read so role changes and deactivation apply
+ * immediately.
+ */
+export async function getSessionUser(): Promise<SessionUser | null> {
+  const store = await cookies();
+  const token = store.get(ACCESS_COOKIE)?.value;
+  if (token) {
+    const claims = await verifyAccessToken(token);
+    if (claims) return loadActiveUser(claims.id);
+  }
+
+  try {
+    const { auth } = await import("@/lib/auth/auth");
+    const session = await auth();
+    const sessionUser = session?.user;
+    if (sessionUser?.id) {
+      return loadActiveUser(sessionUser.id);
+    }
+  } catch {
+    // Auth.js is optional when only password sessions are configured.
+  }
+  return null;
 }
 
 export async function requireUser(): Promise<SessionUser> {
@@ -146,7 +167,8 @@ export async function requirePageRole(
     redirect(`/login?next=${encodeURIComponent(nextPath)}`);
   }
   if (!allowed.includes(user.role)) {
-    redirect("/?error=forbidden");
+    // Renders the forbidden boundary with a real HTTP 403 status.
+    forbiddenPage();
   }
   return user;
 }

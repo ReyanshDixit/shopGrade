@@ -81,11 +81,11 @@ export function ProductCard({
         <p className="text-xs leading-5 text-muted">
           <span className="font-semibold text-ink">FREE delivery</span> over ₹999
         </p>
-        <p className="text-[11px] leading-4 text-muted/80">
-          {product.purchasable
-            ? "Demo listing · simulated INR price"
-            : "Unverified listing · not for sale"}
-        </p>
+        {!product.purchasable ? (
+          <p className="text-[11px] leading-4 text-muted/80">
+            Not available for purchase
+          </p>
+        ) : null}
 
         <div className="mt-auto pt-2.5">
           <QuickAddButton

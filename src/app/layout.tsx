@@ -23,16 +23,19 @@ export const metadata: Metadata = {
   metadataBase: metadataBaseUrl(),
   title: { default: "ShopGrade", template: "%s · ShopGrade" },
   description:
-    "ShopGrade demo storefront: browse thousands of products with real brand imagery, clearly simulated INR prices, and a complete bag and checkout flow.",
+    "ShopGrade fashion storefront: browse Men, Women, Boys and Girls clothing, footwear and accessories, and ask Grade, the ShopGrade Concierge, for picks, delivery estimates and demo orders.",
   applicationName: "ShopGrade",
   keywords: [
     "ShopGrade",
     "online shopping India",
     "INR prices",
-    "demo storefront",
+    "fashion storefront",
+    "menswear",
+    "womenswear",
+    "kids fashion",
     "UPI",
     "Cash on Delivery",
-    "shopping assistant",
+    "Grade concierge",
     "refund policy",
     "return policy",
   ],
@@ -47,7 +50,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "ShopGrade",
     description:
-      "Browse products with real brand imagery and clearly simulated INR prices in the ShopGrade demo storefront.",
+      "Shop fashion for Men, Women, Boys and Girls, with Grade, the ShopGrade Concierge, on hand to help.",
     type: "website",
     siteName: "ShopGrade",
     locale: "en_IN",
@@ -57,7 +60,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "ShopGrade",
     description:
-      "Browse products with real brand imagery and clearly simulated INR prices in the ShopGrade demo storefront.",
+      "Shop fashion for Men, Women, Boys and Girls, with Grade, the ShopGrade Concierge, on hand to help.",
   },
 };
 

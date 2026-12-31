@@ -169,7 +169,7 @@ export function AdminProducts() {
                           <div className="flex items-center gap-3">
                             <span className="h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-sand">
                               {product.image ? (
-                                // eslint-disable-next-line @next/next/no-img-element -- admin thumbnails can come from arbitrary remote dataset or S3 hosts
+                                // eslint-disable-next-line @next/next/no-img-element -- admin thumbnails can come from arbitrary remote catalog or S3 hosts
                                 <img
                                   src={product.image}
                                   alt=""

@@ -4,13 +4,14 @@ const shopLinks = [
   { href: "/products", label: "All products" },
   { href: "/products?tag=deal", label: "Deals" },
   { href: "/products?sort=newest", label: "New arrivals" },
-  { href: "/products?category=electronics", label: "Electronics" },
-  { href: "/products?category=fashion", label: "Fashion" },
-  { href: "/products?category=home-kitchen", label: "Home & Kitchen" },
+  { href: "/products?category=men", label: "Men" },
+  { href: "/products?category=women", label: "Women" },
+  { href: "/products?category=boys", label: "Boys" },
+  { href: "/products?category=girls", label: "Girls" },
 ];
 
 const helpLinks = [
-  { href: "/assistant", label: "Shopping assistant" },
+  { href: "/assistant", label: "Ask Grade" },
   { href: "/account", label: "Your orders" },
   { href: "/cart", label: "Your bag" },
   { href: "/policies", label: "All policies" },
@@ -40,8 +41,8 @@ export function Footer() {
             </span>
           </div>
           <p className="mt-4 text-sm leading-6 text-muted">
-            Everyday products from the brands you know, with clear prices and a
-            bag that just works.
+            Fashion for Men, Women, Boys and Girls, with a concierge named Grade
+            who finds products and places demo orders.
           </p>
         </div>
         <div>
@@ -74,34 +75,18 @@ export function Footer() {
         </div>
         <div>
           <h2 className="text-xs font-bold uppercase tracking-[0.14em] text-moss">
-            About this demo catalog
+            About ShopGrade
           </h2>
           <p className="mt-4 text-sm leading-6 text-muted">
-            Product names, brands and images come from documented public
-            datasets, adapted for this demo. Prices, discounts, ratings and
-            stock are simulated in INR and are not supplier-authoritative.
+            A curated fashion catalog across Men, Women, Boys and Girls, plus
+            Grade, the ShopGrade Concierge. Grade searches the live catalog,
+            estimates delivery from shipping rules and can place a real demo
+            order with status demo_placed. No payment is collected for demo
+            orders.
           </p>
           <p className="mt-3 text-xs leading-5 text-muted/80">
-            Product data:{" "}
-            <a
-              href="https://amazon-berkeley-objects.s3.amazonaws.com/index.html"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline decoration-moss/40 underline-offset-2 hover:text-ink"
-            >
-              Amazon Berkeley Objects
-            </a>{" "}
-            (CC BY 4.0) and{" "}
-            <a
-              href="https://dummyjson.com/docs/products"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline decoration-moss/40 underline-offset-2 hover:text-ink"
-            >
-              DummyJSON
-            </a>{" "}
-            (MIT). Payments run through Stripe or Razorpay test mode when
-            configured, plus Cash on Delivery.
+            Payments run through Stripe or Razorpay test mode when configured,
+            plus Cash on Delivery.
           </p>
         </div>
       </div>
@@ -109,7 +94,7 @@ export function Footer() {
         <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-5 text-xs text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
           <p>© {new Date().getFullYear()} ShopGrade. All rights reserved.</p>
           <p>
-            Demo storefront · simulated prices and stock ·{" "}
+            ShopGrade fashion storefront ·{" "}
             <Link href="/policies" className="underline-offset-2 hover:text-ink hover:underline">
               Policies & help
             </Link>

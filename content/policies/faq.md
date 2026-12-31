@@ -18,7 +18,7 @@ aliases:
 No. You can check out as a guest with a valid email address. A guest order gets a private confirmation link containing an order access token — keep it confidential. Creating an account lets you save addresses and see order history.
 
 **Are the products and prices real?**
-This ShopGrade deployment uses a dataset-backed demo catalog. Product names, brands and images come from documented public datasets, but prices, discounts, ratings, review counts, stock and badges are simulated in INR. Listings marked `UNVERIFIED` cannot be purchased. Before a commercial launch, replace simulated fields with supplier-authoritative data.
+The storefront runs on the ShopGrade demo fashion catalog: 160 products across Men, Women, Boys and Girls. Product records, categories, prices, stock and orders are stored in the ShopGrade database and used consistently by the storefront, checkout and Grade (the ShopGrade Concierge). The catalog is demo merchandise, not supplier-authoritative data; ratings and review counts are demo fields, and listings marked `UNVERIFIED` cannot be purchased. Before a commercial launch, replace demo fields with supplier-authoritative data.
 
 **Why can I not add an item to my bag?**
 The item may be out of stock, archived, or an `UNVERIFIED` listing. Choose an in-stock size or another product. If an item in your bag becomes unavailable, you will see a notice in the bag before checkout.
