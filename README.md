@@ -1,12 +1,12 @@
 # ShopGrade
 
-ShopGrade is a commerce demo platform plus a Shopify storefront audit platform. The storefront is a Next.js 15 application (TypeScript, PostgreSQL + pgvector, Prisma, Redis, BullMQ, Meilisearch, Stripe and optional Razorpay, Supabase and Ollama) with a clean 2,400-product fashion catalog, **Grade — the ShopGrade Concierge** agent, Google sign-in via Auth.js, server-side RBAC, checkout and observability. The audit platform (`platform/`) is a separate monorepo with the shared audit engine, extension, web app, CLI and backend. Catalog and fulfillment data are demo-grade: authoritative supplier data, tax rules, carrier tracking and returns workflows still need to be supplied before a commercial launch.
+ShopGrade is a commerce demo platform plus a Shopify storefront audit platform. The storefront is a Next.js 15 application (TypeScript, PostgreSQL + pgvector, Prisma, Redis, BullMQ, Meilisearch, Stripe and optional Razorpay, Supabase and Ollama) with a clean 7,200-product fashion catalog, **Grade — the ShopGrade Concierge** agent, Google sign-in via Auth.js, server-side RBAC, checkout and observability. The audit platform (`platform/`) is a separate monorepo with the shared audit engine, extension, web app, CLI and backend. Catalog and fulfillment data are demo-grade: authoritative supplier data, tax rules, carrier tracking and returns workflows still need to be supplied before a commercial launch.
 
 ## What is included
 
 - **Storefront**: home page, hierarchical fashion catalog, product detail, guest cart, cart merge on login/register, guest and account checkout, order confirmation, account order history (honest empty state; no seeded fake orders), dashboard, privacy, terms and cookie consent.
 - **Grade — ShopGrade Concierge**: named RAG/tool agent (own icon, system prompt and `/api/agent` route) with `search_products`, `get_product_details`, `place_demo_order`, `get_order_status` and `estimate_shipping` tools. Embeddings come from local Ollama `nomic-embed-text` stored in PostgreSQL pgvector; an optional local chat model plans tool calls and always falls back to the deterministic grounded loop. Demo orders are real `DEMO_PLACED` orders in the database, scoped to the signed-in account. See [docs/ASSISTANT.md](docs/ASSISTANT.md).
-- **Fashion catalog**: 2,400 clean products across `Men`, `Women`, `Boys`, `Girls` and `tops`, `bottoms`, `dresses`, `outerwear`, `footwear`, `accessories` (27 categories), with hierarchical + hybrid BM25/full-text + vector search (`fashion`, `boys clothes`, `girls dresses`, `warm jacket for a 10-year-old boy`). Records expose id, name, slug, category path, price, currency, images, description, stock and attributes. See [docs/CATALOG.md](docs/CATALOG.md).
+- **Fashion catalog**: 7,200 clean products across `Men`, `Women`, `Boys`, `Girls` and `tops`, `bottoms`, `dresses`, `outerwear`, `footwear`, `accessories` (27 categories), with hierarchical + hybrid BM25/full-text + vector search (`fashion`, `boys clothes`, `girls dresses`, `warm jacket for a 10-year-old boy`). Records expose id, name, slug, category path, price, currency, images, description, stock and attributes. See [docs/CATALOG.md](docs/CATALOG.md).
 - **Policy library**: 11 customer-facing policy documents (refund, cancellation, returns, shipping, payments, account, privacy, terms, warranty, cookies, FAQ) under `/policies`, with section excerpts cited by Grade.
 - **Admin dashboard**: revenue/order metrics, order search and fulfilment transitions, product list/create/edit, and presigned multi-image upload with async processing. Every `/admin/*` page and `/api/admin/*` route enforces `CUSTOMER` < `SELLER` < `ADMIN` RBAC server-side (`403` for authenticated non-admins).
 - **Identity**: email/password with Argon2id, JWT access cookies, opaque rotating refresh cookies with reuse detection, **Google sign-in via Auth.js v5** (branded "Continue with Google" button, server-side Google ID-token verification, HTTP-only session cookies, role in session), RBAC for `CUSTOMER`, `SELLER` and `ADMIN`. Self-service password reset, email verification, password change, saved addresses and customer account deletion are built in.
@@ -18,7 +18,7 @@ ShopGrade is a commerce demo platform plus a Shopify storefront audit platform. 
 - **Reliability**: BullMQ worker queues for email, search sync, image processing, outbox relay and reservation expiry; Redis cache-aside with in-process fallback.
 - **Observability**: Pino structured logs with request IDs, Prometheus metrics, OpenTelemetry OTLP traces and Sentry exception capture.
 - **Security**: strict security headers/CSP, same-origin mutation checks, Redis/memory sliding-window rate limits, Zod validation, audit logs, httpOnly cookies.
-- **Demo catalog**: 2,400 deterministic fashion products in `data/catalog/fashion-catalog.json` (27 categories: `fashion` → Men/Women/Boys/Girls → tops/bottoms/dresses/outerwear/footwear/accessories). Images are curated Unsplash fashion photos (`images.unsplash.com`); no marketplace provenance labels. Demo merchandise, not supplier-authoritative.
+- **Demo catalog**: 7,200 deterministic fashion products in `data/catalog/fashion-catalog.json` (27 categories: `fashion` → Men/Women/Boys/Girls → tops/bottoms/dresses/outerwear/footwear/accessories). Images are curated Unsplash fashion photos (`images.unsplash.com`); no marketplace provenance labels. Demo merchandise, not supplier-authoritative.
 
 ## Stack
 
@@ -46,7 +46,7 @@ openssl rand -base64 48
 pnpm install
 docker compose up -d postgres redis meilisearch localstack
 pnpm db:migrate
-pnpm db:seed # local demo users, shipping rules + 2,400-product fashion catalog; refuses production and remote databases by default
+pnpm db:seed # local demo users, shipping rules + 7,200-product fashion catalog; refuses production and remote databases by default
 # optional: local embeddings + Grade tool planning via Ollama
 # ollama pull nomic-embed-text && ollama pull llama3.2:3b
 # set OLLAMA_BASE_URL=http://localhost:11434 in .env, then:
@@ -81,7 +81,7 @@ These accounts and their default passwords exist only for local development. Do 
 | Seller | `seller@shopgrade.local` | `ShopGrade#2026` |
 | Customer | `customer@shopgrade.local` | `ShopGrade#2026` |
 
-Override seed passwords with `SEED_ADMIN_PASSWORD` and `SEED_DEMO_PASSWORD` before running the seed. `pnpm db:seed` imports/refreshes the 2,400-product fashion catalog and 3 shipping rules, resets the search index and does not create any orders. `pnpm catalog:import` refreshes only the catalog, and `pnpm catalog:embed` backfills 768-dim pgvector embeddings for changed products. Re-running is idempotent (order-referenced rows are updated in place). Use `SEED_REFRESH=false` / `SEED_CLEANUP_LEGACY=false` (or `--no-refresh` / `--no-cleanup` on `pnpm catalog:import`) to change refresh behaviour. The seed blocks `NODE_ENV=production` and non-local database hosts unless `SEED_ALLOW_REMOTE_DATABASE=true` is explicitly set for an intentional non-production demo database.
+Override seed passwords with `SEED_ADMIN_PASSWORD` and `SEED_DEMO_PASSWORD` before running the seed. `pnpm db:seed` imports/refreshes the 7,200-product fashion catalog and 3 shipping rules, resets the search index and does not create any orders. `pnpm catalog:import` refreshes only the catalog, and `pnpm catalog:embed` backfills 768-dim pgvector embeddings for changed products. Re-running is idempotent (order-referenced rows are updated in place). Use `SEED_REFRESH=false` / `SEED_CLEANUP_LEGACY=false` (or `--no-refresh` / `--no-cleanup` on `pnpm catalog:import`) to change refresh behaviour. The seed blocks `NODE_ENV=production` and non-local database hosts unless `SEED_ALLOW_REMOTE_DATABASE=true` is explicitly set for an intentional non-production demo database.
 
 The catalog is a clean, normalized demo fashion assortment generated by `scripts/generate-fashion-catalog.mjs`; ratings, review counts and badges are demo fields. Do not present it as supplier-authoritative until an authoritative supplier feed is imported; the path to real data is in [docs/CATALOG.md](docs/CATALOG.md) and [docs/MIGRATION.md](docs/MIGRATION.md).
 
@@ -128,7 +128,7 @@ Open `/assistant` (or the floating **Ask Grade** button) and ask in English or H
 - "Place a demo order for sgf0098 quantity 1 to 560001" (signed in)
 - "Where is my last order?" / "What is your refund timeline?"
 
-`fashion` returns all 2,400 products; `boys clothes` filters to Boys; `girls dresses` filters to Girls > Dresses. Grade searches with hierarchical filters and hybrid full-text + pgvector similarity (Ollama `nomic-embed-text`), estimates shipping from the `ShippingRule` table, and places real `DEMO_PLACED` orders (stock decremented, no payment) or reads order status only for the signed-in account. It works fully without a chat model; when Ollama chat planning is enabled it can only call the five structured tools and its final text is rejected if it invents rupee amounts or order numbers. Policy documents live in `content/policies/` and are served at `/policies` and `/policies/<slug>` (`/privacy` and `/terms` redirect there). Full details, API contract, tool definitions and RAG pipeline: [docs/ASSISTANT.md](docs/ASSISTANT.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+`fashion` returns all 7,200 products; `boys clothes` filters to Boys; `girls dresses` filters to Girls > Dresses. Grade searches with hierarchical filters and hybrid full-text + pgvector similarity (Ollama `nomic-embed-text`), estimates shipping from the `ShippingRule` table, and places real `DEMO_PLACED` orders (stock decremented, no payment) or reads order status only for the signed-in account. It works fully without a chat model; when Ollama chat planning is enabled it can only call the five structured tools and its final text is rejected if it invents rupee amounts or order numbers. Policy documents live in `content/policies/` and are served at `/policies` and `/policies/<slug>` (`/privacy` and `/terms` redirect there). Full details, API contract, tool definitions and RAG pipeline: [docs/ASSISTANT.md](docs/ASSISTANT.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Google sign-in (Auth.js)
 
@@ -154,7 +154,7 @@ Without both Google variables the button is hidden and `/api/auth/providers` ret
 | `pnpm test` | Vitest unit tests |
 | `pnpm prisma validate` | Validate Prisma schema |
 | `pnpm db:migrate` | Apply committed migrations (`prisma migrate deploy`) |
-| `pnpm db:seed` | Seed local demo users, shipping rules, import the 2,400-product fashion catalog and reset the search index |
+| `pnpm db:seed` | Seed local demo users, shipping rules, import the 7,200-product fashion catalog and reset the search index |
 | `pnpm catalog:import` | Refresh only the fashion catalog and search index (`--no-refresh`, `--no-cleanup`) |
 | `pnpm catalog:embed` | Backfill 768-dim Ollama embeddings into pgvector for changed products |
 | `pnpm search:reindex` | Rebuild the Meilisearch index from PostgreSQL |
@@ -230,7 +230,7 @@ These are deliberate caps, not unlimited capacity claims. Raise them only with l
 
 | Budget | Default |
 | --- | --- |
-| Demo catalog | 2,400 products across 27 categories (fashion → Men/Women/Boys/Girls → 6 subcategories); demo prices, ratings and stock in PostgreSQL |
+| Demo catalog | 7,200 products across 27 categories (fashion → Men/Women/Boys/Girls → 6 subcategories); demo prices, ratings and stock in PostgreSQL |
 | Meilisearch result window | 20,000 hits (`maxTotalHits`) |
 | PostgreSQL fallback query window | 1,000 full-text matches, 2,000 tag rows scanned, 1,000 candidates for relevance sort |
 | Facet values per dimension | 30 returned, 100 indexed in Meilisearch |
@@ -266,7 +266,7 @@ content/policies/        Customer-facing policy documents (markdown)
 src/instrumentation.ts   Sentry + OpenTelemetry bootstrap
 src/lib/catalog/         Fashion catalog schema/validator and source rules
 src/worker/              Standalone worker entrypoint
-data/catalog/            Committed 2,400-product fashion catalog and README
+data/catalog/            Committed 7,200-product fashion catalog and README
 prisma/                  Schema and SQL migrations (incl. pgvector + Grade)
 scripts/                 Seed, catalog import, smoke, end-to-end
 tests/                   Vitest unit tests

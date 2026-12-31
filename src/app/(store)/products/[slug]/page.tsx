@@ -1,3 +1,4 @@
+import { OfferCountdown } from "@/components/store/offer-countdown";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
@@ -199,6 +200,7 @@ export default async function ProductDetailPage({
             ) : null}
           </div>
 
+          <OfferCountdown />
           <AddToCart
             variants={product.variants}
             currency={product.currency}

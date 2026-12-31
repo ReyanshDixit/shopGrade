@@ -1,4 +1,5 @@
 "use client";
+import { OfferCountdown } from "@/components/store/offer-countdown";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -111,7 +112,8 @@ export function CartView({ cancelled = false }: { cancelled?: boolean }) {
   const cart = cartQuery.data;
   if (!cart || cart.items.length === 0) {
     return (
-      <div className="flex flex-col items-center rounded-2xl border border-[#e6e1d6] bg-white px-6 py-16 text-center">
+      <div className="flex justify-end pb-2"><OfferCountdown label="Prices held for" /></div>
+            <div className="flex flex-col items-center rounded-2xl border border-[#e6e1d6] bg-white px-6 py-16 text-center">
         <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-cream text-moss">
           <ShoppingBag className="h-7 w-7" aria-hidden="true" />
         </span>
