@@ -196,7 +196,7 @@ export function AddToCart({
           <div>
             <p className="font-semibold text-ink">Free delivery over ₹999</p>
             <p className="text-xs leading-5 text-muted">
-              Flat ₹79 delivery below ₹999 in this demo.
+              Flat ₹79 delivery below ₹999.
             </p>
           </div>
         </div>

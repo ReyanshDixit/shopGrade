@@ -1,6 +1,7 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PackageOpen } from "lucide-react";
 import Link from "next/link";
 import { Badge, orderStatusTone } from "@/components/ui/badge";
@@ -28,12 +29,68 @@ interface Order {
   items: OrderItem[];
 }
 
+const TIMELINE = [
+  { key: "placed", label: "Order placed", statuses: ["DEMO_PLACED", "PENDING", "PAYMENT_PENDING", "CONFIRMED"] },
+  { key: "packed", label: "Packed", statuses: ["PROCESSING"] },
+  { key: "shipped", label: "Shipped", statuses: ["SHIPPED"] },
+  { key: "arriving", label: "Arriving", statuses: ["OUT_FOR_DELIVERY"] },
+  { key: "delivered", label: "Delivered", statuses: ["DELIVERED"] },
+] as const;
+
+function timelineStep(status: string): number {
+  const index = TIMELINE.findIndex((step) => (step.statuses as readonly string[]).includes(status));
+  return index === -1 ? 0 : index;
+}
+
+function OrderTimeline({ status }: { status: string }) {
+  const current = timelineStep(status);
+  return (
+    <ol aria-label="Order tracking timeline" className="mt-4 flex flex-wrap gap-x-4 gap-y-1 border-t border-line pt-3 text-xs">
+      {TIMELINE.map((step, index) => (
+        <li key={step.key} aria-current={index === current ? "step" : undefined}
+          className={index <= current ? "font-bold text-moss" : "text-muted"}>
+          {index < current ? "✓ " : index === current ? "● " : "○ "}{step.label}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 export function AccountOrders({ highlightOrderId }: { highlightOrderId?: string }) {
+  const queryClient = useQueryClient();
+  const [liveStatus, setLiveStatus] = useState<Record<string, string>>({});
   const { data, isLoading, isError, refetch } = useQuery<{ orders: Order[] }>({
     queryKey: ["orders"],
     queryFn: () => apiFetch<{ orders: Order[] }>("/api/orders"),
     refetchInterval: highlightOrderId ? 5_000 : false,
   });
+
+  const activeOrderId = highlightOrderId ?? data?.orders.find(
+    (order) => !["DELIVERED", "CANCELLED", "REFUNDED"].includes(order.status),
+  )?.id;
+
+  useEffect(() => {
+    if (!activeOrderId || typeof EventSource === "undefined") return;
+    let source: EventSource | null = null;
+    const connect = () => {
+      source?.close();
+      source = new EventSource(`/api/orders/${encodeURIComponent(activeOrderId)}/stream`);
+      source.addEventListener("order", (event) => {
+        try {
+          const payload = JSON.parse((event as MessageEvent).data) as { id: string; status: string };
+          setLiveStatus((prev) => ({ ...prev, [payload.id]: payload.status }));
+          void queryClient.invalidateQueries({ queryKey: ["orders"] });
+        } catch { /* ignore malformed event */ }
+      });
+    };
+    const onVisibility = () => { if (document.visibilityState === "visible") connect(); };
+    connect();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      source?.close();
+    };
+  }, [activeOrderId, queryClient]);
 
   if (isLoading) {
     return (
@@ -67,7 +124,7 @@ export function AccountOrders({ highlightOrderId }: { highlightOrderId?: string 
         <span className="flex h-16 w-16 items-center justify-center rounded-full bg-sand text-moss">
           <PackageOpen className="h-7 w-7" aria-hidden="true" />
         </span>
-        <h2 className="mt-4 font-display text-2xl font-bold tracking-[-0.03em]">No orders yet</h2>
+        <h2 className="mt-4 font-display text-2xl font-bold tracking-[-0.03em]">You haven&apos;t placed any orders yet</h2>
         <p className="mt-2 max-w-sm text-sm text-muted">
           When you place an order it will appear here with live status updates.
         </p>
@@ -82,6 +139,7 @@ export function AccountOrders({ highlightOrderId }: { highlightOrderId?: string 
     <div className="flex flex-col gap-4">
       {orders.map((order) => {
         const highlighted = highlightOrderId === order.id;
+        const status = liveStatus[order.id] ?? order.status;
         return (
           <article
             key={order.id}
@@ -106,10 +164,10 @@ export function AccountOrders({ highlightOrderId }: { highlightOrderId?: string 
                 </p>
               </div>
               <div className="flex flex-col items-end gap-2">
-                <Badge tone={orderStatusTone(order.status)}>
-                  {order.status === "DEMO_PLACED"
-                    ? "Demo order placed"
-                    : order.status.replaceAll("_", " ")}
+                <Badge tone={orderStatusTone(status)}>
+                  {status === "DEMO_PLACED"
+                    ? "Order placed"
+                    : status.replaceAll("_", " ")}
                 </Badge>
                 <span className="font-display text-lg font-bold tracking-[-0.02em]">
                   {formatMinor(order.totalMinor, order.currency)}
@@ -148,6 +206,7 @@ export function AccountOrders({ highlightOrderId }: { highlightOrderId?: string 
                 </li>
               ))}
             </ul>
+            <OrderTimeline status={status} />
           </article>
         );
       })}
