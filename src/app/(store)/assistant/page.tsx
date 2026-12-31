@@ -13,12 +13,12 @@ import { buttonStyles } from "@/components/ui/button";
 export const metadata: Metadata = {
   title: "Grade · ShopGrade Concierge",
   description:
-    "Ask Grade, the ShopGrade Concierge, for fashion across Men, Women, Boys and Girls, shipping estimates from rules, demo orders and your own order status.",
+    "Ask Grade, the ShopGrade Concierge, for fashion across Men, Women, Boys and Girls, shipping estimates from rules, orders and your own order status.",
   alternates: { canonical: "/assistant" },
   openGraph: {
     title: "Grade · ShopGrade Concierge",
     description:
-      "Hybrid fashion search, deterministic shipping estimates, demo orders and real order status in one place.",
+      "Hybrid fashion search, deterministic shipping estimates, orders and real order status in one place.",
     url: "/assistant",
   },
 };
@@ -36,8 +36,8 @@ const CAPABILITIES = [
   },
   {
     icon: PackageCheck,
-    title: "Real demo orders",
-    body: "Places a real order with status demo_placed and confirms shipping and ETA. No payment is taken.",
+    title: "Real orders, no payment collected",
+    body: "Places a real order on your account and confirms shipping and ETA. No payment is taken.",
   },
   {
     icon: ShieldCheck,
@@ -66,12 +66,12 @@ export default async function AssistantPage({
           <h1 className="mt-4 font-display text-4xl font-extrabold leading-[1.05] tracking-[-0.045em] text-white sm:text-5xl">
             Meet Grade, your ShopGrade Concierge.
             <br />
-            Fashion picks, delivery and demo orders.
+            Fashion picks, delivery and orders.
           </h1>
           <p className="mt-4 max-w-2xl text-base leading-7 text-cream/80">
             Looking for a warm jacket for a 10-year-old boy, girls dresses or boys clothes?
             Ask Grade in English or Hinglish. Grade searches the live fashion catalog,
-            estimates shipping from real rules, places demo orders with status demo_placed
+            estimates shipping from real rules, places orders on your account with no payment collected
             and checks your own order status.
           </p>
           <div className="mt-6 flex flex-wrap items-center gap-3">

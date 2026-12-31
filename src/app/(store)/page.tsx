@@ -62,7 +62,7 @@ const BENEFITS = [
   {
     icon: PackageCheck,
     title: "Meet Grade",
-    copy: "Your ShopGrade Concierge finds products and places demo orders.",
+    copy: "Your ShopGrade Concierge finds products and places orders with no payment collected.",
   },
   {
     icon: ShieldCheck,
@@ -97,7 +97,7 @@ export default async function HomePage() {
     name: "ShopGrade",
     url: absoluteUrl("/"),
     description:
-      "ShopGrade is an India-focused fashion storefront with Grade, the ShopGrade Concierge that searches the live catalog, estimates shipping and places demo orders grounded in real order data.",
+      "ShopGrade is an India-focused fashion storefront with Grade, the ShopGrade Concierge that searches the live catalog, estimates shipping and places orders with no payment collected grounded in real order data.",
     contactPoint: [
       {
         "@type": "ContactPoint",
@@ -167,7 +167,7 @@ export default async function HomePage() {
               </li>
               <li className="inline-flex items-center gap-1.5">
                 <BadgeCheck className="h-4 w-4 text-moss" aria-hidden="true" />
-                Grade helps with sizes, delivery and demo orders
+                Grade helps with sizes, delivery and orders
               </li>
             </ul>
           </div>

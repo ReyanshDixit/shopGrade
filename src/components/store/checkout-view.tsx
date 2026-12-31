@@ -52,7 +52,7 @@ function paymentNote(method: PaymentMethodValue): string {
   if (method === "upi") {
     return "After you continue, you will be redirected to a Razorpay payment link to pay via UPI. ShopGrade never sees your UPI credentials.";
   }
-  return "After you continue, you will be redirected to Stripe's secure hosted checkout to complete payment (test mode on this demo deployment). ShopGrade never stores your card details.";
+  return "After you continue, you will be redirected to Stripe's secure hosted checkout to complete payment . ShopGrade never stores your card details.";
 }
 
 export function CheckoutView({
@@ -146,7 +146,7 @@ export function CheckoutView({
 
   const cart = cartQuery.data;
   const hasUnverifiedItems = cart?.items.some((item) => !item.purchasable) ?? false;
-  const hasDemoItems = cart?.items.some((item) => item.catalogSource === "DEMO") ?? false;
+  const hasNoPaymentItems = cart?.items.some((item) => item.catalogSource === "DEMO") ?? false;
   const unavailableMessage =
     mutation.error?.status === 503
       ? mutation.error.message
@@ -408,9 +408,9 @@ export function CheckoutView({
                 </dd>
               </div>
             </dl>
-            {hasDemoItems ? (
+            {hasNoPaymentItems ? (
               <p className="mt-4 rounded-xl bg-cream px-3.5 py-2.5 text-[11px] leading-4 text-muted">
-                Demo checkout: no real payment is collected for catalog items.
+                No payment is collected for catalog items.
               </p>
             ) : null}
           </>

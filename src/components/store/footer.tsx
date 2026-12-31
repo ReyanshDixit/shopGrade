@@ -42,7 +42,7 @@ export function Footer() {
           </div>
           <p className="mt-4 text-sm leading-6 text-muted">
             Fashion for Men, Women, Boys and Girls, with a concierge named Grade
-            who finds products and places demo orders.
+            who finds products and places orders with no payment collected.
           </p>
         </div>
         <div>
@@ -80,8 +80,7 @@ export function Footer() {
           <p className="mt-4 text-sm leading-6 text-muted">
             A curated fashion catalog across Men, Women, Boys and Girls, plus
             Grade, the ShopGrade Concierge. Grade searches the live catalog,
-            estimates delivery from shipping rules and can place a real demo
-            order with status demo_placed. No payment is collected for demo
+            estimates delivery from shipping rules and can place a real order on your account. No payment is collected for these
             orders.
           </p>
           <p className="mt-3 text-xs leading-5 text-muted/80">
