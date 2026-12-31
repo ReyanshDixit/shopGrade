@@ -21,12 +21,12 @@ async function main() {
   for (const [query, want] of QUERIES) {
     let hits = [];
     try {
-      const res = await fetch(`${base}/api/search?q=${encodeURIComponent(query)}&limit=10`, { signal: AbortSignal.timeout(10000) });
+      const res = await fetch(`${base}/api/products?q=${encodeURIComponent(query)}&limit=10`, { signal: AbortSignal.timeout(10000) });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const body = await res.json();
       hits = body.products || body.results || body.data || [];
     } catch (error) {
-      const note = `# Live search eval\n\nUnverified: ${base}/api/search unreachable (${error.message}). Run with BASE_URL against a seeded server.\n`;
+      const note = `# Live search eval\n\nUnverified: ${base}/api/products unreachable (${error.message}). Run with BASE_URL against a seeded server.\n`;
       fs.writeFileSync(path.join(root, 'docs/eval-live.md'), note);
       console.log(note);
       return;
