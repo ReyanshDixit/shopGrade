@@ -1,15 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { formatMinor } from "@/lib/money";
 import { logger } from "@/lib/logger";
-import { getEnv, isGradeLlmEnabled } from "@/lib/env";
+import { isGradeLlmEnabled } from "@/lib/env";
 import { parseAssistantQuery } from "@/lib/ai/query-parser";
 import { runAssistant } from "@/lib/ai/assistant-service";
 import { validateGroundedReply } from "@/lib/ai/llm";
 import { parseFashionQuery } from "@/lib/search/fashion-query";
-import {
-  getOrderForUser,
-  listOrdersForUser,
-} from "@/lib/services/order-service";
+import { getOrderForUser } from "@/lib/services/order-service";
 import { getProductBySlug } from "@/lib/services/product-service";
 import type { SessionUser } from "@/lib/auth/types";
 import type {
@@ -32,11 +29,13 @@ import {
   type GradeToolContext,
   type GradeToolName,
   type GradeToolTrace,
+  type ListUserOrdersResult,
   type OrderStatusResult,
   type PlaceDemoOrderResult,
   type ProductDetailsResult,
   type ToolExecutionResult,
 } from "./tools";
+import { chatWithAgentProvider, type AgentChatMessage } from "./provider";
 
 export const GRADE_IDENTITY: AssistantAgentMeta = {
   name: "Grade",
@@ -54,6 +53,7 @@ export const GRADE_SYSTEM_PROMPT = [
   "- place_demo_order(product_id, quantity, address?): writes a REAL order row with status demo_placed. No payment is collected. Only call when the shopper explicitly asks you to place/confirm a demo order. Never place an order for someone who is not signed in.",
   "- get_order_status(order_id): real order status for the signed-in shopper only. Never reveal another user's order.",
   "- estimate_shipping(product_id, destination): deterministic shipping cost and ETA from the shipping rules table.",
+  "- list_user_orders(limit?): the signed-in shopper's own recent orders only. Use for 'my orders' / order history. New users have an empty list; never invent orders.",
   "Rules:",
   "- Call tools instead of guessing; never invent products, prices, stock, order numbers, ETAs or order statuses.",
   "- Respect category hierarchy exactly: 'fashion' means the whole catalog, 'boys clothes' means Boys only, 'girls dresses' means Girls > Dresses.",
@@ -402,7 +402,10 @@ async function deterministicOrderStatus(
       filters: emptyFilters(message),
     };
   }
-  const orders = await listOrdersForUser(user.id, 5);
+  const listResult = await runner.run("list_user_orders", { limit: 5 });
+  const orders = listResult.ok
+    ? (listResult.data as ListUserOrdersResult).orders
+    : [];
   if (orders.length === 0) {
     return {
       reply:
@@ -576,50 +579,10 @@ async function deterministicAgent(
   });
 }
 
-interface OllamaMessage {
-  role: "system" | "user" | "assistant" | "tool";
-  content: string;
-  tool_calls?: { function: { name: string; arguments: Record<string, unknown> | string } }[];
-  tool_name?: string;
-}
-
-async function ollamaChat(
-  messages: OllamaMessage[],
-  fetchImpl: typeof fetch,
-): Promise<{ message: OllamaMessage | null }> {
-  const env = getEnv();
-  if (!env.OLLAMA_BASE_URL) return { message: null };
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), env.OLLAMA_TIMEOUT_MS);
-  try {
-    const response = await fetchImpl(`${env.OLLAMA_BASE_URL.replace(/\/+$/, "")}/api/chat`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      signal: controller.signal,
-      body: JSON.stringify({
-        model: env.OLLAMA_CHAT_MODEL,
-        stream: false,
-        options: { temperature: 0.1 },
-        messages,
-        tools: GRADE_TOOL_DEFINITIONS,
-      }),
-    });
-    if (!response.ok) return { message: null };
-    const payload = (await response.json()) as { message?: OllamaMessage };
-    return { message: payload.message ?? null };
-  } catch (error) {
-    logger.warn(
-      { err: error instanceof Error ? error.message : String(error) },
-      "Grade Ollama chat failed; using deterministic tool loop",
-    );
-    return { message: null };
-  } finally {
-    clearTimeout(timer);
-  }
-}
 
 /**
- * Optional LLM planning path: Ollama proposes tool calls, Grade executes them
+ * Optional LLM planning path: the configured provider (Ollama / OpenRouter /
+ * NVIDIA NIM) proposes tool calls, Grade executes them
  * against the real database, then the final wording is validated against the
  * tool facts. Returns null on any failure so the deterministic loop handles it.
  */
@@ -632,14 +595,14 @@ async function llmAgent(
     role: entry.role,
     content: entry.content.slice(0, 2000),
   }));
-  const messages: OllamaMessage[] = [
+  const messages: AgentChatMessage[] = [
     { role: "system", content: GRADE_SYSTEM_PROMPT },
     ...history,
     { role: "user", content: input.message.slice(0, 1000) },
   ];
   const collected: DeterministicResult[] = [];
   for (let step = 0; step < 4; step += 1) {
-    const { message } = await ollamaChat(messages, fetchImpl);
+    const message = await chatWithAgentProvider(messages, GRADE_TOOL_DEFINITIONS, { fetchImpl });
     if (!message) return null;
     const calls = message.tool_calls ?? [];
     if (calls.length === 0) {
@@ -658,7 +621,7 @@ async function llmAgent(
     for (const call of calls) {
       const name = call.function.name as GradeToolName;
       if (!(GRADE_TOOL_DEFINITIONS as readonly { function: { name: string } }[]).some((definition) => definition.function.name === name)) {
-        messages.push({ role: "tool", tool_name: name, content: JSON.stringify({ ok: false, error: "Unknown tool" }) });
+        messages.push({ role: "tool", tool_name: name, tool_call_id: call.id, content: JSON.stringify({ ok: false, error: "Unknown tool" }) });
         continue;
       }
       let args: Record<string, unknown> = {};
@@ -673,6 +636,7 @@ async function llmAgent(
       messages.push({
         role: "tool",
         tool_name: name,
+        tool_call_id: call.id,
         content: JSON.stringify(result.ok ? { ok: true, data: result.data } : { ok: false, error: result.error }).slice(0, 8_000),
       });
       const response = toolResultToDeterministic(name, result, input, args);
@@ -752,6 +716,20 @@ function toolResultToDeterministic(
       orders: [orderStatusToAssistantOrder(status)],
       actions: [{ type: "open_account", label: "Open your orders", href: "/account", primary: true }],
       suggestions: ["Show my order history"],
+      filters: emptyFilters(input.message),
+    };
+  }
+  if (name === "list_user_orders") {
+    const data = result.data as ListUserOrdersResult;
+    const latest = data.orders[0];
+    return {
+      reply: data.orders.length === 0
+        ? "You haven't placed any orders yet. Once you complete checkout or place a demo order with Grade, it will appear here with its real status."
+        : `You have ${data.orders.length} ${data.orders.length === 1 ? "order" : "orders"} in your account.${latest ? ` The most recent is ${latest.orderNumber}, currently "${latest.statusLabel.toLowerCase()}" (${latest.status}), totalling ${formatMinor(latest.totalMinor, latest.currency)}.` : ""}`,
+      intent: "order_history",
+      orders: data.orders.map((order) => orderStatusToAssistantOrder({ ...order, paymentStatus: null })),
+      actions: [{ type: "open_account", label: "Open your orders", href: "/account", primary: true }],
+      suggestions: latest ? [`Check status of order ${latest.orderNumber}`] : ["Show girls dresses"],
       filters: emptyFilters(input.message),
     };
   }

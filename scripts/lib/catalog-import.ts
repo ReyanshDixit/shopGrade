@@ -34,7 +34,14 @@ export interface CatalogImportSummary {
 
 export function loadFashionCatalog(datasetPath = FASHION_CATALOG_PATH): FashionCatalogFile {
   const raw = readFileSync(datasetPath, "utf8");
-  const dataset = JSON.parse(raw) as FashionCatalogFile;
+  const dataset = JSON.parse(raw) as FashionCatalogFile & { branches?: string[] };
+  if ((!dataset.products || dataset.products.length === 0) && Array.isArray(dataset.branches)) {
+    const dir = path.dirname(datasetPath);
+    dataset.products = dataset.branches.flatMap((branch) => {
+      const parsed = JSON.parse(readFileSync(path.join(dir, `${branch}.json`), "utf8")) as { products: FashionCatalogProduct[] };
+      return parsed.products;
+    });
+  }
   const errors = validateFashionCatalog(dataset);
   if (errors.length > 0) {
     throw new Error(`Invalid fashion catalog: ${errors.slice(0, 5).join("; ")}`);

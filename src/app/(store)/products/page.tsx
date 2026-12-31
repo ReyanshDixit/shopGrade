@@ -16,7 +16,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Shop all products",
   description:
-    "Browse 160 fashion products for Men, Women, Boys and Girls across tops, bottoms, dresses, outerwear, footwear and accessories.",
+    "Browse 2,400 fashion products for Men, Women, Boys and Girls across tops, bottoms, dresses, outerwear, footwear and accessories.",
 };
 
 const TAG_LABELS: Record<string, string> = {
@@ -280,7 +280,7 @@ export default async function ProductsPage({
           ) : (
             <div className="mt-5 flex flex-col items-center rounded-2xl border border-[#e6e1d6] bg-white px-6 py-16 text-center">
               <h2 className="font-display text-2xl font-bold tracking-[-0.03em]">
-                Nothing matched that search
+                No products found — try a broader category
               </h2>
               <p className="mt-2 max-w-md text-sm text-muted">
                 Try a broader keyword, remove a filter, or browse the full catalog.

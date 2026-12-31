@@ -35,7 +35,7 @@ Exit check: `pnpm typecheck && pnpm lint && pnpm test` pass on the baseline.
 2. Switch the Compose Postgres image to `pgvector/pgvector:pg16` (existing
    PostgreSQL 16 volumes upgrade in place; the extension is created by the
    migration).
-3. Replace the mixed 1,666-row dataset with the deterministic 160-product
+3. Replace the mixed 1,666-row dataset with the deterministic 2,400-product
    generator `scripts/generate-fashion-catalog.mjs` → `data/catalog/fashion-catalog.json`
    (Men/Women/Boys/Girls; 27 categories; no Men/Boys dresses), validated by
    `src/lib/catalog/fashion-catalog.ts`.
@@ -58,7 +58,7 @@ Exit check:
 ```bash
 docker exec shopgrade-postgres-1 psql -U shopgrade -d shopgrade -tAc \
   "select count(*) from \"Category\"; select count(*) from \"Product\" where status='ACTIVE'; select count(*) from \"ShippingRule\";"
-# expect: 27 | 160 | 3
+# expect: 27 | 2,400 | 3
 ```
 
 ## Phase 2 — Hierarchical + hybrid search (done)
@@ -83,7 +83,7 @@ for q in "fashion" "boys%20clothes" "girls%20dresses" "warm%20jacket%20for%20a%2
 done
 ```
 
-- `fashion` → 160 active products.
+- `fashion` → 2,400 active products.
 - `boys clothes` → 40 products, every `categorySlug` starts with `boys`.
 - `girls dresses` → 10 products, all `girls-dresses`.
 - `warm jacket for a 10-year-old boy` → top hit is the Boys warm outerwear

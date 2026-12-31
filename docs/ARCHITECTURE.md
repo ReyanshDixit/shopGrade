@@ -23,7 +23,7 @@ shopGrade/
 │   └── policies/             Policy markdown retrieval
 ├── src/worker/               BullMQ worker entrypoint
 ├── prisma/                   Schema, migrations (incl. 20261231000000_grade_agent)
-├── data/catalog/             Committed 160-product fashion catalog (source of truth)
+├── data/catalog/             Committed 2,400-product fashion catalog (source of truth)
 ├── content/policies/         Customer-facing policy library
 ├── scripts/                  Seed, catalog generator/import/embed, smoke, e2e
 ├── tests/                    Vitest unit/contract tests
@@ -68,7 +68,7 @@ Money is stored as PostgreSQL `Decimal(12, 2)` and converted at service boundari
 
 ### Catalog and pgvector
 
-The catalog is a clean, normalized fashion tree: `fashion` → `Men`, `Women`, `Boys`, `Girls` → `tops`, `bottoms`, `dresses`, `outerwear`, `footwear`, `accessories` (27 categories; dresses only for Women and Girls). `data/catalog/fashion-catalog.json` holds 160 deterministic products (`sgf0001`–`sgf0160`) validated by `src/lib/catalog/fashion-catalog.ts`. See [CATALOG.md](CATALOG.md).
+The catalog is a clean, normalized fashion tree: `fashion` → `Men`, `Women`, `Boys`, `Girls` → `tops`, `bottoms`, `dresses`, `outerwear`, `footwear`, `accessories` (27 categories; dresses only for Women and Girls). `data/catalog/fashion-catalog.json` holds 2,400 deterministic products (`sgf0001`–`sgf2400`) validated by `src/lib/catalog/fashion-catalog.ts`. See [CATALOG.md](CATALOG.md).
 
 `ProductEmbedding` stores one row per product embedding: `embedding vector(768)` (pgvector, created by migration `20261231000000_grade_agent`), `model`, `dimensions` and `contentHash`. `pnpm catalog:embed` (`scripts/embed-catalog.ts`) embeds changed products through Ollama `nomic-embed-text` and skips rows whose content hash and model are unchanged.
 

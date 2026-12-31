@@ -136,7 +136,7 @@ export function CartView({ cancelled = false }: { cancelled?: boolean }) {
   const updatingItemId = updateMutation.isPending ? updateMutation.variables?.itemId : null;
   const removingItemId = removeMutation.isPending ? removeMutation.variables?.id : null;
   const canCheckout = cart.items.every((item) => item.purchasable);
-  const hasDemoItems = cart.items.some((item) => item.catalogSource === "DEMO");
+  const hasNoPaymentItems = cart.items.some((item) => item.catalogSource === "DEMO");
   const hasUnverifiedItems = cart.items.some((item) => !item.purchasable);
   const freeShippingUnlocked = cart.freeShippingRemainingMinor === 0;
   const progress = Math.min(
@@ -155,11 +155,9 @@ export function CartView({ cancelled = false }: { cancelled?: boolean }) {
             Payment was cancelled. Your bag is still here — ready when you are.
           </div>
         ) : null}
-        {hasDemoItems ? (
+        {hasNoPaymentItems ? (
           <p className="rounded-xl bg-cream px-4 py-3 text-xs leading-5 text-muted">
-            <span className="font-semibold text-ink">Demo checkout:</span> no real
-            payment is collected. Orders are stored with status demo_placed and
-            you can track them in your account.
+            <span className="font-semibold text-ink">No payment collected</span> for these catalog items. Orders are stored on your account and you can track them there.
           </p>
         ) : null}
         <div className="overflow-hidden rounded-2xl border border-[#e6e1d6] bg-white px-4 sm:px-6">
