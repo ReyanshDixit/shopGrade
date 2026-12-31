@@ -20,11 +20,10 @@ interface SessionUser {
 }
 
 const NAV_LINKS = [
-  { href: "/products", label: "Shop all" },
-  { href: "/products?category=men", label: "Men" },
-  { href: "/products?category=women", label: "Women" },
-  { href: "/products?category=boys", label: "Boys" },
-  { href: "/products?category=girls", label: "Girls" },
+  { href: "/products?category=fashion", label: "Fashion" },
+  { href: "/products?category=electronics", label: "Electronics" },
+  { href: "/products?category=furniture", label: "Furniture" },
+  { href: "/products?category=home", label: "Home" },
   { href: "/products?tag=deal", label: "Deals" },
 ];
 

@@ -20,11 +20,11 @@ export function ProductCard({
       : null;
 
   return (
-    <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-[#e6e1d6] bg-white shadow-[0_1px_2px_rgba(20,32,26,0.04)] transition-shadow duration-200 hover:shadow-card">
+    <article className="group flex h-full flex-col overflow-hidden rounded-3xl border border-line bg-white shadow-[0_1px_2px_rgba(20,32,26,0.04)] transition-all duration-300 hover:-translate-y-1 hover:shadow-card">
       <Link
         href={`/products/${product.slug}`}
         aria-label={`View ${product.name}`}
-        className="relative block aspect-square overflow-hidden bg-white p-3"
+        className="relative block aspect-square overflow-hidden bg-[#f6f6f4] p-4"
       >
         <SafeImage
           src={product.image}
@@ -35,24 +35,24 @@ export function ProductCard({
         />
         <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
           {discount ? (
-            <span className="rounded-md bg-berry px-2 py-0.5 text-[11px] font-bold text-white">
+            <span className="rounded-full bg-berry px-2 py-0.5 text-[11px] font-bold text-white">
               {discount}% off
             </span>
           ) : null}
           {product.tags.includes("bestseller") ? (
-            <span className="rounded-md bg-lime px-2 py-0.5 text-[11px] font-bold text-ink">
+            <span className="rounded-full bg-lime px-2 py-0.5 text-[11px] font-bold text-ink">
               Bestseller
             </span>
           ) : null}
         </div>
         {!product.inStock ? (
-          <span className="absolute right-3 top-3 rounded-md bg-ink/85 px-2 py-0.5 text-[11px] font-bold text-white">
+          <span className="absolute right-3 top-3 rounded-full bg-ink/85 px-2 py-0.5 text-[11px] font-bold text-white">
             Out of stock
           </span>
         ) : null}
       </Link>
 
-      <div className="flex flex-1 flex-col gap-1.5 px-4 pb-4 pt-2">
+      <div className="flex flex-1 flex-col gap-1.5 px-4 pb-5 pt-3 sm:px-5">
         <p className="truncate text-[11px] font-bold uppercase tracking-[0.08em] text-moss">
           {product.brand}
         </p>
