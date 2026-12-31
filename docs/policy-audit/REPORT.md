@@ -1,7 +1,8 @@
 # Policy/RAG Upgrade Report — Grade Assistant
 
 - **Repo**: `/Users/apple/shopGrade` (`https://github.com/ReyanshDixit/shopGrade.git`)
-- **Feature branch**: `feat/grade-policy-rag-upgrade` (from `main` at `f15887bc9421f9fda52bf321f95c1caa1814d3bf`)
+- **Feature branch**: `feat/grade-policy-rag-upgrade` (from `main` at `f15887bc9421f9fda52bf321f95c1caa1814d3bf`; implementation commit `2654725`)
+- **Pull request**: https://github.com/ReyanshDixit/shopGrade/pull/6 (open, **not merged** — owner review required)
 - **Audit date**: 2026-12-31
 - **Mode**: offline/local only; no external API calls, no paid services, no production data, no real payment/refund operations, no `.env` reads, no edits outside this repo.
 
@@ -58,7 +59,7 @@ Added: `src/lib/ai/grade/{grounding,knowledge,refund-decision,scope}.ts`; `tests
 - The refund protocol is **not active policy** and executes nothing; the hypothetical ₹1,000 threshold is a parameter (OD-1).
 - `docs/ASSISTANT.md`/`docs/API.md` updated for the scope gate, honest escalation, approved-only policy RAG/citations/abstention, expanded grounded-claim checks and the additive optional citation metadata on `AssistantPolicy` (no breaking contract change); the full operational contract is in `docs/policy-audit/RAG-INGESTION-CONTRACT.md` and `THREAT-MODEL.md`.
 - Live LLM/provider, database, payment sandbox, load/pen-test/accessibility tests were not run (out of scope/budget; no API calls).
-- PR opened from `feat/grade-policy-rag-upgrade` without merging (owner review required): see PR link/status recorded after push.
+- PR [#6](https://github.com/ReyanshDixit/shopGrade/pull/6) opened from `feat/grade-policy-rag-upgrade` and left open without merging (owner review required).
 
 ## Residual risks & next owner actions
 
