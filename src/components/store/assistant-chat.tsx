@@ -865,14 +865,6 @@ export function AssistantChat({
             </p>
             <p className="text-[11px] text-cream/70">ShopGrade Concierge · fashion, delivery, orders</p>
           </div>
-          <Link
-            href="/assistant"
-            aria-label="Open full-page Grade chat"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 text-cream transition-colors hover:bg-white/20"
-            onClick={onClose}
-          >
-            <ExternalLink className="h-4 w-4" aria-hidden="true" />
-          </Link>
           <button
             type="button"
             aria-label="Close Grade"
@@ -943,13 +935,7 @@ export function AssistantChat({
 
       {mode === "widget" && messages.length > 0 ? (
         <div className="flex items-center justify-between border-t border-[#eee9de] bg-white px-4 py-1.5">
-          <Link
-            href="/assistant"
-            onClick={onClose}
-            className="text-[11px] font-semibold text-moss hover:text-forest"
-          >
-            Open full-page Grade chat
-          </Link>
+<span />
           <button
             type="button"
             onClick={clearConversation}

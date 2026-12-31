@@ -2,7 +2,7 @@
 
 ## Current state
 
-The storefront ships with a clean, normalized **2,400-product fashion catalog**
+The storefront ships with a clean, normalized **7,200-product fashion catalog**
 across the hierarchy:
 
 ```text
