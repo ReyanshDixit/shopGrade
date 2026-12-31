@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { buildCatalogRows, loadFashionCatalog } from "../scripts/lib/catalog-import";
 import {
@@ -10,16 +8,15 @@ import {
   type FashionCatalogFile,
 } from "@/lib/catalog/fashion-catalog";
 
-const datasetPath = path.join(process.cwd(), "data/catalog/fashion-catalog.json");
-const dataset = JSON.parse(readFileSync(datasetPath, "utf8")) as FashionCatalogFile;
+const dataset = loadFashionCatalog();
 const sample = dataset.products[0]!;
 
 describe("fashion catalog dataset", () => {
-  it("is structurally valid with 100-200 normalized products", () => {
+  it("is structurally valid with 2000-3000 normalized products", () => {
     expect(validateFashionCatalog(dataset)).toEqual([]);
     expect(dataset.schemaVersion).toBe(2);
-    expect(dataset.products.length).toBeGreaterThanOrEqual(100);
-    expect(dataset.products.length).toBeLessThanOrEqual(200);
+    expect(dataset.products.length).toBeGreaterThanOrEqual(2000);
+    expect(dataset.products.length).toBeLessThanOrEqual(3000);
     const expectedCategories = 1 + FASHION_BRANCHES.length + FASHION_BRANCHES.reduce(
       (sum, branch) => sum + subcategoriesForBranch(branch).length,
       0,
@@ -88,7 +85,7 @@ describe("fashion catalog dataset", () => {
   });
 
   it("loads through the import helper and rejects mutated datasets", () => {
-    const loaded = loadFashionCatalog(datasetPath);
+    const loaded = loadFashionCatalog();
     expect(loaded.products).toHaveLength(dataset.products.length);
   });
 });

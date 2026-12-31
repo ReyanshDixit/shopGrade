@@ -18,13 +18,14 @@ describe("Grade (ShopGrade Concierge) contract", () => {
     }
   });
 
-  it("exposes exactly the five structured tools", () => {
+  it("exposes exactly the six structured tools", () => {
     expect([...GRADE_TOOL_NAMES]).toEqual([
       "search_products",
       "get_product_details",
       "place_demo_order",
       "get_order_status",
       "estimate_shipping",
+      "list_user_orders",
     ]);
     expect(GRADE_TOOL_DEFINITIONS.map((definition) => definition.function.name)).toEqual([
       ...GRADE_TOOL_NAMES,
@@ -42,6 +43,9 @@ describe("Grade (ShopGrade Concierge) contract", () => {
 
     const status = await executeGradeTool("get_order_status", { order_id: "SG-XYZ" }, context);
     expect(status).toMatchObject({ ok: false, error: "Sign in to check your order status" });
+
+    const mine = await executeGradeTool("list_user_orders", {}, context);
+    expect(mine).toMatchObject({ ok: false, error: "Sign in to view your orders" });
 
     const unknown = await executeGradeTool("drop_tables" as never, {}, context);
     expect(unknown).toMatchObject({ ok: false, error: "Unknown tool: drop_tables" });
