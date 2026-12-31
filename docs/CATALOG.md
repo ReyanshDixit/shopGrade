@@ -2,7 +2,7 @@
 
 ## Current state
 
-The storefront ships with a clean, normalized **160-product fashion catalog**
+The storefront ships with a clean, normalized **2,400-product fashion catalog**
 across the hierarchy:
 
 ```text
@@ -22,7 +22,7 @@ exist only in Women and Girls). The committed source of truth is
 Each product record exposes `id`, `name`, `slug`, `brand`, `categorySlug`,
 `categoryPath`, `priceMinor`, `currency`, `images`, `description`, `stock`,
 `attributes`, plus rating/review metadata and size variants. Product ids are
-`sgf0001`–`sgf0160`.
+`sgf0001`–`sgf2400`.
 
 All product records use `catalogSource = DEMO` (the only other values are
 `SUPPLIER`, reserved for verified supplier feeds, and `UNVERIFIED`, which is not

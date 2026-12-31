@@ -52,7 +52,7 @@ Query parameters (all optional):
 | `page` | integer 1..500, default 1 |
 | `limit` | integer 1..48, default 12 |
 
-Response: `{ products: ProductCard[], total, page, limit, pages, backend: "meilisearch" | "postgres", facets: { categories, brands, tags, price }, query }`. Product cards include `catalogSource` (`DEMO`, `UNVERIFIED` or `SUPPLIER`) and `purchasable`. `DEMO` (the committed ShopGrade fashion catalog) and `SUPPLIER` listings are purchasable; `UNVERIFIED` listings are not. Hierarchical queries are parsed by `parseFashionQuery`: `q=fashion` lists all 160 products, `q=boys clothes` only Boys (40), `q=girls dresses` only Girls > Dresses (10), `q=warm jacket for a 10-year-old boy` ranks Boys outerwear with pgvector + full-text when Ollama is configured. Rate limit 120/min/IP.
+Response: `{ products: ProductCard[], total, page, limit, pages, backend: "meilisearch" | "postgres", facets: { categories, brands, tags, price }, query }`. Product cards include `catalogSource` (`DEMO`, `UNVERIFIED` or `SUPPLIER`) and `purchasable`. `DEMO` (the committed ShopGrade fashion catalog) and `SUPPLIER` listings are purchasable; `UNVERIFIED` listings are not. Hierarchical queries are parsed by `parseFashionQuery`: `q=fashion` lists all 2,400 products, `q=boys clothes` only Boys (600), `q=girls dresses` only Girls > Dresses (150), `q=warm jacket for a 10-year-old boy` ranks Boys outerwear with pgvector + full-text when Ollama is configured. Rate limit 120/min/IP.
 
 ### `GET /api/catalog/image?slug=&view=`
 
