@@ -22,6 +22,15 @@ export interface PolicyDoc {
   body: string;
   sections: PolicySection[];
   readingMinutes: number;
+  /** Versioned knowledge metadata (see docs/policy-audit/RAG-INGESTION-CONTRACT.md). */
+  docId: string;
+  version: string;
+  audience: string;
+  approvalStatus: string;
+  owner: string;
+  effectiveDate: string;
+  sourceEvidence: string;
+  citationUrl: string;
 }
 
 export interface PolicySearchHit {
@@ -206,17 +215,28 @@ export function parsePolicyMarkdown(raw: string, fallbackSlug?: string): PolicyD
   flush();
 
   const plainBody = stripMarkdown(body);
+  const updatedAt = stringMeta(meta, "updatedAt") || new Date().toISOString().slice(0, 10);
   return {
     slug,
     title,
     summary: stringMeta(meta, "summary"),
-    updatedAt: stringMeta(meta, "updatedAt") || new Date().toISOString().slice(0, 10),
+    updatedAt,
     order: Number.parseInt(stringMeta(meta, "order") || "999", 10),
     category: stringMeta(meta, "category") || "Policies",
     aliases: listMeta(meta, "aliases"),
     body,
     sections,
     readingMinutes: Math.max(1, Math.ceil(plainBody.split(/\s+/).length / 210)),
+    docId: stringMeta(meta, "docId") || `SG-POL-${slug.toUpperCase().replace(/[^A-Z0-9]+/g, "-")}`,
+    version: stringMeta(meta, "version") || updatedAt,
+    audience: (stringMeta(meta, "audience") || "public").toLowerCase(),
+    // Empty means "not explicitly set": the knowledge index only admits slugs
+    // on the approved-public allowlist (see src/lib/ai/grade/knowledge.ts).
+    approvalStatus: stringMeta(meta, "approvalStatus").toLowerCase(),
+    owner: stringMeta(meta, "owner"),
+    effectiveDate: stringMeta(meta, "effectiveDate") || updatedAt,
+    sourceEvidence: stringMeta(meta, "sourceEvidence") || `content/policies/${slug}.md`,
+    citationUrl: stringMeta(meta, "citationUrl") || `/policies/${slug}`,
   };
 }
 

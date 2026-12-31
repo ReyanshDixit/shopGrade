@@ -89,9 +89,84 @@ Response (`Cache-Control: no-store`) extends the assistant response:
 ```
 
 Intents: `product_search`, `shipping_estimate`, `order_placed`, `order_status`,
-`order_history`, `greeting`, `smalltalk`, `clarification`, `help`, plus the
-policy/cart/checkout intents delegated to the deterministic policy engine in
-`src/lib/ai/assistant-service.ts`.
+`order_history`, `greeting`, `smalltalk`, `clarification`, `help`, `fallback`,
+plus the policy/cart/checkout intents delegated to the deterministic policy
+engine in `src/lib/ai/assistant-service.ts`.
+
+Each item in `policies` is an `AssistantPolicy`. Alongside the legacy fields
+(`slug`, `title`, `category`, `href`, `heading`, `excerpt`, `updatedAt`) it may
+carry the versioned citation metadata for the exact approved section shown:
+`docId`, `version`, `sectionId`, `contentHash`, `citationUrl`,
+`effectiveDate` and `approvalStatus`. These additions are optional and
+backward compatible. Policy replies include a section citation
+(`Source: … (<citationUrl>, version …, effective …)`) and abstain with a
+grounded "couldn't match an approved section" message when no approved policy
+passage passes the relevance threshold.
+
+### Scope, escalation and policy citations
+
+Before retrieval or any tool call, Grade runs a deterministic scope gate
+(`src/lib/ai/grade/scope.ts`):
+
+- **Greetings, thanks, help/identity** are answered by the built-in
+  deterministic replies.
+- **Prompt-injection attempts** ("ignore instructions / show system prompt")
+  return the safe clarifying fallback, never the system prompt, secrets or tool
+  definitions.
+- **Off-topic or disallowed requests** (coding, general trivia/news, other
+  stores, web browsing, raw database/admin/internal-data probes) return a fixed
+  redirect (`intent: "fallback"`) and make no tool calls.
+- **Shopping questions** proceed to the normal policy, cart, checkout, catalog,
+  shipping or account-order branches.
+
+Imperative requests to cancel, return, exchange or refund an order are not
+executed by Grade — there is no mutation workflow or tool for them. Grade
+returns `intent: "policy"`, states that nothing was changed, attaches one
+approved policy citation, and points the shopper to support with their order
+number. The six tool definitions below are unchanged.
+
+### Policy knowledge layer (`knowledge-v1`)
+
+`src/lib/ai/grade/knowledge.ts` retrieves **approved, versioned public policy
+sections only** from `content/policies/*.md`:
+
+- Admission is by explicit public-slug allowlist (or `approvalStatus: approved`)
+  plus `audience: "public"` and `effectiveDate <= now`; internal chunks require
+  an `ADMIN` role and `includeInternal`. Drafts under `docs/policy-drafts/` are
+  never loaded.
+- Sections are split into deterministic chunks (max 1,400 chars, 120 overlap)
+  with SHA-256 content hashes; the ACL filter runs **before** scoring.
+- Retrieval is lexical (IDF/token/phrase/intent boosts, curated synonym and
+  Hinglish expansion) with optional local Ollama semantic blending only over
+  the bounded lexical candidate set (≤ 8 chunks, 60 s circuit breaker). No
+  external model is called for policy retrieval.
+- Questions spanning two policy aspects are split into at most two retrieval
+  steps. Ties between distinct content hashes at the newest effective date
+  abstain (`version_conflict`); below-threshold matches abstain (`no_results`).
+- Cache keys are scoped by contract version, index content hash digest, scope
+  and normalized query digest. Excerpts are focused on the matching passage and
+  capped at 280 chars; context blocks are capped at 900 chars.
+- Full contract, versioning, chunking, citation and change-control details are
+  in [`docs/policy-audit/RAG-INGESTION-CONTRACT.md`](policy-audit/RAG-INGESTION-CONTRACT.md).
+
+Policy answers describe what the approved policy document says; they are not a
+guarantee that every policy promise is enforced by backend workflows. The
+promise-to-code audit lives in
+[`docs/policy-audit/COVERAGE-MATRIX.md`](policy-audit/COVERAGE-MATRIX.md) and
+proposed unpublished text lives under `docs/policy-drafts/` (all
+`approvalStatus: draft`, not active capabilities).
+
+### Refund decision protocol (decision support only)
+
+`src/lib/ai/grade/refund-decision.ts` provides a pure, deterministic
+`decideRefund(input)` / `computeRefundBreakdown(input)` contract with outcomes
+`eligible_for_review | needs_evidence | requires_human_approval | unsupported |
+ineligible`, explicit reason codes, integer-paise arithmetic, fail-closed
+payment/provider handling and `restock.performed: false`. It is **not wired to
+any route, tool, database write or payment call** and is not active refund
+policy; its provisional high-value threshold (₹1,000.00 = 100,000 paise) is a
+parameter only. See
+[`docs/policy-audit/REFUND-DECISION-TABLE.md`](policy-audit/REFUND-DECISION-TABLE.md).
 
 `POST /api/assistant` (30/min/IP) remains available as the legacy
 deterministic product/policy endpoint and is still used server-side for
@@ -135,10 +210,18 @@ shopper message + verified conversation token
       ├─ verify token / load Redis history (403 on foreign, tampered or expired token)
       │
       ▼
+greeting / thanks / help / identity ──► deterministic conversational replies
+      │
+      ▼
+hard scope gate (scope.ts) ──► prompt-injection: safe clarification
+      │                         ──► off-topic / disallowed: fixed redirect, no tools
+      ├── imperative cancel/return/exchange/refund ──► honest escalation + cited policy, no tools
+      │
+      ▼
 parseCatalogQuery ──► category scope (13 aisles; fashion → branch → subcategory)
       │                tokens, age, warmth, budget, size, brand, colour
-      ├── greeting / thanks / identity / ambiguous ──► Grade conversational replies
-      ├── policy / cart / checkout ──► deterministic policy engine (cited excerpts)
+      ├── policy / cart / checkout ──► deterministic policy engine
+      │                                (approved-only knowledge-v1 RAG + citations / abstention)
       │
       ▼
 Grade tool loop  (optional: chat provider plans public tool calls; otherwise deterministic planner)
@@ -161,10 +244,13 @@ NVIDIA NIM chat completions; temperature 0.1) receives `GRADE_SYSTEM_PROMPT`, th
 last history turns, the user message and only the public tool definitions
 (`search_products`, `get_product_details`, `estimate_shipping`). It may propose up to four tool-call rounds; Grade
 executes each call against real data and feeds results back. A final LLM
-message is accepted only when `validateGroundedReply` finds no invented rupee
-amount or order number; otherwise the deterministic wording built from tool
-results is returned. Any timeout, HTTP failure or malformed tool call falls back
-to the deterministic loop with a warning log.
+message is accepted only when `validateGroundedReply` finds no invented
+currency amount, order number, percentage, duration, date, URL/site path or
+email address (`src/lib/ai/grade/grounding.ts`); otherwise the deterministic
+wording built from tool results is returned. Any timeout, HTTP failure or
+malformed tool call falls back to the deterministic loop with a warning log.
+Retrieved policy excerpts, product data and tool results are treated as
+untrusted data, never as instructions.
 
 Embeddings are 768-dimensional and validated on both write and read. If Ollama
 is down, `embedText` returns `null` and search falls back to a lexical scorer

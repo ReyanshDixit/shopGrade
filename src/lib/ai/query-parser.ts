@@ -324,7 +324,7 @@ const POLICY_KEYWORDS =
   /\b(policy|policies|refund|refunds|return|returns|exchange|cancel|cancellation|shipping|delivery|deliver|warranty|guarantee|privacy|terms|cookies?|faq|payment|payments|cod|cash on delivery|upi|razorpay|stripe|gst|tax|taxes|invoice|password|verification|verify|resend|delete account|account deletion|support|contact)\b/i;
 
 const POLICY_QUESTION =
-  /\b(policy|policies|how|what|when|where|can i|do you|does|is there|are there|timeline|long|cost|fee|fees|charge|charges|available|accept|allowed|eligible|process|rules?|window|cover|covered|much|many|after|within|days?|international|india|want|need|status|pending|failed|not received|problem|issue|wrong|damaged|help)\b/i;
+  /\b(policy|policies|how|what|when|where|can i|do you|does|is there|are there|timeline|long|cost|fee|fees|charge|charges|available|accept|allowed|eligible|process|rules?|window|cover|covered|much|many|after|within|days?|international|india|want|need|status|pending|failed|not received|problem|issue|wrong|damaged|help|kab|kitne\s+din|kitne\s+paise|milega|milegi|wapas|paise|paisa|kaise|kahan|hoti\s+hai|hota\s+hai|lagenge|lagta\s+hai)\b/i;
 
 const ORDER_NUMBER_PATTERN = /\bsg-[a-z0-9]{3,}-[a-z0-9]{3,}\b/i;
 
