@@ -62,6 +62,14 @@ pnpm worker
 
 Open http://localhost:3000. The health endpoint is at `/api/health` and should report database, Redis and search as healthy.
 
+### One-command start (infra + web + worker + browser)
+
+```bash
+pnpm dev:all
+```
+
+This single command creates `.env` from `.env.example` with a random `AUTH_SECRET` if missing, starts PostgreSQL (pgvector), Redis, Meilisearch and LocalStack via Docker Compose, waits for them to be healthy, applies migrations, seeds the demo users and catalog when needed, backfills Grade embeddings if Ollama is reachable, starts the worker and Next.js dev server, then opens http://localhost:3000 in your browser. Press `Ctrl+C` to stop web and worker (Docker services keep running; stop them with `docker compose down`). Use `NO_OPEN=1 pnpm dev:all` to skip opening the browser. Requires Docker Desktop/Engine to be running.
+
 The `.env.example` passwords are quoted because `#` starts an inline comment in dotenv files.
 
 ### Local demo accounts
@@ -137,6 +145,7 @@ Without both Google variables the button is hidden and `/api/auth/providers` ret
 | Command | Purpose |
 | --- | --- |
 | `pnpm dev` | Next.js dev server with Turbopack |
+| `pnpm dev:all` | One-command local stack: Docker infra + migrations + seed + embeddings + worker + web + browser |
 | `pnpm build` | Generate Prisma client and build production bundle |
 | `pnpm start` | Start built server |
 | `pnpm worker` | Start BullMQ workers and repeatable schedulers |

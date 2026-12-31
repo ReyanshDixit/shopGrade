@@ -9,6 +9,7 @@
   "packageManager": "pnpm@12.3.4",
   "scripts": {
     "dev": "next dev --turbopack",
+    "dev:all": "node scripts/dev-all.mjs",
     "build": "prisma generate && next build",
     "start": "next start",
     "worker": "tsx src/worker/index.ts",
