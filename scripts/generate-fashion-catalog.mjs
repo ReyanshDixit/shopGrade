@@ -435,7 +435,6 @@ for(const g of EXTRA_GROUPS){
     const model=g.models[i%g.models.length];
     const color=g.colors[(i+fnv1a(g.file))%g.colors.length];
     const variant=g.variants[i%g.variants.length];
-    const edition=Math.floor(i/(g.models.length*g.colors.length*g.variants.length));
     const finish=["Matte","Gloss","Satin","Textured","Polished","Brushed","Classic","Modern","Premium","Essential","Studio","Urban","Minimal","Bold","Signature","Heritage","Everyday","Weekend","Seasonal","Limited"][Math.floor(i/3)%20];
     const name=`${model} ${color} ${variant} ${finish}${i>=60?` Series ${Math.floor(i/60)+1}`:""}`;
     const random=rng(fnv1a(`${g.file}:${i}:${model}`));

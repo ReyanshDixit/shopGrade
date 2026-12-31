@@ -45,7 +45,7 @@ describe("Grade agent end-to-end (mocked services)", () => {
     const result = await executeGradeTool("search_products", { query: "boys t-shirts" }, { user: null });
     expect(result.ok).toBe(true);
     const res = await runGradeAgent({ message: "show me boys t-shirts", user: null, llmEnabled: false });
-    expect(res.toolCalls.map((c) => c.name)).toContain("search_products");
+    expect((res.toolCalls ?? []).map((c) => c.name)).toContain("search_products");
     expect(res.reply.length).toBeGreaterThan(0);
   });
 
