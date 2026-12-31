@@ -56,3 +56,8 @@
   input, select, textarea { font-size: 16px; }
   button, a { -webkit-tap-highlight-color: transparent; }
 }
+
+@layer utilities {
+  .rail-scroll { scrollbar-width: none; }
+  .rail-scroll::-webkit-scrollbar { display: none; }
+}
