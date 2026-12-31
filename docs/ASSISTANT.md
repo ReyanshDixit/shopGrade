@@ -7,7 +7,7 @@ live fashion catalog, deterministic shipping rules, the shopper's real orders
 and the ShopGrade policy library.
 
 Grade works without an LLM: the deterministic tool loop always calls the same
-five tools the optional local Ollama chat model can plan. With Ollama running,
+six tools the optional chat model can plan. With Ollama running,
 catalog search also uses pgvector semantic similarity alongside PostgreSQL
 full-text ranking.
 
@@ -189,8 +189,14 @@ OLLAMA_EMBED_MODEL=nomic-embed-text
 # default qwen2.5:7b-instruct; llama3.2:3b is a lighter option
 OLLAMA_CHAT_MODEL=qwen2.5:7b-instruct
 OLLAMA_TIMEOUT_MS=12000
-# false forces the deterministic tool planner even when Ollama is running
+# false forces the deterministic tool planner even when a provider is running
 AGENT_LLM_ENABLED=true
+# Chat provider: ollama (local default) | openrouter | nvidia (NVIDIA NIM)
+AGENT_PROVIDER=ollama
+OPENROUTER_API_KEY=
+OPENROUTER_MODEL=qwen/qwen-2.5-7b-instruct
+NVIDIA_API_KEY=
+NVIDIA_MODEL=meta/llama-3.1-8b-instruct
 ```
 
 Setup:
@@ -243,3 +249,31 @@ whenever `OLLAMA_BASE_URL` is set, even with chat planning disabled.
 - `src/components/store/assistant-chat.tsx`, `assistant-widget.tsx` — Grade UI.
 - `tests/grade-agent.test.ts`, `tests/fashion-query.test.ts`,
   `tests/shipping.test.ts` — contract and rule tests.
+
+## Multi-model providers
+
+`src/lib/ai/grade/provider.ts` abstracts Grade's chat backend behind
+`AGENT_PROVIDER=ollama|openrouter|nvidia`:
+
+- `ollama` (default): local Ollama native `/api/chat`
+  (`OLLAMA_BASE_URL`, `OLLAMA_CHAT_MODEL=qwen2.5:7b-instruct`, Q4_K_M;
+  KV-cache quantization `OLLAMA_KV_CACHE_TYPE=q8_0` on the Ollama server).
+- `openrouter`: OpenAI-compatible `POST https://openrouter.ai/api/v1/chat/completions`
+  with `OPENROUTER_API_KEY` / `OPENROUTER_MODEL` (override base with
+  `OPENROUTER_BASE_URL`).
+- `nvidia`: OpenAI-compatible NVIDIA NIM
+  `POST https://integrate.api.nvidia.com/v1/chat/completions` with
+  `NVIDIA_API_KEY` / `NVIDIA_MODEL` (override base with `NVIDIA_BASE_URL`).
+
+Tool definitions are sent in OpenAI function-calling shape for
+OpenRouter/NVIDIA and Ollama's native shape locally; responses are normalized
+to one internal message type. `checkAgentProviderHealth()` probes
+`/api/tags` (Ollama) or `/models` (OpenRouter/NVIDIA) and never returns keys.
+Unconfigured provider, timeout, HTTP error, or malformed output returns null
+and Grade falls back to the grounded deterministic tool loop; grounding
+validation of model wording against tool facts is unchanged.
+
+The sixth tool, `list_user_orders(limit?)`, lists only the signed-in
+shopper's own orders (scoped by session user id); guests are refused and new
+users see an empty list. The deterministic planner routes "my orders" /
+order-history requests through it.

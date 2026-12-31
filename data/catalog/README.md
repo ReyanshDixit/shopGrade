@@ -1,6 +1,6 @@
 # ShopGrade fashion catalog
 
-`fashion-catalog.json` is the committed, deterministic 160-product fashion
+`fashion-catalog.json` is the committed, deterministic 2,400-product fashion
 catalog used by the seed script (`pnpm db:seed`) and catalog import
 (`pnpm catalog:import`).
 
