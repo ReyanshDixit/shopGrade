@@ -411,13 +411,53 @@ for (const leaf of LEAVES) {
   });
 }
 
-const branches = ["men", "women", "boys", "girls"];
+
+// --- Electronics, furniture, home expansion ---
+const ELEC_IMAGES=["1517336714731-489689fd1ca8","1517336714731-489689fd1ca8","1541807084-5c52b6b3adef","1496181133206-80ce9b88a853","1511707171634-5f897ff02aa9","1511707171634-5f897ff02aa9","1607936854279-55e8a4c64888","1580910051074-3eb694886505","1593642632823-8f785ba67e45","1525547719571-a2d4ac8945e2","1587831990711-23ca6441447b","1587831990711-23ca6441447b","1618410320928-25228d811631","1505740420928-5e560c06d30e","1583394838336-acd977736f90","1546435770-a3e426bf472b","1523275335684-37898b6baf30","1560343090-f0409e92791a","1585386959984-a4155224a1ad","1600185365483-26d7a4cc7519"];
+const FURN_IMAGES=["1555041469-a586c61ea9bc","1493663284031-b7e3aefcae8e","1538688525198-9b88f6f53126","1503602642458-232111445657","1567538096630-e0c55bd6374c","1592078615290-033ee584e267","1519947486511-46149fa0a254","1586023492125-27b2c045efd7","1567016432779-094069958ea5","1540574163026-643ea20ade25","1493663284031-b7e3aefcae8e","1493150134366-cacb0bdc03fe"];
+const bgUrl=(pool,off)=>`https://images.unsplash.com/photo-${pool[off%pool.length]}?auto=format&fit=crop&w=900&q=80&bg=white`;
+const EXTRA_GROUPS=[
+ {root:"electronics",rootName:"Electronics",file:"electronics-computers",leaf:"laptops",leafName:"Laptops",count:700,pool:ELEC_IMAGES,price:[54990,349990],variants:["256GB","512GB","1TB"],models:["Apple MacBook Air M2 13-inch","Apple MacBook Air M3 13-inch","Apple MacBook Air M4 13-inch","Apple MacBook Air M3 15-inch","Apple MacBook Pro M3 14-inch","Apple MacBook Pro M4 14-inch","Apple MacBook Pro M4 Pro 14-inch","Apple MacBook Pro M4 Max 16-inch","Apple iMac M3 24-inch","Apple iMac M4 24-inch","Dell XPS 13","HP Spectre x360 14","Lenovo ThinkPad X1 Carbon","Asus Zenbook 14 OLED","MSI Katana 15 Gaming Laptop"],colors:["Silver","Space Gray","Midnight","Starlight","Black"]},
+ {root:"electronics",rootName:"Electronics",file:"electronics-phones",leaf:"phones",leafName:"Phones",count:900,pool:ELEC_IMAGES,price:[9999,159999],variants:["128GB","256GB","512GB"],models:["Apple iPhone X","Apple iPhone XR","Apple iPhone 11","Apple iPhone 12","Apple iPhone 12 Pro","Apple iPhone 12 Mini","Apple iPhone 13","Apple iPhone 13 Mini","Apple iPhone 14","Apple iPhone 14 Pro","Apple iPhone 15","Apple iPhone 15 Pro Max","Apple iPhone 16","Apple iPhone 16 Pro","Samsung Galaxy S24","Samsung Galaxy S24 Ultra","Google Pixel 8","Google Pixel 9 Pro","OnePlus 12","Xiaomi 14","Nothing Phone 2","iQOO 12","Realme GT 6","Vivo X100"],colors:["Black","White","Blue","Titanium","Green","Purple"]},
+ {root:"electronics",rootName:"Electronics",file:"electronics-components",leaf:"components",leafName:"Components",count:600,pool:ELEC_IMAGES,price:[4999,199999],variants:["Standard","OC Edition","Pro"],models:["NVIDIA GeForce RTX 4060 GPU","NVIDIA GeForce RTX 4070 GPU","NVIDIA GeForce RTX 4070 Ti Super GPU","NVIDIA GeForce RTX 4080 Super GPU","NVIDIA GeForce RTX 4090 GPU","AMD Radeon RX 7800 XT GPU","Intel Core i5-13400F CPU","Intel Core i7-14700K CPU","Intel Core i9-14900K CPU","AMD Ryzen 5 7600 CPU","AMD Ryzen 7 7800X3D CPU","AMD Ryzen 9 7950X CPU","Samsung 990 Pro 1TB SSD","WD Black SN850X 2TB SSD","Corsair Vengeance 32GB DDR5 RAM","G.Skill Trident Z5 64GB DDR5 RAM"],colors:["Black","White","Silver"]},
+ {root:"electronics",rootName:"Electronics",file:"electronics-audio",leaf:"audio-tablets",leafName:"Audio and Tablets",count:400,pool:ELEC_IMAGES,price:[2999,129999],variants:["Wi-Fi","Wi-Fi + Cellular","Standard"],models:["Apple iPad Air M2","Apple iPad Pro M4 11-inch","Apple iPad 10th Gen","Samsung Galaxy Tab S9","Apple AirPods Pro 2","Sony WH-1000XM5 Headphones","Bose QuietComfort Ultra Headphones","JBL Flip 6 Speaker","Apple Watch Series 10","Samsung Galaxy Watch 7"],colors:["Black","White","Silver","Blue"]},
+ {root:"furniture",rootName:"Furniture",file:"furniture-living",leaf:"furniture",leafName:"Furniture",count:700,pool:FURN_IMAGES,price:[4999,149999],variants:["Single","Double","King","3-Seater","5-Seater"],models:["Sheesham Wood Cabinet","Teak Storage Cabinet","Modern Wardrobe Cabinet","3-Seater Fabric Sofa","L-Shaped Corner Sofa","Leather Recliner Sofa","Solid Wood Dining Table","Marble Coffee Table","Study Table with Drawers","Ergonomic Office Chair","Wooden Dining Chair Set","Queen Size Bed with Storage","King Size Upholstered Bed","Bookshelf with Cabinets","TV Unit Cabinet","Shoe Cabinet"],colors:["Walnut","Teak","White","Gray","Beige","Black"]},
+ {root:"furniture",rootName:"Furniture",file:"furniture-bedroom",leaf:"furniture",leafName:"Furniture",count:700,pool:FURN_IMAGES,price:[4999,149999],variants:["Single","Double","King","3-Seater","5-Seater"],models:["Sheesham Wood Cabinet","Teak Storage Cabinet","Modern Wardrobe Cabinet","3-Seater Fabric Sofa","L-Shaped Corner Sofa","Leather Recliner Sofa","Solid Wood Dining Table","Marble Coffee Table","Study Table with Drawers","Ergonomic Office Chair","Wooden Dining Chair Set","Queen Size Bed with Storage","King Size Upholstered Bed","Bookshelf with Cabinets","TV Unit Cabinet","Shoe Cabinet"],colors:["Walnut","Teak","White","Gray","Beige","Black"]},
+ {root:"home",rootName:"Home",file:"home",leaf:"home-essentials",leafName:"Home Essentials",count:800,pool:FURN_IMAGES,price:[499,49999],variants:["Standard","Large","Set of 2","Set of 4"],models:["Ceramic Table Lamp","LED Floor Lamp","Cotton Bedsheet Set","Memory Foam Pillow","Non-Stick Cookware Set","Stainless Steel Dinner Set","Electric Kettle 1.8L","Air Fryer 5L","Robot Vacuum Cleaner","Wall Clock","Cotton Bath Towel Set","Storage Organizer Box"],colors:["White","Gray","Beige","Black","Blue"]},
+];
+const extraFiles=[];
+for(const g of EXTRA_GROUPS){
+  if(!CATEGORIES.some(c=>c.slug===g.root))CATEGORIES.push({slug:g.root,name:g.rootName,parent:null,description:`${g.rootName} at ShopGrade.`});
+  const leafSlug=`${g.root}-${g.leaf}`;
+  if(!CATEGORIES.some(c=>c.slug===leafSlug))CATEGORIES.push({slug:leafSlug,name:g.leafName,parent:g.root,description:`${g.leafName} at ShopGrade.`});
+  extraFiles.push(g.file);
+  for(let i=0;i<g.count;i++){
+    const model=g.models[i%g.models.length];
+    const color=g.colors[(i+fnv1a(g.file))%g.colors.length];
+    const variant=g.variants[i%g.variants.length];
+    const edition=Math.floor(i/(g.models.length*g.colors.length*g.variants.length));
+    const finish=["Matte","Gloss","Satin","Textured","Polished","Brushed","Classic","Modern","Premium","Essential","Studio","Urban","Minimal","Bold","Signature","Heritage","Everyday","Weekend","Seasonal","Limited"][Math.floor(i/3)%20];
+    const name=`${model} ${color} ${variant} ${finish}${i>=60?` Series ${Math.floor(i/60)+1}`:""}`;
+    const random=rng(fnv1a(`${g.file}:${i}:${model}`));
+    const priceRupees=Math.max(g.price[0],Math.round((g.price[0]+random()*(g.price[1]-g.price[0]))/10)*10-1);
+    const priceMinor=priceRupees*100;
+    const discount=random()<0.4?[10,15,20,25][Math.floor(random()*4)]:0;
+    const compareAtPriceMinor=discount?Math.ceil(priceRupees/(1-discount/100)/10)*10*100-100:null;
+    const id=`sgx${String(serial+1).padStart(5,"0")}`;
+    const slug=`${slugify(name)}-${serial+1}`;
+    const variants=g.variants.map((v,vi)=>({size:v,sku:`SG-${id.toUpperCase()}-${vi}`,stock:3+Math.floor(rng(fnv1a(id+v))()*20),priceMinor:Math.round(priceMinor*(1+vi*0.15)),compareAtPriceMinor}));
+    products.push({id,name,slug,brand:model.split(" ")[0],categorySlug:leafSlug,categoryPath:`${g.root}/${g.leaf}`,priceMinor,compareAtPriceMinor,currency:"INR",images:[bgUrl(g.pool,serial),bgUrl(g.pool,serial+5)],description:`${name} shown against a white background. Genuine ${g.leafName.toLowerCase()} product with ${variant} configuration in ${color}. Includes manufacturer warranty and ShopGrade quality check.`,stock:variants.reduce((a,v)=>a+v.stock,0),rating:(3.9+random()).toFixed(1),reviewCount:10+Math.floor(random()*900),tags:[g.root,g.leaf],attributes:{Category:g.leafName,Model:model,Colour:color,Variant:variant,Brand:model.split(" ")[0]},variants,_file:g.file});
+    serial+=1;
+  }
+}
+
+const branches = ["men", "women", "boys", "girls", ...extraFiles];
 const document = {
   schemaVersion: 2,
   generatedAt: "2026-12-31T00:00:00.000Z",
-  title: "ShopGrade Fashion Catalog",
+  title: "ShopGrade Catalog",
   description:
-    "Curated 2,400-product fashion catalog covering Men, Women, Boys and Girls across tops, bottoms, dresses, outerwear, footwear and accessories. Products are split per branch into men.json, women.json, boys.json and girls.json in this directory.",
+    `Curated ${products.length}-product catalog covering fashion, electronics, furniture and home. Products are split per branch file in this directory.`,
   categories: CATEGORIES,
   branches,
   products: [],
@@ -426,7 +466,7 @@ const document = {
 const dir = path.join(process.cwd(), "data/catalog");
 writeFileSync(path.join(dir, "fashion-catalog.json"), `${JSON.stringify(document, null, 2)}\n`);
 for (const branch of branches) {
-  const branchProducts = products.filter((product) => product.categoryPath.startsWith(`fashion/${branch}/`));
+  const branchProducts = products.filter((product) => product._file ? product._file === branch : product.categoryPath.startsWith(`fashion/${branch}/`)).map(({ _file, ...rest }) => rest);
   writeFileSync(path.join(dir, `${branch}.json`), JSON.stringify({ branch, products: branchProducts }));
   console.log(`Wrote ${branchProducts.length} ${branch} products`);
 }

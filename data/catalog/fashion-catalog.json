@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
   "generatedAt": "2026-12-31T00:00:00.000Z",
-  "title": "ShopGrade Fashion Catalog",
-  "description": "Curated 2,400-product fashion catalog covering Men, Women, Boys and Girls across tops, bottoms, dresses, outerwear, footwear and accessories. Products are split per branch into men.json, women.json, boys.json and girls.json in this directory.",
+  "title": "ShopGrade Catalog",
+  "description": "Curated 7200-product catalog covering fashion, electronics, furniture and home. Products are split per branch file in this directory.",
   "categories": [
     {
       "slug": "fashion",
@@ -165,13 +165,74 @@
       "name": "Accessories",
       "parent": "girls",
       "description": "Girls accessories at ShopGrade."
+    },
+    {
+      "slug": "electronics",
+      "name": "Electronics",
+      "parent": null,
+      "description": "Electronics at ShopGrade."
+    },
+    {
+      "slug": "electronics-laptops",
+      "name": "Laptops",
+      "parent": "electronics",
+      "description": "Laptops at ShopGrade."
+    },
+    {
+      "slug": "electronics-phones",
+      "name": "Phones",
+      "parent": "electronics",
+      "description": "Phones at ShopGrade."
+    },
+    {
+      "slug": "electronics-components",
+      "name": "Components",
+      "parent": "electronics",
+      "description": "Components at ShopGrade."
+    },
+    {
+      "slug": "electronics-audio-tablets",
+      "name": "Audio and Tablets",
+      "parent": "electronics",
+      "description": "Audio and Tablets at ShopGrade."
+    },
+    {
+      "slug": "furniture",
+      "name": "Furniture",
+      "parent": null,
+      "description": "Furniture at ShopGrade."
+    },
+    {
+      "slug": "furniture-furniture",
+      "name": "Furniture",
+      "parent": "furniture",
+      "description": "Furniture at ShopGrade."
+    },
+    {
+      "slug": "home",
+      "name": "Home",
+      "parent": null,
+      "description": "Home at ShopGrade."
+    },
+    {
+      "slug": "home-home-essentials",
+      "name": "Home Essentials",
+      "parent": "home",
+      "description": "Home Essentials at ShopGrade."
     }
   ],
   "branches": [
     "men",
     "women",
     "boys",
-    "girls"
+    "girls",
+    "electronics-computers",
+    "electronics-phones",
+    "electronics-components",
+    "electronics-audio",
+    "furniture-living",
+    "furniture-bedroom",
+    "home"
   ],
   "products": []
 }
