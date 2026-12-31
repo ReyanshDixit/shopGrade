@@ -23,6 +23,7 @@ export function CookieConsent() {
     } catch {
       // Storage may be blocked in private mode; the banner simply hides for this session.
     }
+    window.dispatchEvent(new Event("shopgrade:cookie-consent-changed"));
     setVisible(false);
   }
 

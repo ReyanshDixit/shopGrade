@@ -152,7 +152,7 @@ export default async function AdminOverviewPage() {
                       </p>
                     </td>
                     <td className="py-3">
-                      <p className="font-medium">{order.customerName}</p>
+                      <p className="font-medium">{order.customerName ?? "Guest customer"}</p>
                       <p className="text-xs text-muted">{order.customerEmail}</p>
                     </td>
                     <td className="py-3">

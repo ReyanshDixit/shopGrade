@@ -77,6 +77,22 @@ const envSchema = z.object({
   RATE_LIMIT_FAIL_CLOSED: optionalFlag,
   SEED_ADMIN_PASSWORD: optionalString,
   SEED_DEMO_PASSWORD: optionalString,
+  // Optional AI assistant (OpenAI-compatible or Ollama /v1 endpoint).
+  AI_BASE_URL: optionalUrl,
+  AI_API_KEY: optionalString,
+  AI_MODEL: optionalString,
+  AI_TIMEOUT_MS: intFromEnv(12_000, 1_000),
+  // Optional Supabase storage/CDN adapter. Local S3-compatible storage remains default.
+  SUPABASE_URL: optionalUrl,
+  SUPABASE_ANON_KEY: optionalString,
+  SUPABASE_SERVICE_ROLE_KEY: optionalString,
+  SUPABASE_STORAGE_BUCKET: optionalString,
+  SUPABASE_MEDIA_PUBLIC_BASE_URL: optionalUrl,
+  // Optional India payments (Razorpay). Stripe + Cash on Delivery work without these.
+  RAZORPAY_KEY_ID: optionalString,
+  RAZORPAY_KEY_SECRET: optionalString,
+  RAZORPAY_WEBHOOK_SECRET: optionalString,
+  PAYMENTS_COD_ENABLED: optionalFlag,
 });
 
 export type AppEnv = z.infer<typeof envSchema>;
@@ -154,4 +170,23 @@ export function isEmailConfigured(): boolean {
 
 export function isMetricsPublicInDev(): boolean {
   return getEnv().NODE_ENV !== "production" && !getEnv().METRICS_TOKEN;
+}
+
+export function isAiConfigured(): boolean {
+  const env = getEnv();
+  return Boolean(env.AI_MODEL && (env.AI_BASE_URL || env.AI_API_KEY));
+}
+
+export function isSupabaseConfigured(): boolean {
+  const env = getEnv();
+  return Boolean(
+    env.SUPABASE_URL &&
+      env.SUPABASE_SERVICE_ROLE_KEY &&
+      env.SUPABASE_STORAGE_BUCKET,
+  );
+}
+
+export function isRazorpayConfigured(): boolean {
+  const env = getEnv();
+  return Boolean(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET);
 }

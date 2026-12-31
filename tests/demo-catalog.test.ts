@@ -3,13 +3,17 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { buildCatalogRows } from "../scripts/lib/catalog-import";
 import {
+  APPAREL_SIZES,
   CATEGORY_PRICE_BANDS,
   demoImageId,
+  demoSizeVariantId,
   demoVariantId,
   fnv1a,
+  isApparelProduct,
   listingSourceLabel,
   mulberry32,
   simulateListing,
+  simulatedSizeStock,
   validateDemoCatalog,
   type DemoCatalogFile,
 } from "@/lib/catalog/demo-catalog";
@@ -62,7 +66,11 @@ describe("buildCatalogRows", () => {
     const categoryIds = new Map(dataset.categories.map((category, index) => [category.slug, `cat-${index}`]));
     const rows = buildCatalogRows(subset, categoryIds);
     expect(rows.products).toHaveLength(subset.products.length);
-    expect(rows.variants).toHaveLength(subset.products.length);
+    const expectedVariants = subset.products.reduce(
+      (sum, product) => sum + (isApparelProduct(product) ? APPAREL_SIZES.length : 1),
+      0,
+    );
+    expect(rows.variants).toHaveLength(expectedVariants);
     expect(rows.images).toHaveLength(subset.products.length);
     for (const product of rows.products) {
       expect(product.catalogSource).toBe("DEMO");
@@ -76,10 +84,27 @@ describe("buildCatalogRows", () => {
       expect(specs["Data source"]).toMatch(/dataset/i);
     }
     for (const variant of rows.variants) {
-      expect(variant.id).toMatch(/^sgc[0-9a-f]{12}v1$/);
+      expect(variant.id).toMatch(/^sgc[0-9a-f]{12}(v1|v-(s|m|l|xl))$/);
       expect(variant.stock).toBeGreaterThanOrEqual(0);
       expect(variant.isActive).toBe(true);
       expect(variant.sku).toMatch(/^SG-(ABO|DUM)-/);
+    }
+    const apparelRows = subset.products.filter((product) => isApparelProduct(product));
+    for (const product of apparelRows) {
+      const own = rows.variants.filter((variant) => variant.productId === product.id);
+      expect(own.map((variant) => variant.name)).toEqual([...APPAREL_SIZES]);
+      expect(own.map((variant) => variant.id)).toEqual(
+        APPAREL_SIZES.map((size) => demoSizeVariantId(product.id, size)),
+      );
+      for (const variant of own) {
+        expect(variant.attributes).toEqual({
+          Size: variant.name,
+          Fit: "Regular",
+        });
+      }
+      expect((rows.products.find((row) => row.id === product.id)!.specs as Record<string, string>).Sizes).toBe(
+        APPAREL_SIZES.join(", "),
+      );
     }
     for (const image of rows.images) {
       expect(image.id).toMatch(/^sgc[0-9a-f]{12}i1$/);
@@ -137,6 +162,41 @@ describe("simulateListing", () => {
     const a = mulberry32(42);
     const b = mulberry32(42);
     expect([a(), a(), a()]).toEqual([b(), b(), b()]);
+  });
+
+  it("simulates S/M/L/XL variants only for wearable fashion items", () => {
+    expect(
+      isApparelProduct({ name: "Gigabyte Aorus Men Tshirt", category: "fashion", sourceCategory: "mens-shirts" }),
+    ).toBe(true);
+    expect(
+      isApparelProduct({ name: "Man Short Sleeve Shirt", category: "fashion", sourceCategory: "tops" }),
+    ).toBe(true);
+    expect(
+      isApparelProduct({ name: "Running Shoes", category: "fashion", sourceCategory: "mens-shoes" }),
+    ).toBe(false);
+    expect(
+      isApparelProduct({ name: "Fashion Sneakers", category: "fashion", sourceCategory: "other" }),
+    ).toBe(false);
+    expect(
+      isApparelProduct({ name: "T-Shirt Framed Wall Art", category: "home-decor", sourceCategory: "tops" }),
+    ).toBe(false);
+    expect(
+      isApparelProduct({ name: "Plaid Shirt", category: "fashion", sourceCategory: "other" }),
+    ).toBe(true);
+
+    const fashion = dataset.products.filter((product) => isApparelProduct(product));
+    expect(fashion.length).toBeGreaterThanOrEqual(5);
+    for (const product of fashion) {
+      const first = simulatedSizeStock(product, "M", 20);
+      expect(first).toBe(simulatedSizeStock(product, "M", 20));
+      for (const size of APPAREL_SIZES) {
+        const stock = simulatedSizeStock(product, size, 20);
+        expect(stock).toBeGreaterThanOrEqual(4);
+        expect(stock).toBeLessThanOrEqual(24);
+      }
+      expect(simulatedSizeStock(product, "M", 0)).toBe(0);
+      expect(demoSizeVariantId(product.id, "XL")).toBe(`${product.id}v-xl`);
+    }
   });
 
   it("serializes the attribution and source counts in the committed file", () => {

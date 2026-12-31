@@ -53,12 +53,15 @@ Money is stored as PostgreSQL `Decimal(12, 2)` and converted at service boundari
 
 `src/lib/services/checkout-service.ts`:
 
-1. Claims an idempotency record keyed by `(userId, Idempotency-Key)` with a canonical request hash. A replay with the same hash returns the original response; the same key with a different payload returns `409`.
-2. Locks the user's active cart, recomputes totals from current prices, creates the order in `PAYMENT_PENDING`, reserves inventory and writes an order event inside one transaction.
-3. Creates a Stripe Checkout Session with `client_reference_id` and `metadata.orderId`.
-4. Stores the session ID/URL on the payment and completes the idempotency record. If Stripe fails, the order is cancelled and reservations are released so stock is never trapped.
+1. Claims an idempotency record keyed by user id (or guest cart identity) and `Idempotency-Key` with a canonical request hash. A replay with the same hash returns the original response; the same key with a different payload returns `409`.
+2. Locks the active cart (user cart or guest cart), recomputes totals from current prices, creates the order in `PAYMENT_PENDING`, reserves inventory and writes an order event inside one transaction. Guests get a one-time access token whose SHA-256 hash is stored on the order for confirmation-page access.
+3. Handles the selected `paymentMethod`:
+   - `card`: creates a Stripe Checkout Session with `client_reference_id` and `metadata.orderId`.
+   - `upi`: creates a Razorpay Payment Link (optional keys) with order notes. A failure cancels the order and releases reservations.
+   - `cod`: confirms the order immediately to `PROCESSING`, consumes reservations and writes `order.cod_confirmed` in the same transaction. Disabled when `PAYMENTS_COD_ENABLED=false`.
+4. Stores the provider reference/URL on the payment and completes the idempotency record. If a hosted payment session fails, the order is cancelled and reservations are released so stock is never trapped.
 
-`src/lib/services/webhook-service.ts` verifies raw-body signatures through the Stripe SDK, inserts each `event.id` into `WebhookEvent` under a unique constraint and processes only the first delivery. Handled events: `checkout.session.completed`, `payment_intent.succeeded`, `checkout.session.expired`, `payment_intent.payment_failed`, `charge.refunded`. Paid events for orders that were already cancelled trigger a compensating Stripe refund. Fulfilment transitions are validated by `src/lib/domain/orders.ts` (`PAID -> PROCESSING -> SHIPPED -> DELIVERED`, cancellations only from unpaid states, refunds from paid-like states).
+`src/lib/services/webhook-service.ts` verifies raw-body signatures through the Stripe SDK, inserts each `event.id` into `WebhookEvent` under a unique constraint and processes only the first delivery. Razorpay webhooks are verified with HMAC-SHA256 over the raw body (`src/lib/payments/razorpay.ts`) and use the same `WebhookEvent` deduplication table. Handled events: `checkout.session.completed`, `payment_intent.succeeded`, `checkout.session.expired`, `payment_intent.payment_failed`, `charge.refunded`. Paid events for orders that were already cancelled trigger a compensating Stripe refund. Fulfilment transitions are validated by `src/lib/domain/orders.ts` (`PAID -> PROCESSING -> SHIPPED -> DELIVERED`, cancellations only from unpaid states, refunds from paid-like states).
 
 ### Cart
 
@@ -70,6 +73,7 @@ Guests receive an httpOnly `sg_cart` cookie that references a cart row through a
 - Access token: JWT (`jose`), 15 minutes, `sg_access` cookie scoped to `/`.
 - Refresh token: 48-byte opaque random token, stored as SHA-256, `sg_refresh` cookie scoped to `/api/auth`, rotated on every refresh. Reuse of a rotated token revokes the whole token family.
 - Google OIDC: authorization code + PKCE, signed state cookie, account linking by verified email.
+- Account lifecycle: password reset and email verification use single-use, hashed `VerificationToken` rows (30-minute reset TTL, 24-hour verification TTL). Password reset/change revokes refresh-token families. Customers can manage saved addresses and delete their own account (password confirmation, or explicit `DELETE` confirmation for OAuth-only accounts).
 - RBAC: `CUSTOMER`, `SELLER`, `ADMIN`. Sellers can manage only products they own; admin-only endpoints cover orders, metrics and categories.
 
 ## Search
@@ -85,7 +89,25 @@ Meilisearch is the primary search backend (`src/lib/search/meili.ts`). Documents
 3. `POST /api/admin/products/:id/images/finalize` creates a `PROCESSING` `ProductImage` row and enqueues an `image-processing` job.
 4. The worker downloads the original, uses sharp to produce 320/640/1280 px AVIF and WebP derivatives, stores them, marks the image `READY` and invalidates product caches. Failed jobs mark the image `FAILED` and leave the original key for inspection.
 
-Public URLs come from `S3_PUBLIC_BASE_URL` or `CDN_URL_PREFIX`. The local LocalStack policy allows public reads on the whole bucket for convenience, which also exposes originals; restrict production bucket reads to processed-derivative prefixes or serve them through signed CDN URLs.
+Public URLs come from `CDN_URL_PREFIX`, then the optional Supabase storage public URL, then `S3_PUBLIC_BASE_URL`. The local LocalStack policy allows public reads on the whole bucket for convenience, which also exposes originals; restrict production bucket reads to processed-derivative prefixes or serve them through signed CDN URLs.
+
+### Optional Supabase storage adapter
+
+`src/lib/storage/supabase.ts` implements the same storage operations as the S3 module through Supabase's Storage REST API using `fetch` (no SDK): signed upload URL creation, service-role upload, download and delete, plus public object URLs. `src/lib/storage/s3.ts` dispatches to Supabase when `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and `SUPABASE_STORAGE_BUCKET` are all configured, and otherwise keeps the existing S3-compatible path. `CDN_URL_PREFIX` still overrides public URL generation. Supabase is storage-only: products, carts, orders and accounts remain in ShopGrade's PostgreSQL database via Prisma.
+
+## Shopping assistant and policy library
+
+`src/lib/ai/` implements a deterministic assistant:
+
+1. `query-parser.ts` classifies the message (`product_search`, `policy`, `order_status`, `order_history`, `cart_help`, `checkout_help`, `greeting`, `help`, `fallback`), extracts product type, category, size, budget, gender, brand and ranking intent (cheapest vs highest rated vs deals) in English and Hinglish, and parses follow-up refinements.
+2. `assistant-service.ts` resolves refinements against previous history, then dispatches to:
+   - `catalog-search.ts`: loads active catalog rows with variants from Prisma, filters exact product types, ranks by price/rating/relevance and relaxes constraints step by step (budget → gender → size → brand) when nothing matches. Products are capped per reply and include the selected variant, stock, reasons and provenance.
+   - `src/lib/policies/index.ts`: loads `content/policies/*.md`, scores sections with whole-word term counts and phrase expansions, and returns dense excerpts or duration-focused excerpts with deep links.
+   - `order-grounding.ts`: optional session-scoped Prisma order lookups; guests get a sign-in action instead of data.
+3. `llm.ts` optionally rewrites the deterministic reply text via an OpenAI-compatible/Ollama endpoint and validates that no unknown rupee amounts or order numbers appear. It never selects products, policies or orders, and is skipped for order intents.
+4. `src/app/api/assistant/route.ts` validates input, resolves session/cart summary from cookies, applies a 30/min/IP rate limit and returns a no-store JSON response.
+
+The UI (`src/components/store/assistant-chat.tsx`, `assistant-widget.tsx`) renders product, policy and order cards, action links and follow-up suggestions, persists the thread in `sessionStorage` per tab and adds to the bag through `POST /api/cart/items`. Policy rendering lives in `src/lib/policies/` and `src/app/(store)/policies/`.
 
 ## Queues and outbox
 

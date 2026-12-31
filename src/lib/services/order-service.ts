@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { Prisma, type OrderStatus } from "@prisma/client";
 import { db } from "@/lib/db";
+import { safeCompare, sha256Hex } from "@/lib/crypto";
 import { conflict, notFound } from "@/lib/errors";
 import {
   calculateTotals,
@@ -20,8 +21,18 @@ import {
 } from "@/lib/services/inventory-service";
 import { enqueueOutbox } from "@/lib/services/outbox";
 import { writeAuditLog } from "@/lib/services/audit-service";
-import type { AddressInput } from "@/lib/validation/schemas";
+import type { AddressInput, PaymentMethod } from "@/lib/validation/schemas";
 import type { AppRole } from "@/lib/auth/types";
+
+const PAYMENT_METHOD_PROVIDERS: Record<PaymentMethod, string> = {
+  card: "stripe",
+  upi: "razorpay",
+  cod: "cod",
+};
+
+export function paymentProviderForMethod(method: PaymentMethod): string {
+  return PAYMENT_METHOD_PROVIDERS[method];
+}
 
 export function minorToDecimal(minor: number): Prisma.Decimal {
   return new Prisma.Decimal(minor).div(100);
@@ -48,7 +59,8 @@ export interface NewOrderItem {
 }
 
 export interface CreatePendingOrderInput {
-  userId: string;
+  userId: string | null;
+  guestAccessTokenHash?: string | null;
   email: string;
   currency: string;
   items: NewOrderItem[];
@@ -56,6 +68,18 @@ export interface CreatePendingOrderInput {
   billingAddress?: AddressInput;
   notes?: string;
   expiresAt: Date;
+  paymentMethod?: PaymentMethod;
+  provider?: string;
+}
+
+function resolvePaymentProvider(input: {
+  provider?: string;
+  paymentMethod?: PaymentMethod;
+}): string {
+  const explicit = input.provider?.trim().toLowerCase();
+  if (explicit) return explicit;
+  if (input.paymentMethod) return paymentProviderForMethod(input.paymentMethod);
+  return "stripe";
 }
 
 export interface CreatedOrder {
@@ -78,11 +102,13 @@ export async function createPendingOrder(
   }));
   const totals = calculateTotals(pricingLines);
   const orderNumber = generateOrderNumber();
+  const provider = resolvePaymentProvider(input);
 
   const order = await tx.order.create({
     data: {
       orderNumber,
       userId: input.userId,
+      guestAccessTokenHash: input.guestAccessTokenHash ?? null,
       status: "PAYMENT_PENDING",
       currency: input.currency,
       subtotal: minorToDecimal(totals.subtotalMinor),
@@ -128,7 +154,7 @@ export async function createPendingOrder(
   await tx.payment.create({
     data: {
       orderId: order.id,
-      provider: "stripe",
+      provider,
       status: "PENDING",
       amount: minorToDecimal(totals.totalMinor),
       currency: input.currency,
@@ -153,6 +179,40 @@ export async function createPendingOrder(
   };
 }
 
+export interface ConfirmCodOrderInput {
+  orderId: string;
+  orderNumber: string;
+  userId: string | null;
+  email: string;
+}
+
+/**
+ * Confirms a Cash on Delivery order inside the placement transaction:
+ * inventory reservations are consumed immediately (there is no gateway
+ * payment to wait for) and the order moves to PROCESSING so it can never be
+ * released by the unpaid-order cancellation or reservation-expiry sweeper.
+ */
+export async function confirmCodOrder(
+  tx: Prisma.TransactionClient,
+  input: ConfirmCodOrderInput,
+): Promise<void> {
+  const claimed = await tx.order.updateMany({
+    where: { id: input.orderId, status: "PAYMENT_PENDING" },
+    data: { status: "PROCESSING" },
+  });
+  if (claimed.count !== 1) {
+    throw conflict("Order can no longer be confirmed for Cash on Delivery");
+  }
+  await consumeReservations(tx, input.orderId);
+  await tx.orderEvent.create({
+    data: {
+      orderId: input.orderId,
+      type: "order.cod_confirmed",
+      message: "Cash on Delivery order confirmed; inventory confirmed",
+    },
+  });
+}
+
 export type MarkPaidOutcome =
   | { applied: true; orderId: string; orderNumber: string }
   | {
@@ -166,6 +226,7 @@ export async function markOrderPaid(
   details: {
     amountMinor: number | null;
     currency: string | null;
+    provider?: string;
     providerSessionId?: string | null;
     providerPaymentIntentId?: string | null;
     rawPayload?: Prisma.InputJsonValue;
@@ -176,7 +237,7 @@ export async function markOrderPaid(
       {
         status: string;
         orderNumber: string;
-        userId: string;
+        userId: string | null;
         email: string;
         grandTotal: Prisma.Decimal;
         currency: string;
@@ -200,8 +261,14 @@ export async function markOrderPaid(
       return { applied: false, reason: "already_paid", orderId };
     }
 
+    const provider = details.provider?.trim().toLowerCase();
     const payment = await tx.payment.findFirst({
-      where: { orderId, provider: "stripe" },
+      where: provider
+        ? { orderId, provider }
+        : {
+            orderId,
+            status: { in: ["PENDING", "REQUIRES_ACTION", "PROCESSING"] },
+          },
       orderBy: { createdAt: "desc" },
       select: { id: true, amount: true, currency: true },
     });
@@ -256,12 +323,14 @@ export async function markOrderPaid(
         message: "Payment verified by webhook; inventory confirmed",
       },
     });
-    await enqueueOutbox(tx, "order.paid", {
-      orderId,
-      orderNumber: order.orderNumber,
-      userId: order.userId,
-      email: order.email,
-    });
+    if (order.userId) {
+      await enqueueOutbox(tx, "order.paid", {
+        orderId,
+        orderNumber: order.orderNumber,
+        userId: order.userId,
+        email: order.email,
+      });
+    }
 
     return { applied: true, orderId, orderNumber: order.orderNumber };
   });
@@ -272,7 +341,7 @@ export async function handleFullRefund(
   details: { providerPaymentIntentId?: string | null; rawPayload?: Prisma.InputJsonValue },
 ): Promise<{ applied: boolean }> {
   return db().$transaction(async (tx) => {
-    const rows = await tx.$queryRaw<{ status: string; userId: string }[]>`
+    const rows = await tx.$queryRaw<{ status: string; userId: string | null }[]>`
       SELECT "status"::text AS "status", "userId" FROM "Order" WHERE "id" = ${orderId} FOR UPDATE
     `;
     const order = rows[0];
@@ -318,10 +387,12 @@ export async function handleFullRefund(
         message: "Full refund confirmed; items restocked",
       },
     });
-    await enqueueOutbox(tx, "order.refunded", {
-      orderId,
-      userId: order.userId,
-    });
+    if (order.userId) {
+      await enqueueOutbox(tx, "order.refunded", {
+        orderId,
+        userId: order.userId,
+      });
+    }
     return { applied: true };
   });
 }
@@ -469,6 +540,101 @@ export async function getOrderForUser(userId: string, orderId: string) {
   };
 }
 
+export interface OrderConfirmationSummary {
+  id: string;
+  orderNumber: string;
+  status: string;
+  currency: string;
+  subtotalMinor: number;
+  discountMinor: number;
+  shippingMinor: number;
+  taxMinor: number;
+  totalMinor: number;
+  createdAt: string;
+  paidAt: string | null;
+  itemCount: number;
+  items: {
+    name: string;
+    variantName: string;
+    quantity: number;
+    unitPriceMinor: number;
+    totalMinor: number;
+  }[];
+  paymentMethod: string | null;
+  paymentStatus: string | null;
+}
+
+/**
+ * Returns a minimal, PII-free order summary for the confirmation page when
+ * either the guest access token matches the order hash or a signed-in user
+ * owns the order. Access mismatches resolve as not found.
+ */
+export async function getOrderConfirmation(input: {
+  orderId: string;
+  access?: string | null;
+  userId?: string | null;
+}): Promise<OrderConfirmationSummary> {
+  const order = await db().order.findUnique({
+    where: { id: input.orderId },
+    include: {
+      items: {
+        orderBy: { name: "asc" },
+        select: {
+          name: true,
+          variantName: true,
+          quantity: true,
+          unitPrice: true,
+          total: true,
+        },
+      },
+      payments: {
+        orderBy: { createdAt: "desc" },
+        take: 1,
+        select: { provider: true, status: true },
+      },
+    },
+  });
+  if (!order) throw notFound("Order not found");
+
+  const tokenHash = input.access ? sha256Hex(input.access) : null;
+  const guestMatches = Boolean(
+    tokenHash &&
+      order.guestAccessTokenHash &&
+      safeCompare(tokenHash, order.guestAccessTokenHash),
+  );
+  const userMatches = Boolean(
+    input.userId && order.userId && input.userId === order.userId,
+  );
+  if (!guestMatches && !userMatches) {
+    throw notFound("Order not found");
+  }
+
+  const payment = order.payments[0];
+  return {
+    id: order.id,
+    orderNumber: order.orderNumber,
+    status: order.status,
+    currency: order.currency,
+    subtotalMinor: decimalToMinor(order.subtotal),
+    discountMinor: decimalToMinor(order.discountTotal),
+    shippingMinor: decimalToMinor(order.shippingTotal),
+    taxMinor: decimalToMinor(order.taxTotal),
+    totalMinor: decimalToMinor(order.grandTotal),
+    createdAt: order.createdAt.toISOString(),
+    paidAt: order.paidAt?.toISOString() ?? null,
+    itemCount: order.items.reduce((sum, item) => sum + item.quantity, 0),
+    items: order.items.map((item) => ({
+      name: item.name,
+      variantName: item.variantName,
+      quantity: item.quantity,
+      unitPriceMinor: decimalToMinor(item.unitPrice),
+      totalMinor: decimalToMinor(item.total),
+    })),
+    paymentMethod: payment?.provider ?? null,
+    paymentStatus: payment?.status ?? null,
+  };
+}
+
 export async function listOrdersForAdmin(options: {
   page: number;
   limit: number;
@@ -498,7 +664,7 @@ export async function listOrdersForAdmin(options: {
       currency: order.currency,
       createdAt: order.createdAt.toISOString(),
       customerEmail: order.email,
-      customerName: order.user.name,
+      customerName: order.user?.name ?? "Guest",
       itemCount: order.items.reduce((sum, item) => sum + item.quantity, 0),
       paymentStatus: order.payments[0]?.status ?? "PENDING",
     })),

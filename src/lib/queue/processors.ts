@@ -35,7 +35,7 @@ export async function processEmailJob(
   if (!order) throw new Error(`Order ${orderId} not found for email job`);
   const message = renderOrderEmail(template, {
     orderNumber: order.orderNumber,
-    customerName: order.user.name,
+    customerName: order.user?.name ?? "Customer",
     email: to ?? order.email,
     totalMinor: decimalToMinor(order.grandTotal),
     currency: order.currency,

@@ -39,7 +39,7 @@ export interface StripeCheckoutLine {
 export interface StripeCheckoutInput {
   orderId: string;
   orderNumber: string;
-  userId: string;
+  userId?: string | null;
   email: string;
   currency: string;
   lines: StripeCheckoutLine[];
@@ -92,10 +92,10 @@ export async function createStripeCheckoutSession(
     });
   }
 
-  const metadata = {
+  const metadata: Record<string, string> = {
     orderId: input.orderId,
     orderNumber: input.orderNumber,
-    userId: input.userId,
+    ...(input.userId ? { userId: input.userId } : {}),
   };
 
   const session = await stripe.checkout.sessions.create(

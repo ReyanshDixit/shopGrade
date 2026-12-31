@@ -3,11 +3,22 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { ArrowLeft, LockKeyhole, RefreshCw } from "lucide-react";
+import {
+  ArrowLeft,
+  Banknote,
+  CreditCard,
+  LockKeyhole,
+  RefreshCw,
+  Smartphone,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button, buttonStyles } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/field";
 import { SafeImage } from "@/components/store/safe-image";
+import {
+  PaymentMethodSelector,
+  type PaymentMethodValue,
+} from "@/components/store/checkout-payment-methods";
 import { apiFetch } from "@/lib/api-client";
 import { formatMinor } from "@/lib/money";
 import type { CartDto } from "@/lib/services/cart-service";
@@ -18,6 +29,13 @@ interface CheckoutResponse {
   checkoutUrl: string;
   totalMinor: number;
   currency: string;
+  paymentMethod: PaymentMethodValue;
+  requiresPayment: boolean;
+  message?: string;
+}
+
+interface MeResponse {
+  user: { id: string; name: string; email: string; role: string };
 }
 
 function newIdempotencyKey(): string {
@@ -27,8 +45,21 @@ function newIdempotencyKey(): string {
   return `chk_${Date.now()}_${Math.random().toString(36).slice(2, 12)}`;
 }
 
-export function CheckoutView() {
+function paymentNote(method: PaymentMethodValue): string {
+  if (method === "cod") {
+    return "No payment is needed now. Pay in cash when your order arrives, and we will confirm and reserve your items immediately.";
+  }
+  if (method === "upi") {
+    return "After you continue, you will be redirected to a Razorpay payment link to pay via UPI. ShopGrade never sees your UPI credentials.";
+  }
+  return "After you continue, you will be redirected to Stripe's secure hosted checkout to complete payment (test mode on this demo deployment). ShopGrade never stores your card details.";
+}
+
+export function CheckoutView({
+  userEmail: initialUserEmail,
+}: { userEmail?: string | null } = {}) {
   const [idempotencyKey] = useState(newIdempotencyKey);
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodValue>("card");
   const [form, setForm] = useState({
     fullName: "",
     phone: "",
@@ -40,6 +71,23 @@ export function CheckoutView() {
     email: "",
     notes: "",
   });
+
+  const meQuery = useQuery({
+    queryKey: ["me"],
+    queryFn: async () => {
+      try {
+        return (await apiFetch<MeResponse>("/api/auth/me")).user;
+      } catch {
+        return null;
+      }
+    },
+    enabled: initialUserEmail === undefined,
+    staleTime: 60_000,
+    retry: false,
+  });
+  const userEmail =
+    initialUserEmail === undefined ? (meQuery.data?.email ?? null) : initialUserEmail;
+  const isGuest = !userEmail;
 
   const cartQuery = useQuery<CartDto>({
     queryKey: ["cart"],
@@ -64,6 +112,7 @@ export function CheckoutView() {
           },
           ...(form.email.trim() ? { email: form.email.trim() } : {}),
           ...(form.notes.trim() ? { notes: form.notes.trim() } : {}),
+          paymentMethod,
         },
       }),
     onSuccess: (data) => {
@@ -88,12 +137,32 @@ export function CheckoutView() {
   function submit(event: React.FormEvent) {
     event.preventDefault();
     if (mutation.isPending) return;
+    if (isGuest && !form.email.trim()) {
+      toast.error("Enter your email address to continue as a guest");
+      return;
+    }
     mutation.mutate();
   }
 
   const cart = cartQuery.data;
   const hasUnverifiedItems = cart?.items.some((item) => !item.purchasable) ?? false;
   const hasDemoItems = cart?.items.some((item) => item.catalogSource === "DEMO") ?? false;
+  const unavailableMessage =
+    mutation.error?.status === 503
+      ? mutation.error.message
+      : null;
+
+  const submitLabel = mutation.isPending
+    ? paymentMethod === "cod"
+      ? "Placing your order..."
+      : paymentMethod === "upi"
+        ? "Reserving stock & opening UPI..."
+        : "Reserving stock & redirecting..."
+    : paymentMethod === "cod"
+      ? "Place order (Cash on Delivery)"
+      : paymentMethod === "upi"
+        ? "Continue to UPI payment"
+        : "Continue to secure payment";
 
   if (cartQuery.isLoading) {
     return (
@@ -149,6 +218,18 @@ export function CheckoutView() {
             We use these details for this order only. All fields are required unless
             marked optional.
           </p>
+          {isGuest ? (
+            <p className="mt-4 rounded-xl bg-cream px-3.5 py-2.5 text-xs leading-5 text-muted">
+              Checking out as a guest.{" "}
+              <Link
+                href="/login?next=%2Fcheckout"
+                className="font-semibold text-moss hover:underline"
+              >
+                Sign in
+              </Link>{" "}
+              to use your saved details and track orders in your account.
+            </p>
+          ) : null}
           <div className="mt-6 grid gap-4 sm:grid-cols-2">
             <Input
               label="Full name"
@@ -215,10 +296,18 @@ export function CheckoutView() {
               onChange={update("postalCode")}
             />
             <Input
-              label="Email for receipt (optional)"
+              label={isGuest ? "Email (required)" : "Email for receipt (optional)"}
               type="email"
               autoComplete="email"
-              placeholder="Defaults to your account email"
+              required={isGuest}
+              placeholder={
+                isGuest ? "you@example.com" : "Defaults to your account email"
+              }
+              hint={
+                isGuest
+                  ? "Required. We use this for your order confirmation and receipt."
+                  : undefined
+              }
               value={form.email}
               onChange={update("email")}
             />
@@ -233,12 +322,25 @@ export function CheckoutView() {
               />
             </div>
           </div>
+        </section>
+
+        <section className="rounded-2xl border border-[#e6e1d6] bg-white p-5 sm:p-7">
+          <PaymentMethodSelector value={paymentMethod} onChange={setPaymentMethod} />
           <div className="mt-6 flex items-start gap-3 rounded-xl bg-cream p-4 text-xs leading-5 text-muted">
+            {paymentMethod === "cod" ? (
+              <Banknote className="mt-0.5 h-4 w-4 shrink-0 text-moss" aria-hidden="true" />
+            ) : paymentMethod === "upi" ? (
+              <Smartphone className="mt-0.5 h-4 w-4 shrink-0 text-moss" aria-hidden="true" />
+            ) : (
+              <CreditCard className="mt-0.5 h-4 w-4 shrink-0 text-moss" aria-hidden="true" />
+            )}
+            <p>{paymentNote(paymentMethod)}</p>
+          </div>
+          <div className="mt-4 flex items-start gap-3 rounded-xl bg-cream p-4 text-xs leading-5 text-muted">
             <LockKeyhole className="mt-0.5 h-4 w-4 shrink-0 text-moss" aria-hidden="true" />
             <p>
-              After you continue, you will be redirected to Stripe&apos;s secure hosted
-              checkout to complete payment (test mode on this demo deployment).
-              ShopGrade never stores your card details.
+              Card and UPI payments are processed by Stripe or Razorpay. Cash on Delivery
+              orders are confirmed immediately without an online payment.
             </p>
           </div>
         </section>
@@ -328,25 +430,34 @@ export function CheckoutView() {
             className="mt-4 rounded-xl bg-[#fbecef] p-3 text-xs font-medium text-berry"
             role="alert"
           >
-            {(mutation.error as Error).message || "Checkout could not be started."}
+            {unavailableMessage ??
+              ((mutation.error as Error).message || "Checkout could not be started.")}
           </p>
         ) : null}
         <Button
           type="submit"
           size="lg"
-          className="mt-5 w-full rounded-xl"
+          className="mt-5 w-full rounded-[28px]"
           disabled={mutation.isPending || !cart || cart.items.length === 0 || hasUnverifiedItems}
         >
-          {mutation.isPending ? "Reserving stock & redirecting..." : "Continue to secure payment"}
+          {submitLabel}
         </Button>
         <p className="mt-3 text-center text-xs leading-5 text-muted">
-          By continuing you agree to our{" "}
-          <Link href="/terms" className="font-semibold text-moss hover:underline">
+          By placing your order you agree to our{" "}
+          <Link href="/policies/terms" className="font-semibold text-moss hover:underline">
             terms
+          </Link>
+          ,{" "}
+          <Link href="/policies/refund" className="font-semibold text-moss hover:underline">
+            refund policy
+          </Link>
+          ,{" "}
+          <Link href="/policies/shipping" className="font-semibold text-moss hover:underline">
+            shipping policy
           </Link>{" "}
           and{" "}
-          <Link href="/privacy" className="font-semibold text-moss hover:underline">
-            privacy policy
+          <Link href="/policies/payments" className="font-semibold text-moss hover:underline">
+            payments policy
           </Link>
           .
         </p>

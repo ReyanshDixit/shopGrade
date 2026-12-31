@@ -21,7 +21,7 @@ const ERROR_MESSAGES: Record<string, string> = {
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string; error?: string }>;
+  searchParams: Promise<{ next?: string; error?: string; reset?: string }>;
 }) {
   const params = await searchParams;
   const next =
@@ -31,6 +31,10 @@ export default async function LoginPage({
   const user = await getSessionUser();
   if (user) redirect(next ?? (user.role === "ADMIN" ? "/admin" : "/account"));
   const error = params.error ? ERROR_MESSAGES[params.error] : undefined;
+  const notice =
+    params.reset === "1"
+      ? "Your password has been updated. Sign in with your new password."
+      : undefined;
 
   return (
     <div className="mx-auto flex max-w-md flex-col justify-center px-4 py-12 sm:px-6">
@@ -42,7 +46,7 @@ export default async function LoginPage({
           {error}
         </div>
       ) : null}
-      <LoginForm next={next} googleEnabled={isGoogleOAuthConfigured()} />
+      <LoginForm next={next} googleEnabled={isGoogleOAuthConfigured()} notice={notice} />
     </div>
   );
 }

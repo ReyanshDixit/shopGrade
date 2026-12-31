@@ -75,6 +75,10 @@ All variables are validated in `src/lib/env.ts`. Missing optional integrations d
 | `MEILISEARCH_URL`, `MEILISEARCH_API_KEY`, `MEILISEARCH_INDEX` | recommended | Without them search uses the PostgreSQL fallback |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | for payments | Missing keys make checkout return `503` |
 | `STRIPE_API_BASE` | never in prod | Local `stripe-mock` override |
+| `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | optional | Enable UPI checkout when key id + secret are set; webhook secret verifies `/api/payments/webhook/razorpay` |
+| `PAYMENTS_COD_ENABLED` | no | Default `true`; set `false` to hide Cash on Delivery |
+| `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL`, `AI_TIMEOUT_MS` | no | Optional assistant reply rewriting; blank keeps the deterministic assistant |
+| `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_STORAGE_BUCKET`, `SUPABASE_MEDIA_PUBLIC_BASE_URL` | no | Optional Supabase Storage adapter for media; overrides S3 when URL, service-role key and bucket are set |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` | for Google login | Without them the OAuth start route rejects the request |
 | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_PUBLIC_BASE_URL`, `S3_FORCE_PATH_STYLE`, `CDN_URL_PREFIX` | for media | Missing S3 config rejects image upload presign |
 | `RESEND_API_KEY`, `EMAIL_FROM` | no | Without a key email jobs complete as skipped |
@@ -93,7 +97,7 @@ All variables are validated in `src/lib/env.ts`. Missing optional integrations d
 4. Build and push images: `docker build --target web -t registry/shopgrade-web:<tag> .` and `docker build --target worker -t registry/shopgrade-worker:<tag> .`.
 5. Run `prisma migrate deploy` as a release step before rolling web and worker.
 6. Run at least two web replicas and one or more worker replicas. All replicas share the same Redis, Postgres and Meilisearch.
-7. Configure Stripe webhook endpoint `https://<domain>/api/payments/webhook/stripe` for `checkout.session.completed`, `payment_intent.succeeded`, `checkout.session.expired`, `payment_intent.payment_failed`, `charge.refunded`. Copy the signing secret to `STRIPE_WEBHOOK_SECRET`.
+7. Configure Stripe webhook endpoint `https://<domain>/api/payments/webhook/stripe` for `checkout.session.completed`, `payment_intent.succeeded`, `checkout.session.expired`, `payment_intent.payment_failed`, `charge.refunded`. Copy the signing secret to `STRIPE_WEBHOOK_SECRET`. If UPI is enabled, configure the Razorpay webhook `https://<domain>/api/payments/webhook/razorpay` for `payment.captured` and `payment.failed` and set `RAZORPAY_WEBHOOK_SECRET`. Review whether `PAYMENTS_COD_ENABLED` should stay on for the launch.
 8. Set `APP_URL` to the public HTTPS origin, `S3_PUBLIC_BASE_URL` or `CDN_URL_PREFIX` to the CDN origin.
 9. Configure `METRICS_TOKEN` and scrape `/api/metrics` from Prometheus. Send OTLP traces to your collector and set `SENTRY_DSN`.
 10. Run `pnpm search:reindex` once after the first deploy or after Meilisearch data loss.
@@ -195,3 +199,22 @@ Payment/order/reservation state changes are transactional, so a crash either com
 - `integration`: starts Postgres, Redis, Meilisearch and LocalStack via Compose, waits for health, runs migrations and a 400-product seed, builds and starts web + worker, runs `pnpm smoke`, always tears down volumes and dumps logs on failure.
 
 The integration job does not run `pnpm e2e` because it requires stripe-mock; run it locally against a disposable database.
+
+## 9. Optional integrations
+
+### Shopping assistant and policies
+
+- Policy documents live in `content/policies/*.md`; editing them requires a rebuild/redeploy because they are bundled with the app. `/policies`, `/policies/<slug>`, `/sitemap.xml` and `/robots.txt` are generated from the app.
+- The assistant works with no AI configuration. To enable optional reply rewriting, set `AI_BASE_URL`, `AI_MODEL` and (if required) `AI_API_KEY`, then restart web. Check logs for `AI provider request failed; using deterministic reply` or `AI reply failed grounding validation; using deterministic reply`; both mean the deterministic reply was served.
+- Order questions are answered only from the signed-in session. Guests get a sign-in action by design.
+
+### Supabase storage
+
+- To switch media storage from S3/LocalStack to Supabase, create a bucket (public read recommended for derivative URLs) and set `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_STORAGE_BUCKET` and optionally `SUPABASE_MEDIA_PUBLIC_BASE_URL`. Restart web and worker.
+- New uploads go through Supabase signed upload URLs. Existing `ProductImage` rows keep their stored `url`/`cdnKey`; re-run `pnpm catalog:import` or re-upload if you need existing images on the new bucket.
+- Remove `SUPABASE_URL` (or the service-role key) to fall back to S3-compatible storage without code changes.
+
+### UPI and Cash on Delivery
+
+- UPI requires Razorpay key id/secret; missing keys return `503` only for `paymentMethod: "upi"` and the checkout UI hides UPI.
+- COD orders confirm immediately as `PROCESSING` with payment status `PENDING`. Collection/remittance reconciliation is manual; see the known gaps in the README.

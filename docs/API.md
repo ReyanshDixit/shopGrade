@@ -60,6 +60,14 @@ Returns `{ product: ProductDetail }` for `ACTIVE` products; `404` for drafts/arc
 
 ### `GET /api/search/products?q=`
 
+Typeahead product suggestions; returns `{ products }` limited to compact card fields. Rate limit 90/min/IP.
+
+### `POST /api/assistant`
+
+Body: `{ "message": "Show me a T-shirt in size M under ₹8,000", "conversationId": "optional", "history": [{ "role": "user" | "assistant", "content": "..." }] }`. `message` is 1–1000 characters; `history` is optional and capped at 12 entries. Session and cart are resolved server-side from cookies; no order or user identifiers are accepted from the client.
+
+Returns `{ reply, intent, grounded, aiGenerated, products, policies, orders, actions, suggestions, filters, conversationId, relaxed? }` with `Cache-Control: no-store`. Intents: `product_search | policy | order_status | order_history | cart_help | checkout_help | greeting | help | fallback`. Order intents require a signed-in session; guests receive a sign-in action instead of order data. Rate limit 30/min/IP. See [ASSISTANT.md](ASSISTANT.md) for grounding and optional LLM rules.
+
 Typeahead; returns `{ results: [{ id, slug, name, brand, priceMinor, currency, catalogSource, image }] }` up to 5 items. Rate limit 90/min/IP.
 
 ## Cart
@@ -114,11 +122,11 @@ Redirects to Google with PKCE (`S256`) and a signed state cookie. Returns `503` 
 
 Validates state and code, links or creates a `CUSTOMER` account, sets session cookies and redirects to the `next` path. Failures redirect to `/login` with an error code or return `400` for invalid state.
 
-## Checkout and orders (authenticated)
+## Checkout and orders (session optional)
 
 ### `POST /api/checkout`
 
-Headers: `Idempotency-Key: <1..128 chars>` (required).
+Headers: `Idempotency-Key: <8..128 chars>` (required).
 
 Body:
 
@@ -136,19 +144,54 @@ Body:
   },
   "billingAddress": { "...": "optional, same shape" },
   "email": "optional@example.com",
-  "notes": "optional max 500"
+  "notes": "optional max 500",
+  "paymentMethod": "card | upi | cod"
 }
 ```
 
+`paymentMethod` defaults to `card`. Signed-in customers can check out with a user cart; guests check out with their `sg_cart` guest cart and must supply a shipping address (and email if not derivable).
+
 Responses:
 
-- `201 { orderId, orderNumber, checkoutUrl, totalMinor, currency }` — order created in `PAYMENT_PENDING`, stock reserved, Stripe Checkout Session created. Replaying with the same key and same payload returns the same `201` body without creating a new order; same key with a different payload returns `409`.
-- `400` empty cart or missing key; `409` insufficient stock (nothing is reserved); `503` Stripe not configured.
-- Rate limit 10/min/user. Cart must be non-empty; the cart is marked converted inside the checkout transaction.
+- `201 { orderId, orderNumber, checkoutUrl, totalMinor, currency, paymentMethod, requiresPayment, guestAccessToken?, message? }`.
+  - `card`: order is `PAYMENT_PENDING`, stock reserved, and `checkoutUrl` is the Stripe Checkout Session URL.
+  - `upi`: order is `PAYMENT_PENDING`, stock reserved, and `checkoutUrl` is the Razorpay Payment Link URL.
+  - `cod`: order is confirmed as `PROCESSING`, stock reservations are consumed, `requiresPayment` is `false`, and `checkoutUrl` is the confirmation/account path.
+  - Guests receive a one-time `guestAccessToken` (only its hash is stored) used by the confirmation endpoint; signed-in responses use `/account?order=<id>`.
+- Replaying with the same key and same payload returns the same `201` body without creating a new order; same key with a different payload returns `409`.
+- `400` empty cart or missing key; `409` insufficient stock (nothing is reserved); `503` Stripe/Razorpay not configured for the chosen method or COD disabled.
+- Rate limit 10/min per user id (guests keyed by cart token or IP). Cart must be non-empty; the cart is marked converted inside the checkout transaction.
+
+### `GET /api/orders/confirmation?orderId=&access=`
+
+Returns `{ order }` for the confirmation page. Access is granted by either the matching signed-in owner session or the guest `access` token issued once at checkout. Missing/incorrect tokens return `404` without leaking order existence. Rate limit 60/min/IP.
 
 ### `GET /api/orders`
 
 Returns `{ orders: [...] }` for the current user, newest first, including items and totals. Order statuses: `PENDING`, `PAYMENT_PENDING`, `PAID`, `PROCESSING`, `SHIPPED`, `DELIVERED`, `CANCELLED`, `REFUNDED`. Rate limit 60/min/IP. There is no separate customer order-detail API route; the account page uses this list.
+
+## Account lifecycle
+
+All endpoints are JSON and same-origin protected; mutations require an authenticated session where noted.
+
+| Endpoint | Auth | Purpose |
+| --- | --- | --- |
+| `POST /api/auth/password/forgot` | public | Body `{ email }`; always returns `{ ok: true, message }` to avoid account enumeration. Creates a single-use token valid 30 minutes (stored hashed) and emails a reset link when email is configured. Rate limit 5/15 min/IP. |
+| `POST /api/auth/password/reset` | public | Body `{ token, password }`; password policy 10+ chars with upper/lower/digit. Consumes the token once, updates the hash, revokes all refresh-token families and clears auth cookies. Rate limit 10/15 min/IP. |
+| `POST /api/auth/password/change` | session | Body `{ currentPassword, newPassword }`; verifies the current password, revokes other sessions and issues a fresh session. Rate limit 5/15 min. |
+| `POST /api/auth/verify-email` | public | Body `{ token }`; consumes a single-use token valid 24 hours and marks `emailVerifiedAt`. Rate limit 20/15 min/IP. |
+| `POST /api/auth/verify-email/resend` | session | Re-sends a verification email for the signed-in address; max 3 emails per user per 15 minutes. |
+| `GET /api/account` | session | Returns profile (`name`, `email`, `role`, verification state, created date) with no-store caching. |
+| `PATCH /api/account` | session | Update `name` (and profile fields). Rate limit 30/min. |
+| `DELETE /api/account` | session | Delete a customer account. Body `{ password }` for password accounts, or `{ confirm: "DELETE" }` for OAuth-only accounts. Seller/admin accounts are refused. Clears auth cookies. Rate limit 10/15 min. |
+| `GET/POST /api/account/addresses` | session | List or create saved addresses (default address handling). |
+| `PATCH/DELETE /api/account/addresses/:id` | session | Update or delete an address owned by the session user; other users' ids return `404`. |
+
+## Payment methods and environment
+
+- Card (`card`) requires `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` unless using the local Stripe mock. Hosted Checkout keeps card data out of ShopGrade.
+- UPI (`upi`) requires `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET`; webhooks require `RAZORPAY_WEBHOOK_SECRET`. Missing keys return `503` for UPI only.
+- Cash on Delivery (`cod`) works with no provider keys and is controlled by `PAYMENTS_COD_ENABLED` (default `true`).
 
 ## Admin endpoints
 
@@ -195,7 +238,7 @@ Accepts any subset of create fields; `compareAtPrice` may be `null` to clear. Re
 
 ### `POST /api/admin/products/:id/images/presign` (`ADMIN`, `SELLER`)
 
-Body: `{ "contentType": "image/png", "size": 12345 }` (JPEG/PNG/WebP/AVIF; size <= 8 MB). Returns `{ uploadUrl, key, headers }` (and expiry metadata). PUT the file bytes directly to `uploadUrl` with `headers`. Rate limit 30/min/IP.
+Body: `{ "contentType": "image/png", "size": 12345 }` (JPEG/PNG/WebP/AVIF; size <= 8 MB). Returns `{ uploadUrl, key, expiresInSeconds, headers }`. PUT the file bytes directly to `uploadUrl` with `headers`. Uses presigned S3 by default, or a short-lived Supabase Storage signed upload URL when the Supabase adapter is configured. Rate limit 30/min/IP.
 
 ### `POST /api/admin/products/:id/images/finalize` (`ADMIN`, `SELLER`)
 
@@ -214,6 +257,10 @@ Body: `{ "status": "PROCESSING" | "SHIPPED" | "DELIVERED" }`. Only valid forward
 Returns `{ categories: [{ id, name, slug, productCount? }] }` for product forms.
 
 ## Payments
+
+### `POST /api/payments/webhook/razorpay`
+
+Razorpay-signed webhook endpoint. Requires raw JSON body (max 2 MB) and `X-Razorpay-Signature`; `X-Razorpay-Event-Id` is used for deduplication. Invalid or missing signatures return `400`; `RAZORPAY_WEBHOOK_SECRET` must be configured. Supported events: `payment.captured` (marks the matching order/payment paid and consumes reservations) and `payment.failed` (records the failed attempt; order stays payable). Responses mirror Stripe: `200 { received: true, duplicate, result }`, with `500` on processing failures so Razorpay retries. Not rate-limited; protect at the edge if needed.
 
 ### `POST /api/payments/webhook/stripe`
 
@@ -238,7 +285,14 @@ Prometheus text exposition. Requires `Authorization: Bearer <METRICS_TOKEN>` whe
 | --- | --- |
 | `POST /api/auth/login`, `/register` | 10/min/IP |
 | `/api/auth/refresh`, `/logout` | 60/min/IP |
-| `POST /api/checkout` | 10/min/user |
+| `POST /api/auth/password/forgot`, `/change` | 5/15 min/IP or user |
+| `POST /api/auth/password/reset` | 10/15 min/IP |
+| `POST /api/auth/verify-email` / resend | 20/15 min/IP / 3 emails per 15 min per user |
+| `POST /api/checkout` | 10/min/user or guest identity |
+| `POST /api/assistant` | 30/min/IP |
+| `GET /api/orders/confirmation` | 60/min/IP |
+| Account updates / deletion | 30/min / 10 per 15 min |
+| Account addresses | 120 read, 30 create, 60 update/delete per min |
 | `GET /api/products` | 120/min/IP |
 | `GET /api/search/products` | 90/min/IP |
 | Cart add | 90/min/IP |

@@ -1,27 +1,38 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { CheckoutView } from "@/components/store/checkout-view";
-import { requirePageUser } from "@/lib/auth/session";
+import { getSessionUser } from "@/lib/auth/session";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Checkout",
-  description: "Enter delivery details and continue to secure payment.",
+  description: "Enter delivery details and choose card, UPI or Cash on Delivery.",
 };
 
 export default async function CheckoutPage() {
-  const user = await requirePageUser("/checkout");
+  const user = await getSessionUser();
   return (
     <div className="mx-auto max-w-7xl px-4 pt-6 sm:px-6 lg:px-8">
       <h1 className="font-display text-3xl font-extrabold tracking-[-0.04em] sm:text-4xl">
         Checkout
       </h1>
-      <p className="mt-2 text-sm text-muted">
-        Signed in as <span className="font-semibold text-ink">{user.email}</span>. Delivery details
-        below apply to this order.
-      </p>
+      {user ? (
+        <p className="mt-2 text-sm text-muted">
+          Signed in as <span className="font-semibold text-ink">{user.email}</span>. Delivery
+          details below apply to this order.
+        </p>
+      ) : (
+        <p className="mt-2 text-sm text-muted">
+          Checking out as a guest. Already have an account?{" "}
+          <Link href="/login?next=%2Fcheckout" className="font-semibold text-moss hover:underline">
+            Sign in
+          </Link>{" "}
+          for faster checkout and order tracking.
+        </p>
+      )}
       <div className="mt-6">
-        <CheckoutView />
+        <CheckoutView userEmail={user?.email ?? null} />
       </div>
     </div>
   );

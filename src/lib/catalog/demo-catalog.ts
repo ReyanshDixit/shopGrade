@@ -94,8 +94,48 @@ export function mulberry32(seed: number): () => number {
   };
 }
 
+export const APPAREL_SIZES = ["S", "M", "L", "XL"] as const;
+export type ApparelSize = (typeof APPAREL_SIZES)[number];
+
 export function demoVariantId(productId: string): string {
   return `${productId}v1`;
+}
+
+/** Deterministic variant id for a simulated apparel size (for example `sgc...v-m`). */
+export function demoSizeVariantId(productId: string, size: ApparelSize | string): string {
+  return `${productId}v-${size.toLowerCase()}`;
+}
+
+const APPAREL_SOURCE_CATEGORIES = new Set(["mens-shirts", "womens-dresses", "tops"]);
+const APPAREL_NAME_PATTERN = /\b(t-?shirts?|polo\s+shirts?|shirts?|tee|hoodies?|sweatshirts?|jeans?|trousers?|shorts|jackets?|sweaters?|cardigans?|dresses)\b/i;
+const NON_APPAREL_NAME_PATTERN = /\b(shoes?|sandals?|heels?|pumps?|sneakers?|trainers?|loafers?|boots?|bags?|wallets?|watches?|glasses|sunglasses|jewel(?:le)?ry|earrings?|necklaces?|pendants?|rings?|wall\s+art|skirt\s+length|bed\s+skirt)\b/i;
+
+/**
+ * Apparel products get simulated size variants so shoppers can pick S/M/L/XL.
+ * Only dataset products that are clearly wearable tops/dresses are matched;
+ * shoes, bags, jewellery and home items are deliberately excluded.
+ */
+export function isApparelProduct(
+  product: Pick<DemoCatalogProduct, "name" | "category" | "sourceCategory">,
+): boolean {
+  if (product.category !== "fashion") return false;
+  if (APPAREL_SOURCE_CATEGORIES.has(product.sourceCategory)) return true;
+  if (NON_APPAREL_NAME_PATTERN.test(product.name)) return false;
+  return APPAREL_NAME_PATTERN.test(product.name);
+}
+
+/**
+ * Deterministic per-size stock for simulated apparel variants. Stock is always
+ * a plausible positive number when the parent listing is in stock.
+ */
+export function simulatedSizeStock(
+  product: Pick<DemoCatalogProduct, "source" | "sourceId">,
+  size: ApparelSize,
+  parentStock: number,
+): number {
+  if (parentStock <= 0) return 0;
+  const cap = Math.max(4, Math.min(24, parentStock));
+  return 4 + (fnv1a(`${product.source}:${product.sourceId}:size:${size}`) % cap);
 }
 
 export function demoImageId(productId: string): string {

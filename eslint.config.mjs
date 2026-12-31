@@ -14,6 +14,7 @@ const config = [
       "coverage/**",
       "next-env.d.ts",
       "src/generated/**",
+      "platform/**",
     ],
   },
   ...compat.extends("next/core-web-vitals", "next/typescript"),

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import * as Dialog from "@radix-ui/react-dialog";
-import { LogIn, Menu, ShieldCheck, ShoppingBag, UserRound, X } from "lucide-react";
+import { LogIn, Menu, ShieldCheck, ShoppingBag, Sparkles, UserRound, X } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
 import type { CartDto } from "@/lib/services/cart-service";
 import type { AppRole } from "@/lib/auth/types";
@@ -97,6 +97,14 @@ export function Header() {
           <SearchBar className="ml-auto hidden w-full max-w-md min-w-0 flex-1 md:block" />
 
           <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+            <Link
+              href="/assistant"
+              aria-label="Shopping assistant"
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl px-2.5 text-sm font-medium text-ink/75 transition-colors hover:bg-cream hover:text-ink sm:px-3"
+            >
+              <Sparkles className="h-4 w-4 text-moss" aria-hidden="true" />
+              <span className="hidden lg:inline">Assistant</span>
+            </Link>
             {canManage ? (
               <Link
                 href="/admin"
@@ -180,6 +188,21 @@ export function Header() {
                         {link.label}
                       </Link>
                     ))}
+                    <Link
+                      href="/assistant"
+                      onClick={() => setMobileOpen(false)}
+                      className="flex items-center gap-2 rounded-xl px-4 py-3 text-base font-semibold text-moss transition-colors hover:bg-cream"
+                    >
+                      <Sparkles className="h-4 w-4" aria-hidden="true" />
+                      Shopping assistant
+                    </Link>
+                    <Link
+                      href="/policies"
+                      onClick={() => setMobileOpen(false)}
+                      className="rounded-xl px-4 py-3 text-base font-semibold text-ink transition-colors hover:bg-cream"
+                    >
+                      Policies & help
+                    </Link>
                   </nav>
                   <div className="mt-auto flex flex-col gap-3">
                     {user ? (

@@ -10,10 +10,17 @@ const shopLinks = [
 ];
 
 const helpLinks = [
+  { href: "/assistant", label: "Shopping assistant" },
   { href: "/account", label: "Your orders" },
   { href: "/cart", label: "Your bag" },
-  { href: "/privacy", label: "Privacy policy" },
-  { href: "/terms", label: "Terms of service" },
+  { href: "/policies", label: "All policies" },
+  { href: "/policies/refund", label: "Refund policy" },
+  { href: "/policies/returns", label: "Returns & exchanges" },
+  { href: "/policies/shipping", label: "Shipping & delivery" },
+  { href: "/policies/payments", label: "Payments & COD" },
+  { href: "/policies/faq", label: "FAQ" },
+  { href: "/policies/privacy", label: "Privacy policy" },
+  { href: "/policies/terms", label: "Terms of service" },
 ];
 
 export function Footer() {
@@ -93,14 +100,20 @@ export function Footer() {
             >
               DummyJSON
             </a>{" "}
-            (MIT). Payments run through Stripe test mode when configured.
+            (MIT). Payments run through Stripe or Razorpay test mode when
+            configured, plus Cash on Delivery.
           </p>
         </div>
       </div>
       <div className="border-t border-[#e6e1d6]">
         <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-5 text-xs text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
           <p>© {new Date().getFullYear()} ShopGrade. All rights reserved.</p>
-          <p>Demo storefront · simulated prices and stock · not live supplier data</p>
+          <p>
+            Demo storefront · simulated prices and stock ·{" "}
+            <Link href="/policies" className="underline-offset-2 hover:text-ink hover:underline">
+              Policies & help
+            </Link>
+          </p>
         </div>
       </div>
     </footer>

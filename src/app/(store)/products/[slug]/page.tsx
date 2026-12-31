@@ -14,6 +14,8 @@ import {
   type ProductDetailDto,
 } from "@/lib/services/product-service";
 import { logger } from "@/lib/logger";
+import { JsonLd } from "@/components/seo/json-ld";
+import { absoluteUrl } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
@@ -45,13 +47,30 @@ export async function generateMetadata({
   const { slug } = await params;
   const product = await loadProduct(slug);
   if (!product) return { title: "Product not found" };
+  const description = (product.description || `${product.name} by ${product.brand} at ShopGrade.`).slice(0, 158);
   return {
     title: product.name,
-    description: product.description.slice(0, 158),
+    description,
+    keywords: [
+      product.name,
+      product.brand,
+      product.category.name,
+      `${product.brand} ${product.name}`,
+      ...Object.values(product.specs).slice(0, 4),
+    ],
+    alternates: { canonical: `/products/${product.slug}` },
     openGraph: {
-      title: product.name,
-      description: product.description.slice(0, 158),
+      title: `${product.name} · ShopGrade`,
+      description,
+      type: "website",
+      url: `/products/${product.slug}`,
       images: product.image ? [{ url: product.image, alt: product.imageAlt }] : undefined,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${product.name} · ShopGrade`,
+      description,
+      images: product.image ? [product.image] : undefined,
     },
   };
 }
@@ -66,9 +85,47 @@ export default async function ProductDetailPage({
   if (!product) notFound();
   const related = await loadRelated(product);
   const specEntries = Object.entries(product.specs);
+  const productLd = {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: product.name,
+    description: product.description.slice(0, 400),
+    image: product.images.map((image) => image.url).slice(0, 4),
+    brand: { "@type": "Brand", name: product.brand },
+    sku: product.variants[0]?.sku ?? product.id,
+    category: product.category.name,
+    url: absoluteUrl(`/products/${product.slug}`),
+    ...(product.reviewCount > 0
+      ? {
+          aggregateRating: {
+            "@type": "AggregateRating",
+            ratingValue: product.rating,
+            reviewCount: product.reviewCount,
+            bestRating: 5,
+            worstRating: 1,
+          },
+        }
+      : {}),
+    ...(product.purchasable
+      ? {
+          offers: {
+            "@type": "Offer",
+            url: absoluteUrl(`/products/${product.slug}`),
+            priceCurrency: product.currency,
+            price: (product.priceMinor / 100).toFixed(2),
+            availability: product.inStock
+              ? "https://schema.org/InStock"
+              : "https://schema.org/OutOfStock",
+            itemCondition: "https://schema.org/NewCondition",
+            seller: { "@type": "Organization", name: "ShopGrade" },
+          },
+        }
+      : {}),
+  };
 
   return (
     <div className="mx-auto max-w-7xl px-4 pt-6 sm:px-6 lg:px-8">
+      <JsonLd data={productLd} />
       <nav
         aria-label="Breadcrumb"
         className="flex flex-wrap items-center gap-1 text-xs font-medium text-muted"

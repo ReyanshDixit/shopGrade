@@ -1,21 +1,31 @@
-import { randomUUID } from "node:crypto";
 import {
   GetObjectCommand,
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import { getEnv, isS3Configured } from "@/lib/env";
-import { ApiError, serviceUnavailable } from "@/lib/errors";
+import { getEnv, isS3Configured, isSupabaseConfigured } from "@/lib/env";
+import { serviceUnavailable } from "@/lib/errors";
+import {
+  ALLOWED_IMAGE_TYPES,
+  buildProductImageKey,
+  type AllowedImageType,
+  type PresignedUpload,
+} from "@/lib/storage/common";
+import {
+  downloadSupabaseObject,
+  presignSupabaseImageUpload,
+  supabasePublicObjectUrl,
+  supabaseStorageConfig,
+  uploadSupabaseObject,
+} from "@/lib/storage/supabase";
 
-export const ALLOWED_IMAGE_TYPES = {
-  "image/jpeg": "jpg",
-  "image/png": "png",
-  "image/webp": "webp",
-  "image/avif": "avif",
-} as const;
-
-export type AllowedImageType = keyof typeof ALLOWED_IMAGE_TYPES;
+export {
+  ALLOWED_IMAGE_TYPES,
+  buildProductImageKey,
+  type AllowedImageType,
+  type PresignedUpload,
+};
 
 let s3Client: S3Client | null = null;
 
@@ -38,28 +48,21 @@ export function getS3Client(): S3Client {
   return s3Client;
 }
 
+/**
+ * Public URL for a stored media object. Uses an explicit CDN prefix when set,
+ * then the optional Supabase adapter, then the S3-compatible public base URL.
+ */
 export function publicObjectUrl(key: string): string {
   const env = getEnv();
-  const prefix = (env.CDN_URL_PREFIX ?? env.S3_PUBLIC_BASE_URL ?? "").replace(/\/$/, "");
+  if (env.CDN_URL_PREFIX) {
+    return `${env.CDN_URL_PREFIX.replace(/\/$/, "")}/${key}`;
+  }
+  if (isSupabaseConfigured()) {
+    const config = supabaseStorageConfig();
+    if (config) return supabasePublicObjectUrl(config, key);
+  }
+  const prefix = (env.S3_PUBLIC_BASE_URL ?? "").replace(/\/$/, "");
   return `${prefix}/${key}`;
-}
-
-export function buildProductImageKey(productId: string, contentType: string): string {
-  if (!/^[a-zA-Z0-9_-]{1,64}$/.test(productId)) {
-    throw new ApiError(400, "BAD_REQUEST", "Invalid product id");
-  }
-  const extension = ALLOWED_IMAGE_TYPES[contentType as AllowedImageType];
-  if (!extension) {
-    throw new ApiError(415, "UNSUPPORTED_MEDIA_TYPE", "Unsupported image type");
-  }
-  return `products/${productId}/${randomUUID()}.${extension}`;
-}
-
-export interface PresignedUpload {
-  uploadUrl: string;
-  key: string;
-  expiresInSeconds: number;
-  headers: Record<string, string>;
 }
 
 export async function presignProductImageUpload(input: {
@@ -67,6 +70,9 @@ export async function presignProductImageUpload(input: {
   contentType: AllowedImageType;
   size: number;
 }): Promise<PresignedUpload> {
+  if (isSupabaseConfigured()) {
+    return presignSupabaseImageUpload(input);
+  }
   const env = getEnv();
   const key = buildProductImageKey(input.productId, input.contentType);
   const command = new PutObjectCommand({
@@ -91,6 +97,9 @@ export async function presignProductImageUpload(input: {
 export async function getObjectBuffer(
   key: string,
 ): Promise<{ buffer: Buffer; contentType: string | undefined }> {
+  if (isSupabaseConfigured()) {
+    return downloadSupabaseObject(key);
+  }
   const env = getEnv();
   const response = await getS3Client().send(
     new GetObjectCommand({ Bucket: env.S3_BUCKET, Key: key }),
@@ -109,6 +118,10 @@ export async function putObject(input: {
   contentType: string;
   cacheControl?: string;
 }): Promise<void> {
+  if (isSupabaseConfigured()) {
+    await uploadSupabaseObject(input);
+    return;
+  }
   const env = getEnv();
   await getS3Client().send(
     new PutObjectCommand({

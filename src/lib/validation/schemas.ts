@@ -51,11 +51,18 @@ export const addressSchema = z.object({
   country: z.string().trim().length(2).default("IN"),
 });
 
+export const paymentMethodValues = ["card", "upi", "cod"] as const;
+
+export const paymentMethodSchema = z.enum(paymentMethodValues);
+
+export type PaymentMethod = z.infer<typeof paymentMethodSchema>;
+
 export const checkoutSchema = z.object({
   shippingAddress: addressSchema,
   billingAddress: addressSchema.optional(),
   email: emailSchema.optional(),
   notes: z.string().trim().max(500).optional().or(z.literal("")),
+  paymentMethod: paymentMethodSchema.default("card"),
 });
 
 export const cartItemAddSchema = z.object({

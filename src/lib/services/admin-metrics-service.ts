@@ -26,7 +26,7 @@ export interface AdminMetrics {
     totalMinor: number;
     currency: string;
     customerEmail: string;
-    customerName: string;
+    customerName: string | null;
     createdAt: string;
     itemCount: number;
   }[];
@@ -98,7 +98,7 @@ export async function getAdminMetrics(): Promise<AdminMetrics> {
       totalMinor: decimalToMinor(order.grandTotal),
       currency: order.currency,
       customerEmail: order.email,
-      customerName: order.user.name,
+      customerName: order.user?.name ?? null,
       createdAt: order.createdAt.toISOString(),
       itemCount: order.items.reduce((sum, item) => sum + item.quantity, 0),
     })),

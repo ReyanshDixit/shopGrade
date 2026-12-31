@@ -51,9 +51,16 @@ database.
 What the importer (`scripts/lib/catalog-import.ts`) does:
 
 1. Validates the dataset (`validateDemoCatalog`) and upserts the 13 categories.
-2. Refreshes dataset products by deterministic id (`sgc…`), variant (`…v1`) and
-   image (`…i1`). Non-order-referenced rows are replaced; rows referenced by
+2. Refreshes dataset products by deterministic id (`sgc…`), base variant (`…v1`)
+   and image (`…i1`). Non-order-referenced rows are replaced; rows referenced by
    `OrderItem` are updated in place so order history and foreign keys stay intact.
+   Fashion apparel listings (`mens-shirts`, `womens-dresses`, `tops`, or
+   shirt/dress/top names, excluding shoes, bags, jewellery and wall art) also get
+   four simulated size variants (`…v-s`, `…v-m`, `…v-l`, `…v-xl`) named `S`, `M`,
+   `L` and `XL` at the parent price, with deterministic per-size stock derived from
+   the listing id. The base `…v1` variant is retained for existing orders. This is
+   what lets the shopping assistant answer size-specific apparel questions from
+   real variant rows; the size split is simulated like every other stock value.
 3. Removes dataset rows that are no longer in the file (or archives them if
    order-referenced) and upserts nothing stale.
 4. With cleanup enabled (default), deletes legacy synthetic `sgprod*` rows and

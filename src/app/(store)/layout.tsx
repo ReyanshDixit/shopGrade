@@ -1,6 +1,7 @@
 import { Header } from "@/components/store/header";
 import { Footer } from "@/components/store/footer";
 import { CookieConsent } from "@/components/store/cookie-consent";
+import { AssistantWidget } from "@/components/store/assistant-widget";
 
 export default function StoreLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -10,6 +11,7 @@ export default function StoreLayout({ children }: { children: React.ReactNode })
         {children}
       </main>
       <Footer />
+      <AssistantWidget />
       <CookieConsent />
     </div>
   );

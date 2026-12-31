@@ -21,10 +21,6 @@ import { apiFetch } from "@/lib/api-client";
 import { formatMinor } from "@/lib/money";
 import type { CartDto, CartItemDto } from "@/lib/services/cart-service";
 
-interface MeResponse {
-  user: { id: string; name: string; email: string; role: string };
-}
-
 const REMOVED_UNDO_MS = 6000;
 
 export function CartView({ cancelled = false }: { cancelled?: boolean }) {
@@ -34,19 +30,6 @@ export function CartView({ cancelled = false }: { cancelled?: boolean }) {
   const cartQuery = useQuery<CartDto>({
     queryKey: ["cart"],
     queryFn: async () => (await apiFetch<{ cart: CartDto }>("/api/cart")).cart,
-  });
-
-  const meQuery = useQuery({
-    queryKey: ["me"],
-    queryFn: async () => {
-      try {
-        return (await apiFetch<MeResponse>("/api/auth/me")).user;
-      } catch {
-        return null;
-      }
-    },
-    staleTime: 60_000,
-    retry: false,
   });
 
   const updateMutation = useMutation({
@@ -100,10 +83,6 @@ export function CartView({ cancelled = false }: { cancelled?: boolean }) {
   });
 
   function goToCheckout() {
-    if (!meQuery.data) {
-      router.push("/login?next=%2Fcheckout");
-      return;
-    }
     router.push("/checkout");
   }
 
@@ -284,12 +263,12 @@ export function CartView({ cancelled = false }: { cancelled?: boolean }) {
           onClick={goToCheckout}
           disabled={busy || !canCheckout}
         >
-          {meQuery.data ? "Proceed to checkout" : "Sign in to checkout"}
+          Proceed to checkout
           <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </Button>
         <p className="mt-3 text-center text-xs leading-5 text-muted">
-          Prices and stock are re-verified on the server at checkout. Demo orders use
-          Stripe test mode.
+          Prices and stock are re-verified on the server at checkout. Card, UPI and Cash
+          on Delivery options are shown at checkout.
         </p>
       </aside>
     </div>

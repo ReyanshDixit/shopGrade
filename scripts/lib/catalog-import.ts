@@ -2,10 +2,14 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import {
+  APPAREL_SIZES,
   demoImageAlt,
   demoImageId,
+  demoSizeVariantId,
   demoVariantId,
+  isApparelProduct,
   listingSourceLabel,
+  simulatedSizeStock,
   simulateListing,
   validateDemoCatalog,
   type DemoCatalogFile,
@@ -79,6 +83,11 @@ export function buildCatalogRows(
       "Source ID": product.sourceId,
     };
     if (product.color) specs.Colour = product.color;
+    const apparel = isApparelProduct(product);
+    if (apparel) {
+      specs.Sizes = APPAREL_SIZES.join(", ");
+      specs.Fit = "Regular (simulated size variants)";
+    }
     const price = (listing.priceMinor / 100).toFixed(2);
     const compareAt = listing.compareAtPriceMinor
       ? (listing.compareAtPriceMinor / 100).toFixed(2)
@@ -105,21 +114,41 @@ export function buildCatalogRows(
       updatedAt: listing.createdAt,
     });
 
-    variants.push({
-      id: demoVariantId(product.id),
-      productId: product.id,
-      sku,
-      name: "Default",
-      attributes: {},
-      price,
-      compareAtPrice: compareAt,
-      stock: listing.stock,
-      reserved: 0,
-      weightGrams: listing.weightGrams,
-      isActive: true,
-      createdAt: listing.createdAt,
-      updatedAt: listing.createdAt,
-    });
+    if (apparel) {
+      for (const size of APPAREL_SIZES) {
+        variants.push({
+          id: demoSizeVariantId(product.id, size),
+          productId: product.id,
+          sku: `${sku}-${size}`,
+          name: size,
+          attributes: { Size: size, Fit: "Regular" },
+          price,
+          compareAtPrice: compareAt,
+          stock: simulatedSizeStock(product, size, listing.stock),
+          reserved: 0,
+          weightGrams: listing.weightGrams,
+          isActive: true,
+          createdAt: listing.createdAt,
+          updatedAt: listing.createdAt,
+        });
+      }
+    } else {
+      variants.push({
+        id: demoVariantId(product.id),
+        productId: product.id,
+        sku,
+        name: "Default",
+        attributes: {},
+        price,
+        compareAtPrice: compareAt,
+        stock: listing.stock,
+        reserved: 0,
+        weightGrams: listing.weightGrams,
+        isActive: true,
+        createdAt: listing.createdAt,
+        updatedAt: listing.createdAt,
+      });
+    }
 
     images.push({
       id: demoImageId(product.id),
@@ -157,11 +186,15 @@ async function upsertReferencedProduct(
     ? (listing.compareAtPriceMinor / 100).toFixed(2)
     : null;
   const sku = `SG-${product.source === "abo" ? "ABO" : "DUM"}-${product.sourceId}`.toUpperCase();
+  const apparel = isApparelProduct(product);
   const specs: Prisma.InputJsonValue = {
     Brand: product.brand,
     "Data source": listingSourceLabel(product.source),
     "Source ID": product.sourceId,
     ...(product.color ? { Colour: product.color } : {}),
+    ...(apparel
+      ? { Sizes: APPAREL_SIZES.join(", "), Fit: "Regular (simulated size variants)" }
+      : {}),
   };
   await prisma.product.update({
     where: { id: product.id },
@@ -181,31 +214,69 @@ async function upsertReferencedProduct(
       specs,
     },
   });
-  await prisma.productVariant.upsert({
-    where: { id: demoVariantId(product.id) },
-    update: {
-      sku,
-      name: "Default",
-      price,
-      compareAtPrice: compareAt,
-      stock: listing.stock,
-      weightGrams: listing.weightGrams,
-      isActive: true,
-    },
-    create: {
-      id: demoVariantId(product.id),
-      productId: product.id,
-      sku,
-      name: "Default",
-      attributes: {},
-      price,
-      compareAtPrice: compareAt,
-      stock: listing.stock,
-      reserved: 0,
-      weightGrams: listing.weightGrams,
-      isActive: true,
-    },
-  });
+  if (apparel) {
+    // Keep any legacy default variant row for order history, but deactivate it
+    // so shoppers can only buy the new size variants.
+    await prisma.productVariant.updateMany({
+      where: { id: demoVariantId(product.id) },
+      data: { isActive: false },
+    });
+    for (const size of APPAREL_SIZES) {
+      const sizeStock = simulatedSizeStock(product, size, listing.stock);
+      await prisma.productVariant.upsert({
+        where: { id: demoSizeVariantId(product.id, size) },
+        update: {
+          sku: `${sku}-${size}`,
+          name: size,
+          attributes: { Size: size, Fit: "Regular" },
+          price,
+          compareAtPrice: compareAt,
+          stock: sizeStock,
+          weightGrams: listing.weightGrams,
+          isActive: true,
+        },
+        create: {
+          id: demoSizeVariantId(product.id, size),
+          productId: product.id,
+          sku: `${sku}-${size}`,
+          name: size,
+          attributes: { Size: size, Fit: "Regular" },
+          price,
+          compareAtPrice: compareAt,
+          stock: sizeStock,
+          reserved: 0,
+          weightGrams: listing.weightGrams,
+          isActive: true,
+        },
+      });
+    }
+  } else {
+    await prisma.productVariant.upsert({
+      where: { id: demoVariantId(product.id) },
+      update: {
+        sku,
+        name: "Default",
+        price,
+        compareAtPrice: compareAt,
+        stock: listing.stock,
+        weightGrams: listing.weightGrams,
+        isActive: true,
+      },
+      create: {
+        id: demoVariantId(product.id),
+        productId: product.id,
+        sku,
+        name: "Default",
+        attributes: {},
+        price,
+        compareAtPrice: compareAt,
+        stock: listing.stock,
+        reserved: 0,
+        weightGrams: listing.weightGrams,
+        isActive: true,
+      },
+    });
+  }
   await prisma.productImage.upsert({
     where: { id: demoImageId(product.id) },
     update: { url: product.imageUrl, alt: demoImageAlt(product), status: "READY", position: 0 },

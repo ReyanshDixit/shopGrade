@@ -13,6 +13,8 @@ import {
 } from "@/lib/services/product-service";
 import { searchProducts } from "@/lib/services/search-service";
 import { logger } from "@/lib/logger";
+import { JsonLd } from "@/components/seo/json-ld";
+import { absoluteUrl } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
@@ -89,8 +91,41 @@ export default async function HomePage() {
     .sort((a, b) => b.productCount - a.productCount)
     .slice(0, 7);
 
+  const organizationLd = {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    name: "ShopGrade",
+    url: absoluteUrl("/"),
+    description:
+      "ShopGrade is an India-focused demo storefront with a documented demo catalog, simulated INR prices and a shopping assistant grounded in catalog, policy and order data.",
+    contactPoint: [
+      {
+        "@type": "ContactPoint",
+        contactType: "customer support",
+        email: "support@shopgrade.example",
+        availableLanguage: ["English", "Hindi"],
+      },
+    ],
+  };
+  const websiteLd = {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: "ShopGrade",
+    url: absoluteUrl("/"),
+    inLanguage: "en-IN",
+    potentialAction: {
+      "@type": "SearchAction",
+      target: {
+        "@type": "EntryPoint",
+        urlTemplate: `${absoluteUrl("/products")}?q={search_term_string}`,
+      },
+      "query-input": "required name=search_term_string",
+    },
+  };
+
   return (
     <div className="mx-auto max-w-7xl px-4 pt-6 sm:px-6 lg:px-8 lg:pt-8">
+      <JsonLd data={[organizationLd, websiteLd]} />
       <section className="relative overflow-hidden rounded-3xl border border-[#e6e1d6] bg-white">
         <div
           className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-lime/50 blur-3xl"

@@ -16,11 +16,7 @@ const figtree = Figtree({
 });
 
 function metadataBaseUrl(): URL {
-  try {
-    return new URL(process.env.APP_URL || "http://localhost:3000");
-  } catch {
-    return new URL("http://localhost:3000");
-  }
+  return new URL(process.env.APP_URL || "http://localhost:3000");
 }
 
 export const metadata: Metadata = {
@@ -29,13 +25,33 @@ export const metadata: Metadata = {
   description:
     "ShopGrade demo storefront: browse thousands of products with real brand imagery, clearly simulated INR prices, and a complete bag and checkout flow.",
   applicationName: "ShopGrade",
-  robots: { index: true, follow: true },
+  keywords: [
+    "ShopGrade",
+    "online shopping India",
+    "INR prices",
+    "demo storefront",
+    "UPI",
+    "Cash on Delivery",
+    "shopping assistant",
+    "refund policy",
+    "return policy",
+  ],
+  authors: [{ name: "ShopGrade" }],
+  creator: "ShopGrade",
+  publisher: "ShopGrade",
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1 },
+  },
   openGraph: {
     title: "ShopGrade",
     description:
       "Browse products with real brand imagery and clearly simulated INR prices in the ShopGrade demo storefront.",
     type: "website",
     siteName: "ShopGrade",
+    locale: "en_IN",
+    url: "/",
   },
   twitter: {
     card: "summary_large_image",

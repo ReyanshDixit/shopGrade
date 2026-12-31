@@ -9,6 +9,8 @@ This document describes the controls implemented in the codebase and the deploym
 - Refresh tokens are opaque 48-byte random values stored only as SHA-256 hashes, scoped to `/api/auth`, rotated on every refresh. Presentation of a revoked token revokes the entire token family and clears cookies.
 - Google OIDC uses PKCE with S256, a signed short-lived state cookie and strict redirect URI validation. Accounts link only on verified email; a new OAuth user gets the `CUSTOMER` role.
 - Logout revokes the refresh-token family, clears cookies and writes an audit-friendly log line.
+- Password reset and email verification tokens are 32-byte random values stored only as SHA-256 hashes with single-use consumption and expiry (30 minutes for reset, 24 hours for verification). Forgot-password always returns the same generic message to limit enumeration; reset and password change revoke refresh-token families.
+- Customers can delete their own account after re-entering their password (or typing `DELETE` for OAuth-only accounts). Seller and admin accounts cannot be self-deleted from the storefront.
 - Session cookies cannot be read by JavaScript. Admin pages are client-rendered and call `/api/admin/*` only after the server-side layout check passes.
 
 ## Authorization
@@ -28,6 +30,9 @@ This document describes the controls implemented in the codebase and the deploym
 ## Payments and webhooks
 
 - Stripe webhooks are verified against the raw request body with the official SDK and `STRIPE_WEBHOOK_SECRET`; invalid or missing signatures return `400`.
+- Razorpay webhooks are verified with an HMAC-SHA256 signature over the raw body using `RAZORPAY_WEBHOOK_SECRET` and constant-time comparison; invalid or missing signatures return `400`. `X-Razorpay-Event-Id` values are deduplicated through `WebhookEvent`.
+- Cash on Delivery is server-side gated by `PAYMENTS_COD_ENABLED` and policy amount limits; it never creates a card/UPI payment record. UPI checkout returns `503` unless Razorpay keys are configured.
+- Guest order confirmation requires the one-time access token whose hash is stored on the order (`guestAccessTokenHash`); confirmation lookups return `404` for missing or mismatched tokens and never list orders.
 - Webhook idempotency uses a unique `WebhookEvent.eventId` constraint: the first delivery processes, later deliveries return `{ duplicate: true }` without side effects.
 - Checkout requires an `Idempotency-Key` header. Records are scoped per user, compared through a canonical hash of the request (key order independent); mismatched reuse returns `409`.
 - Paid events change order/payment/reservation state inside a database transaction with conditional updates, so concurrent duplicate or out-of-order deliveries cannot double-consume or double-release stock.
@@ -45,14 +50,14 @@ This document describes the controls implemented in the codebase and the deploym
 ## Rate limiting and abuse controls
 
 - Sliding-window rate limits are enforced in `src/lib/rate-limit.ts` with an atomic Redis Lua script and an in-process fallback when Redis is unavailable.
-- Defaults: login 10/min/IP, register 10/min/IP, refresh 60/min/IP, checkout 10/min/user, product search 120/min/IP, typeahead 90/min/IP, admin writes 60/min/IP, image presign 30/min/IP.
+- Defaults: login 10/min/IP, register 10/min/IP, refresh 60/min/IP, checkout 10/min per user or guest identity, product search 120/min/IP, typeahead 90/min/IP, admin writes 60/min/IP, image presign 30/min/IP, assistant 30/min/IP, password forgot/change 5 per 15 min, password reset 10 per 15 min, email verification 20 per 15 min/IP and 3 resends per 15 min per user.
 - Set `RATE_LIMIT_FAIL_CLOSED=true` in production if you prefer rejecting requests during a Redis outage instead of falling back to per-instance memory limits.
 - IP addresses come from `x-forwarded-for` (first value) or `x-real-ip`. Only trust these headers behind a proxy you control; otherwise clients can spoof them. Put a WAF/load balancer in front and strip inbound forwarding headers.
 - Because limits are keyed per IP (and per user for checkout), run a shared Redis so multiple web instances enforce one limit.
 
 ## Media upload security
 
-- Uploads are presigned S3 PUTs with server-generated keys (`products/<productId>/<uuid>.<ext>`), content type restricted to JPEG/PNG/WebP/AVIF and size capped at 8 MB. `finalize` validates the key prefix and that the object belongs to the product.
+- Uploads are presigned S3 PUTs with server-generated keys (`products/<productId>/<uuid>.<ext>`), content type restricted to JPEG/PNG/WebP/AVIF and size capped at 8 MB. `finalize` validates the key prefix and that the object belongs to the product. When the optional Supabase storage adapter is enabled, admin uploads use short-lived signed upload URLs generated with the server-only service-role key; the key never reaches the browser. Supabase downloads cap object size before buffering.
 - The worker decodes and re-encodes images with sharp, which strips metadata and neutralizes polyglot payloads; only generated AVIF/WebP derivatives are referenced by the storefront.
 - The LocalStack init script sets a public-read policy for the whole bucket for local convenience, which also makes uploaded originals readable in development. For production, use a private bucket plus CloudFront signed URLs or a public-read policy limited to derivative prefixes (for example `products/*/derivatives/*`), and block public ACLs on the bucket otherwise.
 
@@ -69,7 +74,11 @@ This document describes the controls implemented in the codebase and the deploym
 
 - Personal data is limited to account, address, order and cart records; audit and webhook tables hold IDs and metadata rather than card numbers.
 - Cookies are httpOnly and scoped. A cookie consent banner and privacy/terms pages are included; review and adapt them with counsel for your jurisdiction (GDPR/DPDP/CCPA) before launch.
-- No password reset, email verification enforcement, MFA or self-service account deletion is implemented yet; add these before handling real customer data at scale.
+- Password reset, email verification, password change, saved addresses and customer self-service deletion are implemented. MFA is not implemented, and email verification is recorded without being enforced as a checkout gate.
+- Password-reset and verification links are delivered only when `RESEND_API_KEY` is configured; without it, no email leaves the system.
+- The optional AI assistant never sends order data to an external model and skips LLM rewriting for order intents. Product/policy prompts contain only catalog or policy text. Conversations are stored only in the browser tab's `sessionStorage`; the server keeps no chat transcript.
+- The optional Supabase integration is storage-only and server-mediated through the service-role key; `SUPABASE_ANON_KEY` is reserved for future client features and is not required. If you add Row Level Security policies in Supabase, keep the media bucket read-only for anon and write-only for the service role.
+- Razorpay, Stripe, Supabase and AI keys belong in the secret manager; rotate them independently. Leaving AI and Supabase variables blank keeps the deterministic assistant and S3-compatible storage active.
 
 ## Supply chain and build
 
