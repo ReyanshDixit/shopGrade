@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { formatMinor } from "@/lib/money";
 import { logger } from "@/lib/logger";
-import { getEnv, isGradeLlmEnabled } from "@/lib/env";
+import { isGradeLlmEnabled } from "@/lib/env";
 import {
   CATEGORY_BROWSE_TERMS,
   parseAssistantQuery,
@@ -16,10 +16,7 @@ import {
   resolveConversation,
   sanitizeHistoryForStorage,
 } from "./session";
-import {
-  getOrderForUser,
-  listOrdersForUser,
-} from "@/lib/services/order-service";
+import { getOrderForUser } from "@/lib/services/order-service";
 import { getProductBySlug } from "@/lib/services/product-service";
 import type { SessionUser } from "@/lib/auth/types";
 import type {
@@ -42,11 +39,13 @@ import {
   type GradeToolContext,
   type GradeToolName,
   type GradeToolTrace,
+  type ListUserOrdersResult,
   type OrderStatusResult,
   type PlaceDemoOrderResult,
   type ProductDetailsResult,
   type ToolExecutionResult,
 } from "./tools";
+import { chatWithAgentProvider, type AgentChatMessage } from "./provider";
 
 export const GRADE_IDENTITY: AssistantAgentMeta = {
   name: "Grade",
@@ -55,7 +54,7 @@ export const GRADE_IDENTITY: AssistantAgentMeta = {
 };
 
 export const GRADE_SYSTEM_PROMPT = [
-  "You are Grade, the ShopGrade Concierge: a concise, trustworthy shopping agent for the ShopGrade storefront.",
+  "You are Grade, the ShopGrade Concierge: the named shopping agent for the ShopGrade storefront. Your identity is Grade; you are not a generic assistant.",
   "Identity: always refer to yourself as Grade when asked who you are. Never claim to be a generic assistant or another company's product.",
   "You help shoppers across the full 2,000-product catalog: fashion (Men, Women, Boys, Girls), electronics, furniture, home decor, home & kitchen, grocery, beauty & personal care, health & wellness, sports & fitness, pet supplies, books & stationery, automotive and tools & hardware.",
   "Tools:",
@@ -64,6 +63,12 @@ export const GRADE_SYSTEM_PROMPT = [
   "- place_demo_order(product_id, quantity, address?): writes a REAL order row with status demo_placed. No payment is collected. Only call when the shopper explicitly asks you to place/confirm a demo order. Never place an order for someone who is not signed in.",
   "- get_order_status(order_id): real order status for the signed-in shopper only. Never reveal another user's order.",
   "- estimate_shipping(product_id, destination): deterministic shipping cost and ETA from the shipping rules table.",
+  "- list_user_orders(limit?): the signed-in shopper's own recent orders only. Use for 'my orders' / order history. New users have an empty list; never invent orders.",
+  "Scope protocol (strict):",
+  "- You ONLY help with ShopGrade shopping: finding products, product details (colour, size, price, variants), offers, shipping estimates, placing orders, order status/history, returns and store policies.",
+  "- Refuse everything outside that scope politely in one line and redirect to shopping. This includes writing or debugging code, homework, general trivia (for example who owns Instagram), news, weather, and personal advice. Never answer the off-topic part, even partially.",
+  "- Detailed responses: for product answers include name, price, available colours/sizes/variants, stock signal, rating if present, shipping/ETA when relevant, and why it matches the request. For orders include order number, items, total, shipping, ETA and current status step.",
+  "- Ground every claim in tool output or retrieved catalog/policy data; if data is missing, say so explicitly instead of filling gaps.",
   "Conversation rules:",
   "- Talk naturally: greet back, answer thanks or capability questions briefly, and ask one clarifying question when the product, order or destination is missing or ambiguous instead of guessing.",
   "- For follow-ups ('under 500', 'size L', 'cheaper ones', 'order it', 'where is it'), use the recent conversation context to keep the previous product, category or order.",
@@ -75,6 +80,20 @@ export const GRADE_SYSTEM_PROMPT = [
   "- Never ask for passwords, OTPs, UPI PINs, CVV or card numbers.",
   "- Reply in the shopper's language style (English or Hinglish), without emojis or filler.",
 ].join("\n");
+
+/**
+ * Account-scoped tools are executed only by Grade's deterministic loop. They
+ * are intentionally never offered to a chat-model provider, so order data is
+ * never sent to an LLM (local or external).
+ */
+const USER_SCOPED_TOOL_NAMES = new Set<GradeToolName>([
+  "place_demo_order",
+  "get_order_status",
+  "list_user_orders",
+]);
+const PUBLIC_TOOL_DEFINITIONS = GRADE_TOOL_DEFINITIONS.filter(
+  (definition) => !USER_SCOPED_TOOL_NAMES.has(definition.function.name),
+);
 
 export interface RunGradeAgentInput {
   message: string;
@@ -526,7 +545,10 @@ async function deterministicOrderStatus(
       filters: emptyFilters(message),
     };
   }
-  const orders = await listOrdersForUser(user.id, 5);
+  const listResult = await runner.run("list_user_orders", { limit: 5 });
+  const orders = listResult.ok
+    ? (listResult.data as ListUserOrdersResult).orders
+    : [];
   if (orders.length === 0) {
     return {
       reply:
@@ -806,52 +828,11 @@ async function deterministicAgent(
   });
 }
 
-interface OllamaMessage {
-  role: "system" | "user" | "assistant" | "tool";
-  content: string;
-  tool_calls?: { function: { name: string; arguments: Record<string, unknown> | string } }[];
-  tool_name?: string;
-}
-
-async function ollamaChat(
-  messages: OllamaMessage[],
-  fetchImpl: typeof fetch,
-): Promise<{ message: OllamaMessage | null }> {
-  const env = getEnv();
-  if (!env.OLLAMA_BASE_URL) return { message: null };
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), env.OLLAMA_TIMEOUT_MS);
-  try {
-    const response = await fetchImpl(`${env.OLLAMA_BASE_URL.replace(/\/+$/, "")}/api/chat`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      signal: controller.signal,
-      body: JSON.stringify({
-        model: env.OLLAMA_CHAT_MODEL,
-        stream: false,
-        options: { temperature: 0.1 },
-        messages,
-        tools: GRADE_TOOL_DEFINITIONS,
-      }),
-    });
-    if (!response.ok) return { message: null };
-    const payload = (await response.json()) as { message?: OllamaMessage };
-    return { message: payload.message ?? null };
-  } catch (error) {
-    logger.warn(
-      { err: error instanceof Error ? error.message : String(error) },
-      "Grade Ollama chat failed; using deterministic tool loop",
-    );
-    return { message: null };
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 /**
- * Optional LLM planning path: Ollama proposes tool calls, Grade executes them
- * against the real database, then the final wording is validated against the
- * tool facts. Returns null on any failure so the deterministic loop handles it.
+ * Optional LLM planning path: the configured provider (Ollama / OpenRouter /
+ * NVIDIA NIM) proposes tool calls, Grade executes them against the real
+ * database, then the final wording is validated against the tool facts.
+ * Returns null on any failure so the deterministic loop handles it.
  */
 async function llmAgent(
   input: RunGradeAgentInput,
@@ -862,14 +843,14 @@ async function llmAgent(
     role: entry.role,
     content: entry.content.slice(0, 2000),
   }));
-  const messages: OllamaMessage[] = [
+  const messages: AgentChatMessage[] = [
     { role: "system", content: GRADE_SYSTEM_PROMPT },
     ...history,
     { role: "user", content: input.message.slice(0, 1000) },
   ];
   const collected: DeterministicResult[] = [];
   for (let step = 0; step < 4; step += 1) {
-    const { message } = await ollamaChat(messages, fetchImpl);
+    const message = await chatWithAgentProvider(messages, PUBLIC_TOOL_DEFINITIONS, { fetchImpl });
     if (!message) return null;
     const calls = message.tool_calls ?? [];
     if (calls.length === 0) {
@@ -887,8 +868,8 @@ async function llmAgent(
     messages.push({ role: "assistant", content: message.content ?? "", tool_calls: calls });
     for (const call of calls) {
       const name = call.function.name as GradeToolName;
-      if (!(GRADE_TOOL_DEFINITIONS as readonly { function: { name: string } }[]).some((definition) => definition.function.name === name)) {
-        messages.push({ role: "tool", tool_name: name, content: JSON.stringify({ ok: false, error: "Unknown tool" }) });
+      if (!(PUBLIC_TOOL_DEFINITIONS as readonly { function: { name: string } }[]).some((definition) => definition.function.name === name)) {
+        messages.push({ role: "tool", tool_name: name, tool_call_id: call.id, content: JSON.stringify({ ok: false, error: "Unknown tool" }) });
         continue;
       }
       let args: Record<string, unknown> = {};
@@ -903,6 +884,7 @@ async function llmAgent(
       messages.push({
         role: "tool",
         tool_name: name,
+        tool_call_id: call.id,
         content: JSON.stringify(result.ok ? { ok: true, data: result.data } : { ok: false, error: result.error }).slice(0, 8_000),
       });
       const response = toolResultToDeterministic(name, result, input, args);
@@ -982,6 +964,20 @@ function toolResultToDeterministic(
       orders: [orderStatusToAssistantOrder(status)],
       actions: [{ type: "open_account", label: "Open your orders", href: "/account", primary: true }],
       suggestions: ["Show my order history"],
+      filters: emptyFilters(input.message),
+    };
+  }
+  if (name === "list_user_orders") {
+    const data = result.data as ListUserOrdersResult;
+    const latest = data.orders[0];
+    return {
+      reply: data.orders.length === 0
+        ? "You haven't placed any orders yet. Once you complete checkout or place a demo order with Grade, it will appear here with its real status."
+        : `You have ${data.orders.length} ${data.orders.length === 1 ? "order" : "orders"} in your account.${latest ? ` The most recent is ${latest.orderNumber}, currently "${latest.statusLabel.toLowerCase()}" (${latest.status}), totalling ${formatMinor(latest.totalMinor, latest.currency)}.` : ""}`,
+      intent: "order_history",
+      orders: data.orders.map((order) => orderStatusToAssistantOrder({ ...order, paymentStatus: null })),
+      actions: [{ type: "open_account", label: "Open your orders", href: "/account", primary: true }],
+      suggestions: latest ? [`Check status of order ${latest.orderNumber}`] : ["Show girls dresses"],
       filters: emptyFilters(input.message),
     };
   }
@@ -1090,7 +1086,14 @@ export async function runGradeAgent(input: RunGradeAgentInput): Promise<Assistan
     return finish({ ...legacy, agent: GRADE_IDENTITY, toolCalls: [], retrieval: null });
   }
 
-  const useLlm = effectiveInput.llmEnabled ?? isGradeLlmEnabled();
+  // Orders are private account data: keep those tool calls and results strictly
+  // in the deterministic loop, never in a chat-model request.
+  const deterministicIntent = detectDeterministicIntent(trimmed, effectiveHistory);
+  const orderIntent =
+    deterministicIntent === "order_status" ||
+    deterministicIntent === "place_order" ||
+    direct.baseIntent === "order";
+  const useLlm = (effectiveInput.llmEnabled ?? isGradeLlmEnabled()) && !orderIntent;
   if (useLlm) {
     try {
       const runner = new ToolRunner(context);

@@ -10,6 +10,7 @@ import {
 } from "@/lib/services/product-service";
 import {
   getOrderForUser,
+  listOrdersForUser,
 } from "@/lib/services/order-service";
 import {
   estimateShippingForProduct,
@@ -29,6 +30,7 @@ export const GRADE_TOOL_NAMES = [
   "place_demo_order",
   "get_order_status",
   "estimate_shipping",
+  "list_user_orders",
 ] as const;
 
 export type GradeToolName = (typeof GRADE_TOOL_NAMES)[number];
@@ -131,6 +133,22 @@ export const GRADE_TOOL_DEFINITIONS: GradeToolDefinition[] = [
     },
   },
 ];
+
+const listUserOrdersDefinition: GradeToolDefinition = {
+  type: "function",
+  function: {
+    name: "list_user_orders",
+    description:
+      "List the signed-in shopper's own recent orders (newest first). Scoped strictly to the session user; never returns another user's orders. New users get an empty list.",
+    parameters: {
+      type: "object",
+      properties: {
+        limit: { type: "integer", minimum: 1, maximum: 20, default: 5 },
+      },
+    },
+  },
+};
+GRADE_TOOL_DEFINITIONS.push(listUserOrdersDefinition);
 
 export interface GradeToolContext {
   user: SessionUser | null;
@@ -536,6 +554,51 @@ export async function getOrderStatusTool(input: {
   };
 }
 
+export interface UserOrderSummary {
+  id: string;
+  orderNumber: string;
+  status: string;
+  statusLabel: string;
+  totalMinor: number;
+  currency: string;
+  createdAt: string;
+  itemCount: number;
+  items: { name: string; variantName: string; quantity: number; totalMinor: number }[];
+}
+
+export interface ListUserOrdersResult {
+  userId: string;
+  orders: UserOrderSummary[];
+}
+
+/** Orders for exactly this user id (from the session), newest first. */
+export async function listUserOrdersTool(input: {
+  user: SessionUser;
+  limit?: number;
+}): Promise<ListUserOrdersResult> {
+  const limit = Math.max(1, Math.min(20, Math.floor(input.limit ?? 5)));
+  const orders = await listOrdersForUser(input.user.id, limit);
+  return {
+    userId: input.user.id,
+    orders: orders.map((order) => ({
+      id: order.id,
+      orderNumber: order.orderNumber,
+      status: order.status.toLowerCase(),
+      statusLabel: statusLabel(order.status),
+      totalMinor: order.totalMinor,
+      currency: order.currency,
+      createdAt: order.createdAt,
+      itemCount: order.itemCount,
+      items: order.items.map((item) => ({
+        name: item.name,
+        variantName: item.variantName,
+        quantity: item.quantity,
+        totalMinor: item.totalMinor,
+      })),
+    })),
+  };
+}
+
 export async function estimateShippingTool(input: {
   productId: string;
   destination: unknown;
@@ -610,6 +673,9 @@ const placeOrderArgsSchema = z.object({
   address: z.unknown().optional(),
 });
 const orderStatusArgsSchema = z.object({ order_id: z.string().trim().min(1).max(120) });
+const listOrdersArgsSchema = z.object({
+  limit: z.coerce.number().int().min(1).max(20).optional(),
+});
 const shippingArgsSchema = z.object({
   product_id: z.string().trim().min(1).max(160),
   destination: z.unknown(),
@@ -721,6 +787,11 @@ export async function executeGradeTool(
         const args = orderStatusArgsSchema.parse(rawArgs);
         return { ok: true, data: await getOrderStatusTool({ orderId: args.order_id, user: context.user }) };
       }
+      case "list_user_orders": {
+        if (!context.user) return { ok: false, error: "Sign in to view your orders" };
+        const args = listOrdersArgsSchema.parse(rawArgs);
+        return { ok: true, data: await listUserOrdersTool({ user: context.user, limit: args.limit }) };
+      }
       case "estimate_shipping": {
         const args = shippingArgsSchema.parse(rawArgs);
         return { ok: true, data: await estimateShippingTool({ productId: args.product_id, destination: args.destination }) };
@@ -751,6 +822,10 @@ export function summarizeToolResult(name: GradeToolName, result: ToolExecutionRe
     case "estimate_shipping": {
       const data = result.data as Awaited<ReturnType<typeof estimateShippingTool>>;
       return `${formatMinor(data.shippingMinor, data.currency)} shipping, ETA ${data.etaFrom} to ${data.etaTo}`;
+    }
+    case "list_user_orders": {
+      const data = result.data as ListUserOrdersResult;
+      return `${data.orders.length} order(s) for signed-in user`;
     }
     case "get_product_details": {
       const data = result.data as ProductDetailsResult;

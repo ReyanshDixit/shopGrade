@@ -18,3 +18,5 @@ next-env.d.ts
 .turbo/
 playwright-report/
 test-results/
+
+demo/

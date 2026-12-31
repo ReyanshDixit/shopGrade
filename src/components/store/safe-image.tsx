@@ -31,11 +31,12 @@ export function SafeImage({
         role="img"
         aria-label={alt}
         className={cn(
-          "flex h-full w-full items-center justify-center bg-[#f4f2ec] text-muted/70",
+          "flex h-full w-full flex-col items-center justify-center gap-2 bg-[#f4f2ec] text-muted/70",
           fallbackClassName,
         )}
       >
         <ImageOff className="h-7 w-7" aria-hidden="true" />
+        <span className="text-xs font-medium">Image unavailable</span>
       </span>
     );
   }

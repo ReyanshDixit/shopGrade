@@ -15,7 +15,7 @@ shopGrade/
 │   ├── ai/grade/             Grade identity, system prompt, tools, deterministic + Ollama tool loop
 │   ├── ai/                   Legacy deterministic assistant (policy, cart, checkout, greeting, help)
 │   ├── auth/                 Auth.js (Google), JWT/refresh cookies, sessions, RBAC, Google ID-token verification
-│   ├── search/               Meilisearch adapter, hierarchical fashion query parser, pgvector hybrid search
+│   ├── search/               Meilisearch adapter, multi-category query parser, pgvector hybrid search
 │   ├── services/             Product, search, cart, checkout, orders, shipping rules, admin, auth
 │   ├── catalog/              Catalog schema/validator and source rules
 │   ├── queue/                BullMQ queues and processors
@@ -148,12 +148,12 @@ Browser                    Next.js / Auth.js                       Google
 
 Search is hierarchical and hybrid:
 
-1. `src/lib/search/fashion-query.ts` (`parseFashionQuery`) maps a natural-language query to category slugs plus tokens, age and warmth flags: `fashion` → whole tree, `boys clothes` → Boys only, `girls dresses` → Girls > Dresses, `men dresses` → no products, `warm jacket for a 10-year-old boy` → `boys-outerwear` with tokens `warm jacket`, age 10.
+1. `src/lib/search/fashion-query.ts` (`parseCatalogQuery`, legacy alias `parseFashionQuery`) maps a natural-language query to category slugs plus tokens, age and warmth flags: `fashion` → whole tree, `boys clothes` → Boys only, `girls dresses` → Girls > Dresses, `men dresses` → no products, `warm jacket for a 10-year-old boy` → `boys-outerwear` with tokens `warm jacket`, age 10.
 2. `src/lib/search/hybrid-search.ts` is the primary retrieval path when `OLLAMA_BASE_URL` is configured. It embeds the query through Ollama `nomic-embed-text` (768-dim) and runs PostgreSQL SQL scoped to the hierarchy slugs: `ts_rank_cd` full-text rank over name/brand/description/tags/category (45%) blended with pgvector cosine similarity `1 - (embedding <=> query_vector)` (55%), with attribute/size filters. If the embedding is unavailable it ranks hierarchy-scoped candidates lexically; SQL errors fall through to the search service.
 3. `src/lib/services/search-service.ts` picks the hybrid Postgres path first when Ollama is configured, otherwise Meilisearch (`src/lib/search/meili.ts`, synced through the `search-sync` queue), and falls back to PostgreSQL full-text + trigram search. The legacy Meilisearch facet/sort paths remain for `/products`.
 
 ```text
-query ──► parseFashionQuery ──► parsed { categoryPath, slugs, tokens, age, warmth, size }
+query ──► parseCatalogQuery ──► parsed { categoryPath, slugs, tokens, age, warmth, size }
    │
    ▼
 embed query (Ollama nomic-embed-text) ──► vector(768)         (or null → lexical fallback)
@@ -167,7 +167,7 @@ SQL over ACTIVE products within category slugs:
 
 ## Grade (ShopGrade Concierge) — RAG and agent tools
 
-Grade is the named shopping agent (`src/lib/ai/grade/agent.ts`): distinct name, `GraduationCap` icon, system prompt `GRADE_SYSTEM_PROMPT`. It reuses the deterministic assistant's policy/cart/checkout/greeting/help branches and adds five structured tools:
+Grade is the named shopping agent (`src/lib/ai/grade/agent.ts`): distinct name, Grade logo/avatar, system prompt `GRADE_SYSTEM_PROMPT`. It reuses the deterministic assistant's policy/cart/checkout/greeting/help branches and adds six structured tools:
 
 | Tool | Arguments | Real data touched |
 | --- | --- | --- |
@@ -176,6 +176,7 @@ Grade is the named shopping agent (`src/lib/ai/grade/agent.ts`): distinct name, 
 | `place_demo_order` | `product_id`, `quantity`, `address?` | Session-required; one transaction: stock lock/decrement, `Order` (`DEMO_PLACED`), `OrderItem`, `OrderEvent`; no payment |
 | `get_order_status` | `order_id` | Session-required; `Order` scoped to `userId = session user`; other users' orders return not found |
 | `estimate_shipping` | `product_id`, `destination` | `ShippingRule` for detected zone → cost, ETA dates, free-shipping flag |
+| `list_user_orders` | `limit` | Session-required; recent orders scoped to `userId = session user` (newest first, never another account) |
 
 Tool schemas are OpenAI-style function definitions (`GRADE_TOOL_DEFINITIONS` in `src/lib/ai/grade/tools.ts`) validated with Zod in `executeGradeTool`. `post /api/agent` (`src/app/api/agent/route.ts`) validates the request, enforces same-origin CSRF and rate limits (20/min/IP; 5 demo orders per 5 minutes per account inside the tool), resolves session/cart from cookies and returns the reply plus product/order cards, actions, `toolCalls` and `retrieval` metadata.
 
@@ -189,12 +190,12 @@ offline / backfill (pnpm catalog:embed)
   Ollama nomic-embed-text ──► 768-dim vector ──► ProductEmbedding (contentHash, model)
 
 online request
-  message ──► parseFashionQuery ──► policy/cart/checkout/greeting/help? ──► deterministic engine
+  message ──► parseCatalogQuery ──► policy/cart/checkout/greeting/help/order? ──► deterministic engine
         │ no
         ▼ Grade tool loop (optional Ollama chat model plans tool calls from GRADE_TOOL_DEFINITIONS;
         │                  deterministic planner otherwise; max 4 tool rounds)
-        ├─ search_products / get_product_details / estimate_shipping
-        ├─ place_demo_order / get_order_status   (session + userId scoped)
+        ├─ search_products / get_product_details / estimate_shipping (public; model-planable)
+        ├─ place_demo_order / get_order_status / list_user_orders   (session + userId scoped; deterministic only)
         ▼
   grounded reply + cards + toolCalls/retrieval metadata
   (LLM final text accepted only if validateGroundedReply finds no invented amounts/order numbers)

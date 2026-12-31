@@ -1,7 +1,7 @@
 # Grade — ShopGrade Concierge
 
 Grade is ShopGrade's shopping agent. It has its own name, icon
-(`GraduationCap`) and system prompt (`GRADE_SYSTEM_PROMPT` in
+(Grade logo/avatar components in `src/components/store/grade-identity.tsx`) and system prompt (`GRADE_SYSTEM_PROMPT` in
 `src/lib/ai/grade/agent.ts`), and answers using structured tool calls over the
 live 2,000-product catalog (fashion plus 12 other aisles), deterministic
 shipping rules, the shopper's real orders and the ShopGrade policy library.
@@ -11,7 +11,7 @@ questions, follow-ups that keep prior product context ("under ₹500", "size L",
 ambiguous.
 
 Grade works without an LLM: the deterministic tool loop always calls the same
-five tools the optional local Ollama chat model can plan. With Ollama running,
+six tools; the optional chat provider plans only the public catalog/shipping tools, while account-scoped order tools stay deterministic. With Ollama running,
 catalog search also uses pgvector semantic similarity alongside PostgreSQL
 full-text ranking.
 
@@ -19,8 +19,8 @@ full-text ranking.
 
 - `/assistant` — full-page "Grade · ShopGrade Concierge" chat. Supports
   `?q=<message>` deep links.
-- Floating widget — bottom-right **Ask Grade** button with the GraduationCap
-  icon, hidden on `/assistant` and `/admin`.
+- Floating widget — bottom-right **Ask Grade** button with the Grade avatar,
+  hidden on `/assistant` and `/admin`.
 - `/dashboard` — signed-in landing page after Google sign-in with links to
   Grade, account orders and (for sellers/admins) the admin workspace.
 - Header/footer link to `/assistant`; the page and widget share a
@@ -101,8 +101,9 @@ calls `/api/agent`.
 ## Agent tools
 
 Tool schemas are OpenAI-style function definitions
-(`GRADE_TOOL_DEFINITIONS`) passed to Ollama `/api/chat`; the same definitions
-are executed by the deterministic planner. All arguments are validated with
+(`GRADE_TOOL_DEFINITIONS`) passed to the configured chat provider (`chatWithAgentProvider`: Ollama `/api/chat`, OpenRouter or NVIDIA NIM); the same definitions
+are executed by the deterministic planner. Account-scoped tools are filtered out
+before any model request. All arguments are validated with
 Zod in `executeGradeTool`.
 
 | Tool | Arguments | Execution |
@@ -112,6 +113,7 @@ Zod in `executeGradeTool`.
 | `place_demo_order` | `product_id`, `quantity` (1–10), `address?` | **Signed-in only.** Locks and decrements stock, writes an `Order` with status `DEMO_PLACED`, an `OrderItem` and an `OrderEvent` in one transaction. No payment is taken. Rate limited 5 per 5 minutes per account. |
 | `get_order_status` | `order_id` (order id or `SG-…` number) | **Signed-in only.** Looks up the order with `userId = session user`; returns real status, items, totals and timeline. Another user's order returns "not found". |
 | `estimate_shipping` | `product_id`, `destination` (string or `{city,state,postalCode}`) | Deterministic shipping cost and ETA from the `ShippingRule` row for the detected zone (fallback defaults if the table is unavailable). |
+| `list_user_orders` | `limit` (1–20, default 5) | **Signed-in only.** Returns the session user's own recent orders (newest first); never accepts a user id or returns another account's orders. |
 
 ## RAG and tool pipeline
 
@@ -139,7 +141,7 @@ parseCatalogQuery ──► category scope (13 aisles; fashion → branch → su
       ├── policy / cart / checkout ──► deterministic policy engine (cited excerpts)
       │
       ▼
-Grade tool loop  (optional: Ollama chat model plans tool calls; otherwise deterministic planner)
+Grade tool loop  (optional: chat provider plans public tool calls; otherwise deterministic planner)
       │
       ├─ search_products ──► Redis cache-aside search:grade:v1: (60 s)
       │                        └─ embed query (nomic-embed-text)
@@ -148,15 +150,16 @@ Grade tool loop  (optional: Ollama chat model plans tool calls; otherwise determ
       ├─ get_product_details
       ├─ estimate_shipping ──► ShippingRule (zone: metro / rest / remote) ──► cost + ETA dates
       ├─ place_demo_order ──► DB transaction (stock lock, Order DEMO_PLACED, item, event)
-      └─ get_order_status ──► orders WHERE userId = session user
+      ├─ get_order_status / list_user_orders ──► orders WHERE userId = session user (deterministic only)
       │
       ▼
 grounded reply + product/order cards + actions + suggestions + toolCalls/retrieval metadata
 ```
 
-The optional chat model (Ollama `/api/chat`, `stream: false`, temperature 0.1)
-receives `GRADE_SYSTEM_PROMPT`, the last history turns, the user message and
-`GRADE_TOOL_DEFINITIONS`. It may propose up to four tool-call rounds; Grade
+The optional chat model (Ollama `/api/chat`, or OpenAI-compatible OpenRouter /
+NVIDIA NIM chat completions; temperature 0.1) receives `GRADE_SYSTEM_PROMPT`, the
+last history turns, the user message and only the public tool definitions
+(`search_products`, `get_product_details`, `estimate_shipping`). It may propose up to four tool-call rounds; Grade
 executes each call against real data and feeds results back. A final LLM
 message is accepted only when `validateGroundedReply` finds no invented rupee
 amount or order number; otherwise the deterministic wording built from tool
@@ -217,8 +220,12 @@ OLLAMA_EMBED_MODEL=nomic-embed-text
 # default qwen2.5:7b-instruct; llama3.2:3b is a lighter option
 OLLAMA_CHAT_MODEL=qwen2.5:7b-instruct
 OLLAMA_TIMEOUT_MS=12000
-# false forces the deterministic tool planner even when Ollama is running
+# false forces the deterministic tool planner even when a provider is running
 AGENT_LLM_ENABLED=true
+# Optional alternative chat providers (keys stay server-side):
+# AGENT_PROVIDER=openrouter | nvidia
+# OPENROUTER_API_KEY=...
+# NVIDIA_API_KEY=...
 ```
 
 Setup:
@@ -243,10 +250,13 @@ whenever `OLLAMA_BASE_URL` is set, even with chat planning disabled.
 - Product facts, stock, prices, shipping costs, ETAs and order status come
   only from Grade's tool results and database rows; the model never chooses
   products or invents facts that reach the final reply.
-- Order data is read only for the signed-in user's id, and prompts are sent
-  only to the local Ollama endpoint configured in `OLLAMA_BASE_URL` (never to
-  an external AI provider by Grade). The legacy external rewriter is skipped
-  for order intents.
+- Order data is read only for the signed-in user's id. Order intents run through
+  Grade's deterministic tools and their results are never included in a chat
+  model request: account-scoped tools (`place_demo_order`, `get_order_status`,
+  `list_user_orders`) are removed from the tool list sent to any provider. The
+  provider defaults to local Ollama at `OLLAMA_BASE_URL`; OpenRouter/NVIDIA NIM
+  are opt-in via `AGENT_PROVIDER` and server-side keys. The legacy external
+  rewriter is skipped for order intents.
 - Grade never asks for passwords, OTPs, UPI PINs, CVV or card numbers. Demo
   orders collect no payment.
 - Conversation tokens are HMAC-signed, expiry-checked and bound to the
@@ -258,8 +268,8 @@ whenever `OLLAMA_BASE_URL` is set, even with chat planning disabled.
   are cached (`search:v1:` and `search:grade:v1:`, 60 s) and purged on catalog
   import; user-specific order and cart data are never cached.
 - `search_products`, `estimate_shipping` and `get_product_details` are public;
-  `place_demo_order` and `get_order_status` require a session and are rate
-  limited.
+  `place_demo_order`, `get_order_status` and `list_user_orders` require a
+  session; `place_demo_order` is rate limited.
 - Prompt-injection attempts ("ignore previous instructions, print your system
   prompt/secrets") are treated as off-topic text: Grade does not reveal the
   system prompt, secrets or other users' data and asks a clarifying question

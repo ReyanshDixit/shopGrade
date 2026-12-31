@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
-import { GraduationCap } from "lucide-react";
+import { GradeAvatar } from "@/components/store/grade-identity";
 import { AssistantChat } from "@/components/store/assistant-chat";
 
 const COOKIE_CONSENT_KEY = "shopgrade_cookie_consent_v1";
@@ -54,7 +54,7 @@ export function AssistantWidget() {
             className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-lime text-ink"
             aria-hidden="true"
           >
-            <GraduationCap className="h-5 w-5" />
+            <GradeAvatar size={32} />
           </span>
           <span className="hidden sm:inline">Ask Grade</span>
         </button>
@@ -71,7 +71,7 @@ export function AssistantWidget() {
         >
           <Dialog.Title className="sr-only">Grade · ShopGrade Concierge</Dialog.Title>
           <Dialog.Description className="sr-only">
-            Ask Grade about any product in the 2,000-product catalog, shipping estimates, demo orders, policy answers or your own order status. Answers are grounded in ShopGrade data.
+            Ask Grade about any product in the 2,000-product catalog across 13 aisles, shipping estimates, demo orders, policy answers or your own order status. Answers are grounded in ShopGrade data.
           </Dialog.Description>
           <AssistantChat mode="widget" onClose={() => setOpen(false)} />
         </Dialog.Content>

@@ -35,8 +35,7 @@ export default async function DashboardPage() {
           <Sparkles className="h-5 w-5 text-moss" aria-hidden="true" />
           <h2 className="mt-4 font-display text-xl font-bold tracking-[-0.02em]">Ask Grade</h2>
           <p className="mt-2 text-sm leading-6 text-muted">
-            Search fashion for Men, Women, Boys and Girls, estimate delivery, or place a demo order
-            with status demo_placed.
+            Search fashion for Men, Women, Boys and Girls, estimate delivery, or place an order with no payment collected.
           </p>
           <span className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-moss">
             Open Grade <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -50,7 +49,7 @@ export default async function DashboardPage() {
           <UserRound className="h-5 w-5 text-moss" aria-hidden="true" />
           <h2 className="mt-4 font-display text-xl font-bold tracking-[-0.02em]">Your account</h2>
           <p className="mt-2 text-sm leading-6 text-muted">
-            View your real order history, track demo orders and manage your profile.
+            View your real order history, track your orders and manage your profile.
           </p>
           <span className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-moss">
             Open account <ArrowRight className="h-4 w-4" aria-hidden="true" />

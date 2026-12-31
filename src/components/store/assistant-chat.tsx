@@ -24,6 +24,7 @@ import { toast } from "sonner";
 import { apiFetch } from "@/lib/api-client";
 import { formatMinor } from "@/lib/money";
 import { cn } from "@/lib/utils";
+import { GradeAvatar, GradeLogo } from "@/components/store/grade-identity";
 import { SafeImage } from "@/components/store/safe-image";
 import { RatingStars } from "@/components/store/rating-stars";
 import { buttonStyles } from "@/components/ui/button";
@@ -501,7 +502,7 @@ function AssistantBubble({
         )}
         aria-hidden="true"
       >
-        <GraduationCap className="h-4 w-4" />
+        <GradeAvatar size={32} />
       </span>
       <div className="min-w-0 max-w-full flex-1 rounded-[24px] rounded-tl-lg border border-[#e6e1d6] bg-white px-4 py-3.5 shadow-[0_1px_2px_rgba(20,32,26,0.03)]">
         <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-moss">
@@ -570,7 +571,16 @@ function AssistantBubble({
   );
 }
 
-function TypingBubble({ compact }: { compact: boolean }) {
+function thinkingLabel(prompt: string): string {
+  const text = prompt.toLowerCase();
+  if (/where.*order|order status|track/.test(text)) return "Checking order status…";
+  if (/order|buy|checkout/.test(text)) return "Placing your order…";
+  if (/ship|deliver|pincode/.test(text)) return "Estimating shipping…";
+  if (/policy|return|refund/.test(text)) return "Checking policies…";
+  return "Searching catalog…";
+}
+
+function TypingBubble({ compact, prompt = "" }: { compact: boolean; prompt?: string }) {
   return (
     <div className="flex min-w-0 gap-2.5" role="status" aria-live="polite">
       <span
@@ -580,7 +590,7 @@ function TypingBubble({ compact }: { compact: boolean }) {
         )}
         aria-hidden="true"
       >
-        <GraduationCap className="h-4 w-4" />
+        <GradeAvatar size={32} />
       </span>
       <div className="inline-flex items-center gap-2 rounded-[24px] rounded-tl-lg border border-[#e6e1d6] bg-white px-4 py-3 text-xs font-medium text-muted">
         <span className="flex items-center gap-1" aria-hidden="true">
@@ -588,7 +598,7 @@ function TypingBubble({ compact }: { compact: boolean }) {
           <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-moss [animation-delay:-0.1s]" />
           <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-moss" />
         </span>
-        Grade is checking the catalog, shipping rules and your orders...
+        {thinkingLabel(prompt)}
       </div>
     </div>
   );
@@ -607,7 +617,7 @@ function EmptyState({
   return (
     <div className="mx-auto flex max-w-lg flex-col items-center px-1 py-5 text-center sm:py-8">
       <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-forest text-lime">
-        <GraduationCap className="h-6 w-6" aria-hidden="true" />
+        <GradeAvatar size={64} />
       </span>
       <h2 className="mt-3 font-display text-2xl font-extrabold tracking-[-0.035em] text-ink">
         Hi, I&apos;m Grade. What can I help you find?
@@ -865,7 +875,7 @@ export function AssistantChat({
       {mode === "widget" ? (
         <div className="flex items-center gap-3 bg-forest px-4 py-3.5 text-cream">
           <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-lime text-ink">
-            <GraduationCap className="h-5 w-5" aria-hidden="true" />
+            <GradeLogo size={24} />
           </span>
           <div className="min-w-0 flex-1">
             <p className="font-display text-base font-extrabold leading-tight tracking-[-0.03em] text-white">
@@ -946,7 +956,7 @@ export function AssistantChat({
           ),
         )}
 
-        {loading ? <TypingBubble compact={mode === "widget"} /> : null}
+        {loading ? <TypingBubble compact={mode === "widget"} prompt={[...messages].reverse().find((message) => message.role === "user")?.content ?? ""} /> : null}
       </div>
 
       {mode === "widget" && messages.length > 0 ? (

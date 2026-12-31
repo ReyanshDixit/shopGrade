@@ -88,6 +88,21 @@ const envSchema = z.object({
   OLLAMA_CHAT_MODEL: z.string().min(1).default("qwen2.5:7b-instruct"),
   OLLAMA_TIMEOUT_MS: intFromEnv(8_000, 500),
   AGENT_LLM_ENABLED: optionalFlag,
+  // Grade multi-model inference: ollama (local default) | openrouter | nvidia.
+  AGENT_PROVIDER: z.preprocess(
+    emptyToUndefined,
+    z.enum(["ollama", "openrouter", "nvidia"]).default("ollama"),
+  ),
+  AGENT_TIMEOUT_MS: z.preprocess(
+    emptyToUndefined,
+    z.coerce.number().int().min(500).optional(),
+  ),
+  OPENROUTER_API_KEY: optionalString,
+  OPENROUTER_MODEL: optionalString,
+  OPENROUTER_BASE_URL: optionalUrl,
+  NVIDIA_API_KEY: optionalString,
+  NVIDIA_MODEL: optionalString,
+  NVIDIA_BASE_URL: optionalUrl,
   // Optional Supabase storage/CDN adapter. Local S3-compatible storage remains default.
   SUPABASE_URL: optionalUrl,
   SUPABASE_ANON_KEY: optionalString,
@@ -186,11 +201,13 @@ export function isOllamaConfigured(): boolean {
   return Boolean(env.OLLAMA_BASE_URL);
 }
 
-/** True when Grade should ask the local Ollama chat model to plan tool calls. */
+/** True when Grade should ask the configured chat provider to plan tool calls. */
 export function isGradeLlmEnabled(): boolean {
   const env = getEnv();
-  if (!env.OLLAMA_BASE_URL) return false;
-  return env.AGENT_LLM_ENABLED !== false;
+  if (env.AGENT_LLM_ENABLED === false) return false;
+  if (env.AGENT_PROVIDER === "openrouter") return Boolean(env.OPENROUTER_API_KEY);
+  if (env.AGENT_PROVIDER === "nvidia") return Boolean(env.NVIDIA_API_KEY);
+  return Boolean(env.OLLAMA_BASE_URL);
 }
 
 export function isSupabaseConfigured(): boolean {

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, BadgeCheck, PackageCheck, ShieldCheck, Truck } from "lucide-react";
+import { ArrowRight, BadgeCheck, PackageCheck, ShieldCheck, Sparkles, Truck } from "lucide-react";
 import { buttonStyles } from "@/components/ui/button";
 import { ProductCard } from "@/components/store/product-card";
 import { SafeImage } from "@/components/store/safe-image";
@@ -7,8 +7,6 @@ import { formatMinor } from "@/lib/money";
 import {
   getFeaturedProducts,
   getNewArrivals,
-  listCategories,
-  type CategoryDto,
   type ProductCardDto,
 } from "@/lib/services/product-service";
 import { searchProducts } from "@/lib/services/search-service";
@@ -18,192 +16,150 @@ import { absoluteUrl } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
+const DEPARTMENTS = [
+  { slug: "fashion", name: "Fashion", blurb: "Clothing, footwear & accessories for the whole family", accent: "bg-[#f3e8dc]" },
+  { slug: "electronics", name: "Electronics", blurb: "MacBooks, iPhones, Android, GPUs, CPUs & audio", accent: "bg-[#e3e9f5]" },
+  { slug: "furniture", name: "Furniture", blurb: "Cabinets, sofas, tables, chairs & beds", accent: "bg-[#e8efe4]" },
+  { slug: "home", name: "Home", blurb: "Kitchen, decor & everyday essentials", accent: "bg-[#f5ecd7]" },
+] as const;
+
+interface Rail { slug: string; products: ProductCardDto[]; total: number }
 interface HomeData {
   featured: ProductCardDto[];
   newArrivals: ProductCardDto[];
   deals: ProductCardDto[];
-  categories: CategoryDto[];
+  rails: Rail[];
+  catalogTotal: number;
 }
 
 async function loadHomeData(): Promise<HomeData> {
   try {
-    const [featured, newArrivals, categories, dealsResult] = await Promise.all([
+    const [featured, newArrivals, dealsResult, catalogResult, ...railResults] = await Promise.all([
       getFeaturedProducts(12),
       getNewArrivals(8),
-      listCategories(),
       searchProducts({ q: "", tag: "deal", sort: "rating", page: 1, limit: 8 }),
+      searchProducts({ q: "", sort: "rating", page: 1, limit: 1 }),
+      ...DEPARTMENTS.map((d) =>
+        searchProducts({ q: "", category: d.slug, sort: "rating", page: 1, limit: 8 }),
+      ),
     ]);
     return {
       featured,
       newArrivals,
       deals: dealsResult.products,
-      categories: categories.filter((category) => category.productCount > 0),
+      catalogTotal: catalogResult.total,
+      rails: DEPARTMENTS.map((d, i) => ({
+        slug: d.slug,
+        products: railResults[i]?.products ?? [],
+        total: railResults[i]?.total ?? 0,
+      })),
     };
   } catch (error) {
     logger.warn(
       { err: error instanceof Error ? error.message : String(error) },
       "home page could not load catalog data",
     );
-    return { featured: [], newArrivals: [], deals: [], categories: [] };
+    return { featured: [], newArrivals: [], deals: [], catalogTotal: 0, rails: DEPARTMENTS.map((d) => ({ slug: d.slug, products: [], total: 0 })) };
   }
 }
 
 const BENEFITS = [
-  {
-    icon: Truck,
-    title: "Free delivery over ₹999",
-    copy: "Flat ₹79 below ₹999, with metro delivery in 1-2 days.",
-  },
-  {
-    icon: BadgeCheck,
-    title: "13 aisles, 2,000 products",
-    copy: "Fashion, electronics, grocery, furniture, home, beauty, fitness and more.",
-  },
-  {
-    icon: PackageCheck,
-    title: "Meet Grade",
-    copy: "Your ShopGrade Concierge finds products and places demo orders.",
-  },
-  {
-    icon: ShieldCheck,
-    title: "Secure test checkout",
-    copy: "Stripe-hosted payment when configured; stock is reserved at checkout.",
-  },
+  { icon: Truck, title: "Free delivery over ₹999", copy: "Flat ₹79 below ₹999, metro delivery in 1–2 days." },
+  { icon: BadgeCheck, title: "2,000 products across 13 aisles", copy: "Fashion, electronics, grocery, furniture, home, beauty, fitness and more." },
+  { icon: PackageCheck, title: "Meet Grade", copy: "Your concierge searches, compares and places orders for you." },
+  { icon: ShieldCheck, title: "Secure checkout", copy: "Stock reserved at checkout, prices shown up front." },
 ];
 
+function SectionHead({ eyebrow, title, href, cta }: { eyebrow: string; title: string; href: string; cta: string }) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-moss">{eyebrow}</p>
+        <h2 className="mt-1 font-display text-2xl font-extrabold tracking-[-0.03em] text-ink sm:text-[2rem]">{title}</h2>
+      </div>
+      <Link href={href} className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-4 py-2 text-sm font-semibold text-ink transition-colors hover:border-moss hover:text-moss">
+        {cta} <ArrowRight className="h-4 w-4" aria-hidden="true" />
+      </Link>
+    </div>
+  );
+}
+
 export default async function HomePage() {
-  const { featured, newArrivals, deals, categories } = await loadHomeData();
-  // Keep the hero, deal row, popular picks and new arrivals distinct so the home
-  // page shows a wider slice of the catalog instead of repeating one product.
+  const { featured, newArrivals, deals, rails, catalogTotal } = await loadHomeData();
   const used = new Set<string>();
   const pickUnique = (list: ProductCardDto[], count: number) => {
-    const picked = list.filter((product) => !used.has(product.id)).slice(0, count);
-    for (const product of picked) used.add(product.id);
+    const picked = list.filter((p) => !used.has(p.id)).slice(0, count);
+    for (const p of picked) used.add(p.id);
     return picked;
   };
-  const heroProduct = pickUnique(featured, 1)[0];
-  const secondaryProduct = pickUnique([...deals, ...featured], 1)[0];
+  const heroProduct = pickUnique(rails.find((r) => r.slug === "electronics")?.products ?? featured, 1)[0]
+    ?? pickUnique(featured, 1)[0];
   const dealProducts = pickUnique(deals, 4);
   const popularProducts = pickUnique(featured, 8);
   const arrivalProducts = pickUnique(newArrivals, 4);
-  const totalProducts = categories.reduce((sum, category) => sum + category.productCount, 0);
-  const topCategories = [...categories]
-    .sort((a, b) => b.productCount - a.productCount)
-    .slice(0, 7);
+  const totalProducts = catalogTotal;
 
   const organizationLd = {
-    "@context": "https://schema.org",
-    "@type": "Organization",
-    name: "ShopGrade",
+    "@context": "https://schema.org", "@type": "Organization", name: "ShopGrade",
     url: absoluteUrl("/"),
     description:
-      "ShopGrade is an India-focused online storefront with Grade, the ShopGrade Concierge that searches the live 2,000-product catalog, estimates shipping and places demo orders grounded in real order data.",
-    contactPoint: [
-      {
-        "@type": "ContactPoint",
-        contactType: "customer support",
-        email: "support@shopgrade.example",
-        availableLanguage: ["English", "Hindi"],
-      },
-    ],
+      "ShopGrade is an India-focused online storefront with 2,000 products across 13 aisles and Grade, the ShopGrade Concierge, who searches the live catalog, estimates shipping and places demo orders grounded in real order data.",
   };
   const websiteLd = {
-    "@context": "https://schema.org",
-    "@type": "WebSite",
-    name: "ShopGrade",
-    url: absoluteUrl("/"),
-    inLanguage: "en-IN",
-    potentialAction: {
-      "@type": "SearchAction",
-      target: {
-        "@type": "EntryPoint",
-        urlTemplate: `${absoluteUrl("/products")}?q={search_term_string}`,
-      },
-      "query-input": "required name=search_term_string",
-    },
+    "@context": "https://schema.org", "@type": "WebSite", name: "ShopGrade",
+    url: absoluteUrl("/"), inLanguage: "en-IN",
+    potentialAction: { "@type": "SearchAction", target: { "@type": "EntryPoint", urlTemplate: `${absoluteUrl("/products")}?q={search_term_string}` }, "query-input": "required name=search_term_string" },
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-4 pt-6 sm:px-6 lg:px-8 lg:pt-8">
+    <div className="mx-auto max-w-7xl px-4 pb-4 pt-5 sm:px-6 lg:px-8 lg:pt-8">
       <JsonLd data={[organizationLd, websiteLd]} />
-      <section className="relative overflow-hidden rounded-3xl border border-[#e6e1d6] bg-white">
-        <div
-          className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-lime/50 blur-3xl"
-          aria-hidden="true"
-        />
-        <div
-          className="pointer-events-none absolute -bottom-32 left-1/3 h-72 w-72 rounded-full bg-[#dcefe4] blur-3xl"
-          aria-hidden="true"
-        />
-        <div className="relative grid gap-10 p-6 sm:p-10 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:p-14">
+
+      {/* Hero */}
+      <section className="relative overflow-hidden rounded-[2rem] bg-forest text-cream shadow-soft">
+        <div className="grain pointer-events-none absolute inset-0 opacity-30" aria-hidden="true" />
+        <div className="pointer-events-none absolute -right-32 -top-32 h-96 w-96 rounded-full bg-lime/25 blur-3xl" aria-hidden="true" />
+        <div className="relative grid gap-10 p-7 sm:p-12 lg:grid-cols-[1.1fr_0.9fr] lg:items-center lg:p-16">
           <div>
-            <span className="inline-flex items-center gap-2 rounded-full bg-cream px-3.5 py-1.5 text-xs font-bold text-forest">
-              {totalProducts > 0
-                ? `${totalProducts.toLocaleString("en-IN")} products across ${categories.length} categories`
-                : "Fashion, electronics, home and more"}
+            <span className="inline-flex items-center gap-2 rounded-full border border-cream/25 bg-white/10 px-3.5 py-1.5 text-xs font-bold tracking-wide">
+              <Sparkles className="h-3.5 w-3.5 text-lime" aria-hidden="true" />
+              {totalProducts > 0 ? `${totalProducts.toLocaleString("en-IN")} products across 13 aisles` : "2,000 products across 13 aisles"}
             </span>
-            <h1 className="mt-5 max-w-xl font-display text-4xl font-extrabold leading-[1.02] tracking-[-0.045em] text-ink sm:text-5xl lg:text-6xl">
-              Big brands. Clear prices. One easy bag.
+            <h1 className="mt-6 max-w-xl font-display text-[2.6rem] font-extrabold leading-[1.02] tracking-[-0.04em] sm:text-6xl">
+              Everything you love, <span className="text-lime">beautifully graded.</span>
             </h1>
-            <p className="mt-5 max-w-lg text-base leading-7 text-muted">
-              Shop fashion for Men, Women, Boys and Girls, plus electronics,
-              grocery, furniture, home, beauty, fitness and more. Grade, your
-              ShopGrade Concierge, helps you find the right product and
-              estimates delivery before you order.
+            <p className="mt-5 max-w-lg text-base leading-7 text-cream/80">
+              From fashion and the latest electronics to furniture, home, grocery, beauty and more —
+              clear prices, real variants, and Grade, your concierge, to find exactly the right piece.
             </p>
-            <div className="mt-7 flex flex-wrap gap-3">
-              <Link href="/products" className={buttonStyles({ variant: "primary", size: "lg", className: "rounded-xl" })}>
-                Shop all products
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            <div className="mt-8 flex flex-wrap gap-3">
+              <Link href="/products?category=electronics" className={buttonStyles({ variant: "primary", size: "lg", className: "rounded-full bg-lime text-ink hover:bg-lime/90" })}>
+                Shop Electronics <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
-              <Link href="/products?tag=deal" className={buttonStyles({ variant: "secondary", size: "lg", className: "rounded-xl border border-[#e6e1d6]" })}>
-                See today&apos;s deals
+              <Link href="/products?category=fashion" className={buttonStyles({ variant: "secondary", size: "lg", className: "rounded-full border border-cream/30 bg-transparent text-cream hover:bg-white/10" })}>
+                Explore Fashion
               </Link>
             </div>
-            <ul className="mt-7 flex flex-wrap gap-x-5 gap-y-2 text-sm text-ink/80">
-              <li className="inline-flex items-center gap-1.5">
-                <Truck className="h-4 w-4 text-moss" aria-hidden="true" />
-                Free delivery over ₹999
-              </li>
-              <li className="inline-flex items-center gap-1.5">
-                <BadgeCheck className="h-4 w-4 text-moss" aria-hidden="true" />
-                Grade helps with sizes, delivery and demo orders
-              </li>
+            <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-cream/75">
+              <li className="inline-flex items-center gap-1.5"><Truck className="h-4 w-4 text-lime" aria-hidden="true" /> Free delivery over ₹999</li>
+              <li className="inline-flex items-center gap-1.5"><BadgeCheck className="h-4 w-4 text-lime" aria-hidden="true" /> Grade helps with choices, delivery & orders</li>
             </ul>
           </div>
-
-          <div className="mx-auto flex w-full max-w-sm flex-col gap-4">
+          <div className="mx-auto w-full max-w-sm">
             {heroProduct ? (
-              <>
-                <ProductCard product={heroProduct} priority />
-                {secondaryProduct ? (
-                  <Link
-                    href={`/products/${secondaryProduct.slug}`}
-                    className="flex w-full items-center gap-3 rounded-2xl border border-[#e6e1d6] bg-white p-3 shadow-[0_1px_2px_rgba(20,32,26,0.04)] transition-colors hover:border-moss focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest focus-visible:ring-offset-2"
-                  >
-                    <span className="block h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-[#efeae0] bg-white p-1">
-                      <SafeImage
-                        src={secondaryProduct.image}
-                        alt={secondaryProduct.imageAlt}
-                        className="h-full w-full object-contain"
-                      />
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block text-[11px] font-bold uppercase tracking-[0.08em] text-moss">
-                        Deal pick
-                      </span>
-                      <span className="mt-0.5 line-clamp-2 block text-xs font-semibold leading-snug text-ink">
-                        {secondaryProduct.name}
-                      </span>
-                      <span className="mt-1 block text-sm font-extrabold text-ink">
-                        {formatMinor(secondaryProduct.priceMinor, secondaryProduct.currency)}
-                      </span>
-                    </span>
-                  </Link>
-                ) : null}
-              </>
+              <Link href={`/products/${heroProduct.slug}`} className="group block overflow-hidden rounded-3xl bg-white p-4 text-ink shadow-soft transition-transform duration-300 hover:-translate-y-1">
+                <span className="block aspect-square overflow-hidden rounded-2xl bg-[#f7f7f5]">
+                  <SafeImage src={heroProduct.image} alt={heroProduct.imageAlt} loading="eager" fetchPriority="high" className="h-full w-full object-contain p-4 transition-transform duration-300 group-hover:scale-[1.04]" />
+                </span>
+                <span className="mt-4 block text-[11px] font-bold uppercase tracking-[0.14em] text-moss">Featured · {heroProduct.brand}</span>
+                <span className="mt-1 line-clamp-2 block font-display text-lg font-bold leading-snug">{heroProduct.name}</span>
+                <span className="mt-2 flex items-baseline gap-2">
+                  <span className="text-2xl font-extrabold tracking-tight">{formatMinor(heroProduct.priceMinor, heroProduct.currency)}</span>
+                  {heroProduct.compareAtPriceMinor ? <span className="text-sm text-muted line-through">{formatMinor(heroProduct.compareAtPriceMinor, heroProduct.currency)}</span> : null}
+                </span>
+              </Link>
             ) : (
-              <div className="flex aspect-square items-center justify-center rounded-2xl border border-dashed border-[#d9d3c6] bg-cream p-8 text-center text-sm text-muted">
+              <div className="flex aspect-square items-center justify-center rounded-3xl border border-dashed border-cream/30 p-8 text-center text-sm text-cream/70">
                 No active products yet. Run the catalog import to populate the storefront.
               </div>
             )}
@@ -211,164 +167,89 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <section aria-label="Store benefits" className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {/* Departments */}
+      <section aria-label="Departments" className="mt-12">
+        <SectionHead eyebrow="Departments" title="Shop by department" href="/products" cta="View all products" />
+        <div className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+          {DEPARTMENTS.map((dept) => {
+            const rail = rails.find((r) => r.slug === dept.slug);
+            const img = rail?.products[0];
+            return (
+              <Link key={dept.slug} href={`/products?category=${dept.slug}`} className="group overflow-hidden rounded-3xl border border-line bg-white transition-all duration-300 hover:-translate-y-1 hover:shadow-card">
+                <div className={`aspect-[4/3] ${dept.accent} p-5`}>
+                  {img ? (
+                    <SafeImage src={img.image} alt={img.imageAlt} className="h-full w-full rounded-2xl bg-white object-contain p-3 transition-transform duration-300 group-hover:scale-[1.04]" />
+                  ) : null}
+                </div>
+                <div className="p-5">
+                  <h3 className="font-display text-lg font-extrabold tracking-tight text-ink">{dept.name}</h3>
+                  <p className="mt-1 line-clamp-2 text-xs leading-5 text-muted">{dept.blurb}</p>
+                  <p className="mt-3 inline-flex items-center gap-1 text-sm font-bold text-moss">
+                    {rail && rail.total > 0 ? `${rail.total.toLocaleString("en-IN")} products` : "Shop now"}
+                    <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                  </p>
+                </div>
+              </Link>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Benefits */}
+      <section aria-label="Store benefits" className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {BENEFITS.map((item) => (
-          <div
-            key={item.title}
-            className="flex items-start gap-3 rounded-2xl border border-[#e6e1d6] bg-white p-4"
-          >
+          <div key={item.title} className="flex items-start gap-3 rounded-2xl border border-line bg-white p-4">
             <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cream text-moss">
               <item.icon className="h-5 w-5" aria-hidden="true" />
             </span>
             <div>
-              <h2 className="text-sm font-bold tracking-[-0.01em] text-ink">{item.title}</h2>
+              <h2 className="text-sm font-bold text-ink">{item.title}</h2>
               <p className="mt-0.5 text-xs leading-5 text-muted">{item.copy}</p>
             </div>
           </div>
         ))}
       </section>
 
-      {topCategories.length > 0 ? (
-        <section id="categories" className="mt-14 scroll-mt-28">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-[0.16em] text-moss">
-                Browse the aisles
-              </p>
-              <h2 className="mt-1.5 font-display text-2xl font-extrabold tracking-[-0.035em] sm:text-3xl">
-                Shop by category
-              </h2>
+      {/* Curated department rails */}
+      {rails.filter((r) => r.products.length > 0).map((rail) => {
+        const dept = DEPARTMENTS.find((d) => d.slug === rail.slug)!;
+        const items = rail.products.filter((p) => p.id !== heroProduct?.id).slice(0, 4);
+        if (items.length === 0) return null;
+        return (
+          <section key={rail.slug} className="mt-16">
+            <SectionHead eyebrow={dept.name} title={`Top in ${dept.name}`} href={`/products?category=${dept.slug}`} cta={`All ${dept.name}`} />
+            <div className="mt-6 grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-4">
+              {items.map((product) => <ProductCard key={product.id} product={product} />)}
             </div>
-            <Link
-              href="/products"
-              className="inline-flex items-center gap-1.5 text-sm font-semibold text-moss hover:underline"
-            >
-              View all products
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
-          </div>
-          <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-            {topCategories.map((category) => (
-              <Link
-                key={category.id}
-                href={`/products?category=${encodeURIComponent(category.slug)}`}
-                className="group overflow-hidden rounded-2xl border border-[#e6e1d6] bg-white transition-shadow hover:shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest focus-visible:ring-offset-2"
-              >
-                <div className="aspect-[5/3] bg-[#faf9f6] p-4">
-                  <SafeImage
-                    src={category.image}
-                    alt={category.imageAlt}
-                    className="h-full w-full object-contain transition-transform duration-300 group-hover:scale-[1.04]"
-                  />
-                </div>
-                <div className="flex items-center justify-between gap-2 border-t border-[#efeae0] px-4 py-3">
-                  <h3 className="truncate text-sm font-bold tracking-[-0.01em] text-ink">
-                    {category.name}
-                  </h3>
-                  <span className="shrink-0 text-xs text-muted">
-                    {category.productCount.toLocaleString("en-IN")}
-                  </span>
-                </div>
-              </Link>
-            ))}
-            <Link
-              href="/products"
-              className="group flex flex-col justify-between rounded-2xl bg-forest p-5 text-white transition-colors hover:bg-moss focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-forest focus-visible:ring-offset-2"
-            >
-              <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-lime text-ink">
-                <ArrowRight className="h-5 w-5" aria-hidden="true" />
-              </span>
-              <span>
-                <span className="block font-display text-lg font-extrabold tracking-[-0.02em]">
-                  All products
-                </span>
-                <span className="mt-0.5 block text-xs text-cream/75">
-                  {totalProducts.toLocaleString("en-IN")} items across{" "}
-                  {categories.length} categories
-                </span>
-              </span>
-            </Link>
-          </div>
-        </section>
-      ) : null}
+          </section>
+        );
+      })}
 
       {dealProducts.length > 0 ? (
-        <section className="mt-14">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-[0.16em] text-berry">
-                Price drops
-              </p>
-              <h2 className="mt-1.5 font-display text-2xl font-extrabold tracking-[-0.035em] sm:text-3xl">
-                Deals worth a look
-              </h2>
-            </div>
-            <Link
-              href="/products?tag=deal"
-              className="inline-flex items-center gap-1.5 text-sm font-semibold text-moss hover:underline"
-            >
-              All deals
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
-          </div>
+        <section className="mt-16 rounded-[2rem] bg-cream p-6 sm:p-10">
+          <SectionHead eyebrow="Price drops" title="Deals worth a look" href="/products?tag=deal" cta="All deals" />
           <div className="mt-6 grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-4">
-            {dealProducts.map((product) => (
-              <ProductCard key={product.id} product={product} />
-            ))}
+            {dealProducts.map((product) => <ProductCard key={product.id} product={product} />)}
           </div>
         </section>
       ) : null}
 
-      <section className="mt-14">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-moss">Catalog</p>
-            <h2 className="mt-1.5 font-display text-2xl font-extrabold tracking-[-0.035em] sm:text-3xl">
-              Popular picks
-            </h2>
-          </div>
-          <Link
-            href="/products?sort=rating"
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-moss hover:underline"
-          >
-            Browse top rated
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </Link>
-        </div>
+      <section className="mt-16">
+        <SectionHead eyebrow="Catalog" title="Popular picks" href="/products?sort=rating" cta="Browse top rated" />
         {popularProducts.length > 0 ? (
           <div className="mt-6 grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-4">
-            {popularProducts.map((product, index) => (
-              <ProductCard key={product.id} product={product} priority={index < 4} />
-            ))}
+            {popularProducts.map((product, i) => <ProductCard key={product.id} product={product} priority={i < 4} />)}
           </div>
         ) : (
-          <div className="mt-6 rounded-2xl border border-[#e6e1d6] bg-white p-8 text-sm text-muted">
-            No active products are available yet.
-          </div>
+          <div className="mt-6 rounded-2xl border border-line bg-white p-8 text-sm text-muted">No active products are available yet.</div>
         )}
       </section>
 
       {arrivalProducts.length > 0 ? (
-        <section className="mt-14">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-[0.16em] text-moss">Just in</p>
-              <h2 className="mt-1.5 font-display text-2xl font-extrabold tracking-[-0.035em] sm:text-3xl">
-                New arrivals
-              </h2>
-            </div>
-            <Link
-              href="/products?sort=newest"
-              className="inline-flex items-center gap-1.5 text-sm font-semibold text-moss hover:underline"
-            >
-              See what&apos;s new
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
-          </div>
+        <section className="mt-16">
+          <SectionHead eyebrow="Just in" title="New arrivals" href="/products?sort=newest" cta="See what's new" />
           <div className="mt-6 grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-4">
-            {arrivalProducts.map((product) => (
-              <ProductCard key={product.id} product={product} />
-            ))}
+            {arrivalProducts.map((product) => <ProductCard key={product.id} product={product} />)}
           </div>
         </section>
       ) : null}

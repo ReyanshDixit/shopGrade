@@ -100,9 +100,10 @@ done
 
 ## Phase 3 — Grade agent, tools and shipping rules (done)
 
-1. `src/lib/ai/grade/tools.ts` defines and executes the five tools
+1. `src/lib/ai/grade/tools.ts` defines and executes the six tools
    (`search_products`, `get_product_details`, `place_demo_order`,
-   `get_order_status`, `estimate_shipping`) with Zod-validated arguments.
+   `get_order_status`, `estimate_shipping`, `list_user_orders`) with
+   Zod-validated arguments.
 2. `src/lib/ai/grade/agent.ts` adds the Grade identity/system prompt, the
    deterministic tool planner and the optional local Ollama `/api/chat` tool
    loop with grounded-response validation and deterministic fallback.
