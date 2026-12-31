@@ -1,3 +1,8 @@
+import { vi } from "vitest";
+vi.mock("@prisma/client", () => ({
+  Prisma: { sql: (s: TemplateStringsArray, ...v: unknown[]) => ({ s, v }), join: (v: unknown[]) => v, empty: {} },
+  PrismaClient: class { $connect() {} $disconnect() {} },
+}));
 import { describe, expect, it } from "vitest";
 import {
   GRADE_IDENTITY,
