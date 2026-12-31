@@ -210,7 +210,7 @@ export default async function ProductDetailPage({
             <p>
               <span className="font-semibold text-ink">Free delivery over ₹999.</span>{" "}
               Easy 7-day returns on unused items. Ask Grade, your ShopGrade
-              Concierge, for delivery estimates or to place a demo order.
+              Concierge, for delivery estimates or to place an order.
             </p>
           </div>
 

@@ -8,6 +8,10 @@ import {
 } from "@/lib/ai/grade/provider";
 import { GRADE_TOOL_DEFINITIONS, executeGradeTool } from "@/lib/ai/grade/tools";
 
+vi.mock("@prisma/client", () => ({
+  Prisma: { sql: (s: TemplateStringsArray, ...v: unknown[]) => ({ s, v }), join: (v: unknown[]) => v, empty: {} },
+  PrismaClient: class { $connect() {} $disconnect() {} },
+}));
 const messages = [{ role: "user" as const, content: "show me boys t-shirts" }];
 
 function jsonResponse(payload: unknown, status = 200): Response {

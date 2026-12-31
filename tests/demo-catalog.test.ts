@@ -56,7 +56,7 @@ describe("fashion catalog dataset", () => {
       expect(product.priceMinor).toBeGreaterThan(0);
       expect(product.images).toHaveLength(2);
       for (const image of product.images) {
-        expect(image).toMatch(/^\/api\/catalog\/image\?slug=[a-z0-9-]+&view=[12]$/);
+        expect(image).toMatch(/^https:\/\/images\.unsplash\.com\/photo-[a-z0-9-]+\?/);
       }
       expect(product.description.length).toBeGreaterThanOrEqual(40);
       expect(product.stock).toBeGreaterThanOrEqual(0);
@@ -120,7 +120,7 @@ describe("buildCatalogRows", () => {
     for (const image of rows.images) {
       expect(image.id).toMatch(/^sgf\d{4}-img-[12]$/);
       expect(image.status).toBe("READY");
-      expect(String(image.url)).toMatch(/^\/api\/catalog\/image\?/);
+      expect(String(image.url)).toMatch(/^https:\/\/images\.unsplash\.com\//);
     }
   });
 });

@@ -280,7 +280,7 @@ export default async function ProductsPage({
           ) : (
             <div className="mt-5 flex flex-col items-center rounded-2xl border border-[#e6e1d6] bg-white px-6 py-16 text-center">
               <h2 className="font-display text-2xl font-bold tracking-[-0.03em]">
-                Nothing matched that search
+                No products found — try a broader category
               </h2>
               <p className="mt-2 max-w-md text-sm text-muted">
                 Try a broader keyword, remove a filter, or browse the full catalog.

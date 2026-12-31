@@ -11,11 +11,22 @@ const product = {
   variants: [{ id: "v1", size: "8-9Y", sku: "SG-1", priceMinor: 79900, available: 12 }],
 };
 vi.mock("@/lib/search/hybrid-search", () => ({
-  hybridSearchProducts: vi.fn(async (query: string) =>
-    /weather/i.test(query) ? { products: [], total: 0 } : { products: [product], total: 1 }),
+  hybridSearchProducts: vi.fn(async (input: { query: string }) =>
+    /weather/i.test(input.query)
+      ? { hits: [], total: 0, intent: {}, embeddingUsed: false, backend: "lexical", tookMs: 1 }
+      : { hits: [{ product, score: 1, textScore: 1, vectorScore: 0 }], total: 1, intent: {}, embeddingUsed: false, backend: "lexical", tookMs: 1 }),
 }));
 vi.mock("@/lib/db", () => ({ db: () => ({}) }));
-vi.mock("@/lib/services/product-service", () => ({ getProductBySlug: vi.fn(async () => null) }));
+vi.mock("@/lib/services/product-service", () => ({
+  getProductBySlug: vi.fn(async () => ({
+    id: product.id, name: product.name, slug: product.slug, brand: product.brand,
+    category: { name: "Tops", slug: "boys-tops" }, priceMinor: product.priceMinor,
+    compareAtPriceMinor: null, currency: "INR", rating: 4.4, reviewCount: 40,
+    image: product.images[0], imageAlt: product.name, catalogSource: "DEMO",
+    purchasable: true, inStock: true, totalAvailable: 12,
+    variants: [{ id: "v1", name: "8-9Y", sku: "SG-1", priceMinor: 79900, available: 12, inStock: true }],
+  })),
+}));
 vi.mock("@/lib/services/order-service", () => ({
   getOrderForUser: vi.fn(async () => null),
   listOrdersForUser: vi.fn(async () => []),
