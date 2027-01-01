@@ -1,5 +1,7 @@
 import importlib.util
 import json
+import os
+from unittest.mock import patch
 import tempfile
 import threading
 import urllib.error
@@ -59,6 +61,18 @@ class PreviewTests(unittest.TestCase):
                 server.server_close()
                 mobile.ACTIVE[0].close()
                 mobile.ACTIVE = None
+
+    def test_public_git_ref_and_ios_cache(self):
+        def pkt(value):
+            return f"{len(value)+4:04x}".encode()+value
+        sha = b"c"*40
+        data = pkt(b"# service=git-upload-pack\n")+b"0000"+pkt(sha+b" refs/heads/main\n")+b"0000"
+        self.assertEqual(mobile.parse_main_ref(data), sha.decode())
+        with tempfile.TemporaryDirectory() as directory:
+            with patch.dict(os.environ, {"HOME": "/", "TMPDIR": directory}):
+                cache = mobile.writable_cache()
+                self.assertEqual(cache.parent, Path(directory))
+                self.assertTrue(cache.is_dir())
 
     def test_wrong_commit_and_traversal(self):
         with tempfile.TemporaryDirectory() as d:
