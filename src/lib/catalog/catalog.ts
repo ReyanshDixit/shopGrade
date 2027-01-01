@@ -374,11 +374,31 @@ const catalogSchema = z.object({
   })).optional(),
 });
 
+export function isCatalogSourceImageUrl(product: Pick<CatalogProduct, "source" | "imageUrl">): boolean {
+  try {
+    const raw = product.imageUrl.match(/^https:\/\/([^/?#]+)(\/[^?#]*)$/);
+    if (!raw || /[^\x21-\x7E]/.test(product.imageUrl) || product.imageUrl.includes("\\")) return false;
+    const url = new URL(product.imageUrl);
+    if (url.protocol !== "https:" || raw[1] !== url.hostname || url.username || url.password || url.port || url.search || url.hash) return false;
+    const mediaPath = decodeURIComponent(raw[2]!);
+    if (mediaPath.includes("\\") || mediaPath.split("/").some((part) => part === "." || part === "..")) return false;
+    if (product.source === "dummyjson") return url.hostname === "cdn.dummyjson.com" && /^\/product-images\/[^/]+\/[^/]+\/(?:[1-9][0-9]*|thumbnail)\.webp$/.test(mediaPath);
+    if (url.hostname === "m.media-amazon.com") return /^\/images\/I\/[A-Za-z0-9_+\-]+(?:\._[A-Za-z0-9_,]+)?\.(?:jpe?g|png|webp)$/i.test(mediaPath);
+    return url.hostname === "amazon-berkeley-objects.s3.amazonaws.com" && /^\/images\/(?:original|small)\/[0-9a-f]{2}\/[0-9a-f]{8}\.jpg$/.test(mediaPath);
+  } catch {
+    return false;
+  }
+}
+
 export function canonicalCatalogImageKey(value: string): string {
   const url = new URL(value);
   const path = decodeURIComponent(url.pathname);
   if (url.hostname === "m.media-amazon.com") {
     const match = path.match(/^\/images\/I\/([^/]+?)(?:\._[^/]+)?\.(?:jpe?g|png|webp)$/i);
+    if (match) return `${url.hostname}:${match[1]}`;
+  }
+  if (url.hostname === "amazon-berkeley-objects.s3.amazonaws.com") {
+    const match = path.match(/^\/images\/(?:original|small)\/([0-9a-f]{2}\/[0-9a-f]{8}\.jpg)$/);
     if (match) return `${url.hostname}:${match[1]}`;
   }
   return `${url.hostname}${path}`;
@@ -444,8 +464,8 @@ export function validateDemoCatalog(input: unknown): string[] {
     if (!ROOT_CATEGORY_SLUGS.includes(product.category as (typeof ROOT_CATEGORY_SLUGS)[number])) {
       errors.push(`product ${product.id} references unknown category ${product.category}`);
     }
-    if (!product.imageUrl.startsWith("https://")) {
-      errors.push(`product ${product.id} has non-https image URL`);
+    if (!isCatalogSourceImageUrl(product)) {
+      errors.push(`product ${product.id} has unsupported source image URL`);
     }
     try {
       const key = canonicalCatalogImageKey(product.imageUrl);
@@ -457,7 +477,7 @@ export function validateDemoCatalog(input: unknown): string[] {
     if (product.priceEstimate) {
       const ref = priceRefs.get(product.priceEstimate.referenceId);
       const prices = ref?.samples.map((sample) => sample.priceMinor) ?? [];
-      if (!ref || ref.category !== product.category || product.priceEstimate.amountMinor < Math.min(...prices) || product.priceEstimate.amountMinor > Math.max(...prices)) {
+      if (!ref || ref.category !== product.category || !prices.includes(product.priceEstimate.amountMinor)) {
         errors.push(`product ${product.id} has unsupported market price estimate`);
       }
     }

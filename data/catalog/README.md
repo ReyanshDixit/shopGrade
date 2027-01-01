@@ -24,28 +24,29 @@ catalog alongside curated fashion coverage.
 | --- | ---: |
 | Fashion (Men, Women, Boys, Girls) | 375 |
 | Electronics & Accessories | 274 |
-| Grocery | 237 |
+| Grocery | 207 |
 | Furniture | 227 |
 | Home Decor | 236 |
-| Home & Kitchen | 154 |
-| Beauty & Personal Care | 140 |
-| Health & Wellness | 95 |
+| Home & Kitchen | 157 |
+| Beauty & Personal Care | 151 |
+| Health & Wellness | 109 |
 | Sports & Fitness | 34 |
 | Books & Stationery | 64 |
 | Tools & Hardware | 71 |
 | Automotive | 50 |
-| Pet Supplies | 43 |
+| Pet Supplies | 45 |
 | **Total** | **2,000** |
 
 ## IDs, images and provenance
 
 Product ids are `sgc` + the first 12 hex characters of
-`SHA-1("<source>:<sourceId>")`, so retained ids and slugs stay stable across re-imports. The 37 retired
+`SHA-1("<source>:<sourceId>")`, so retained ids and slugs stay stable across re-imports. The 39 retired
 identities are preserved verbatim in `retiredProducts` and receive `ARCHIVED`
 status only if present as demo database rows; fresh entries have separate IDs.
 
 Images are the authentic remote image URLs from the source datasets
-(`m.media-amazon.com` for ABO, `cdn.dummyjson.com` for DummyJSON). The import
+(`m.media-amazon.com` or the official ABO image archive for ABO,
+`cdn.dummyjson.com` for DummyJSON). The import
 script stores the image URL and every product has at least one image.
 
 Sources and attribution are recorded in the file's `attribution` block:
@@ -54,8 +55,8 @@ Sources and attribution are recorded in the file's `attribution` block:
   names, brands, bullet descriptions, colour when present, image URLs).
 - **DummyJSON** — 105 products, MIT (real titles, descriptions and image URLs).
 
-914 active listings have a `priceEstimate` backed by 43 comparable Indian
-retail reference groups under `marketPricing`; 1,086 unmatched products keep
+1,512 active listings have a `priceEstimate` backed by 402 comparable Indian
+retail reference groups under `marketPricing`; 488 unmatched products keep
 existing deterministic demonstration prices. Comparable amounts are prices
 observed for comparable listings, not exact or live prices for the catalog SKU.
 No artificial discount is displayed for a comparable estimate. Other commercial
@@ -65,7 +66,7 @@ Regenerate/re-import with `pnpm catalog:import` (and `pnpm db:seed` for a full
 local seed). The runtime validator is `src/lib/catalog/catalog.ts`.
 
 
-## Image and taxonomy reconciliation (2027-01-01)
+## Initial image and taxonomy reconciliation (PR #7)
 
 The original 2,000 records had 1,896 distinct canonical URL keys: 53 duplicate
 groups affected 157 products. `image-audit.json` records source matching against
@@ -102,3 +103,42 @@ scope. Pagination links preserve selected category, filters, sort and page
 size; changing filters resets the page. Narrow explicit product-name guards
 exclude accessories from plain headphone searches and non-food items from
 `dog food` / `cat food` queries, while allowing explicit accessory requests.
+
+
+## Full media audit and price coverage follow-up
+
+The follow-up scanned the exact final primary asset for every active product:
+2,000/2,000 HTTP 200 decodes, 2,000 distinct URL keys, file SHA-256 hashes and
+normalized-pixel SHA-256 hashes. All 1,895 ABO and 105 DummyJSON asset URLs
+match official source records. Two broken Amazon CDN links now use the exact
+official ABO archive image, four unavailable DummyJSON primary URLs and two
+exact duplicate watch thumbnails use verified same-listing alternate images.
+Two generic placeholder-only grocery records were archived without rewriting
+their identities and replaced by separate genuine same-type listings. The
+historical PR #7 audit remains unchanged; current exact evidence is
+`data/catalog/image-verification-v2.json` (including source membership,
+per-item URL, byte and pixel digests, and recheck metadata).
+
+All 22 equal perceptual-hash candidate pairs were reviewed; legitimate variants
+may look similar. This is a snapshot of remote availability, not a guarantee
+of perpetual CDN health or exhaustive human image review. The runtime never
+silently substitutes unrelated images.
+
+Thirty obvious taxonomy errors in the previous grocery aisle were corrected
+(supplements, personal care, pet food and cleaning supplies) with stable product
+identities. Existing order history and production databases were not changed.
+
+To rerun the read-only network audit on a machine with Python 3, Pillow and
+curl supporting parallel transfers, use a fresh output directory (reuse an
+existing directory only to resume an interrupted audit):
+
+```sh
+python -m pip install Pillow==13.0.0
+python scripts/audit-catalog-images.py --out /tmp/shopgrade-media-audit --parallel 4 --budget-seconds 1200
+python scripts/test-audit-catalog-images.py
+```
+
+The audit limits parallelism, transfer size, retries/time and host scope. The
+optional Pillow dependency is not used by the storefront runtime. It commits
+no source image binaries. See the follow-up verification report in
+`docs/CATALOG-FOLLOWUP-REPORT.md`.
