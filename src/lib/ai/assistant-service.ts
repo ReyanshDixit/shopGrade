@@ -52,6 +52,7 @@ export interface RunAssistantInput {
   user: SessionUser | null;
   cart?: AssistantCartSummary | null;
   llm?: LlmRewriteOptions;
+  policyOnly?: boolean;
 }
 
 type AssistantDraft = Omit<AssistantResponse, "conversationId" | "intent" | "filters"> & {
@@ -363,6 +364,7 @@ async function handlePolicy(
   const { context, citations, abstained } = await buildApprovedKnowledgeContext(parsed.raw, {
     limit: 2,
     roles: [],
+    useSemantic: llm?.disabled ? false : undefined,
   });
   if (abstained || citations.length === 0) {
     return {
@@ -746,7 +748,8 @@ function handleFallback(parsed: ParsedAssistantQuery): AssistantDraft {
  */
 export async function runAssistant(input: RunAssistantInput): Promise<AssistantResponse> {
   const message = input.message.trim().replace(/\s+/g, " ").slice(0, 1000);
-  const parsed = resolveParsedQuery(message, input.history);
+  const resolved = resolveParsedQuery(message, input.history);
+  const parsed: ParsedAssistantQuery = input.policyOnly ? { ...resolved, baseIntent: "policy" } : resolved;
   const intent: AssistantIntent = toAssistantIntent(parsed);
   const conversationId = input.conversationId ?? randomUUID();
 

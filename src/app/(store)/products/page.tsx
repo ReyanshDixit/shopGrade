@@ -5,7 +5,7 @@ import { ProductCard } from "@/components/store/product-card";
 import { SortSelect } from "@/components/store/sort-select";
 import { PriceFilter } from "@/components/store/price-filter";
 import { buttonStyles } from "@/components/ui/button";
-import { parseProductSearchParams, type RawSearchParams } from "@/lib/search/query";
+import { parseProductSearchParams, productListingBaseParams, productListingHref, type RawSearchParams } from "@/lib/search/query";
 import { searchProducts, type SearchResult } from "@/lib/services/search-service";
 import { hasActiveFilters } from "@/lib/search/query";
 import { logger } from "@/lib/logger";
@@ -28,32 +28,6 @@ const TAG_LABELS: Record<string, string> = {
 
 function tagLabel(tag: string): string {
   return TAG_LABELS[tag] ?? tag.replace(/-/g, " ");
-}
-
-function toBaseParams(input: ProductSearchInput): Record<string, string> {
-  const params: Record<string, string> = {};
-  if (input.q) params.q = input.q;
-  if (input.category) params.category = input.category;
-  if (input.brand) params.brand = input.brand;
-  if (input.tag) params.tag = input.tag;
-  if (input.minPrice !== undefined) params.minPrice = String(input.minPrice);
-  if (input.maxPrice !== undefined) params.maxPrice = String(input.maxPrice);
-  if (input.sort !== "relevance") params.sort = input.sort;
-  return params;
-}
-
-function hrefWith(
-  base: Record<string, string>,
-  overrides: Record<string, string | undefined>,
-): string {
-  const params = new URLSearchParams(base);
-  for (const [key, value] of Object.entries(overrides)) {
-    if (value === undefined) params.delete(key);
-    else params.set(key, value);
-  }
-  params.delete("page");
-  const query = params.toString();
-  return query ? `/products?${query}` : "/products";
 }
 
 function emptyResult(input: ProductSearchInput): SearchResult {
@@ -89,7 +63,7 @@ export default async function ProductsPage({
   const raw = await searchParams;
   const input = parseProductSearchParams(raw);
   const result = await loadResults(input);
-  const base = toBaseParams(input);
+  const base = productListingBaseParams(input);
   const filtersActive = hasActiveFilters(input);
   const start = result.total === 0 ? 0 : (result.page - 1) * result.limit + 1;
   const end = Math.min(result.total, result.page * result.limit);
@@ -127,7 +101,7 @@ export default async function ProductsPage({
         <p className="max-w-2xl text-sm text-muted">
           {filtersActive
             ? `${result.total.toLocaleString("en-IN")} matching product${result.total === 1 ? "" : "s"} found.`
-            : "Fashion for Men, Women, Boys and Girls across tops, bottoms, dresses, outerwear, footwear and accessories."}
+            : "Browse products across fashion, electronics, home, kitchen, furniture and more."}
         </p>
       </div>
 
@@ -159,7 +133,7 @@ export default async function ProductsPage({
                     return (
                       <li key={facet.value}>
                         <Link
-                          href={hrefWith(base, {
+                          href={productListingHref(base, {
                             category: selected ? undefined : facet.value,
                           })}
                           aria-current={selected ? "true" : undefined}
@@ -192,7 +166,7 @@ export default async function ProductsPage({
                     return (
                       <li key={facet.value}>
                         <Link
-                          href={hrefWith(base, {
+                          href={productListingHref(base, {
                             brand: selected ? undefined : facet.value,
                           })}
                           aria-current={selected ? "true" : undefined}
@@ -225,7 +199,7 @@ export default async function ProductsPage({
                     return (
                       <Link
                         key={facet.value}
-                        href={hrefWith(base, {
+                        href={productListingHref(base, {
                           tag: selected ? undefined : facet.value,
                         })}
                         className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold capitalize transition-colors ${
@@ -295,7 +269,7 @@ export default async function ProductsPage({
             <nav aria-label="Pagination" className="mt-10 flex flex-wrap items-center justify-center gap-2">
               {result.page > 1 ? (
                 <Link
-                  href={hrefWith(base, { page: String(result.page - 1) })}
+                  href={productListingHref(base, { page: String(result.page - 1) })}
                   rel="prev"
                   className="inline-flex h-10 items-center gap-1 rounded-xl border border-[#e6e1d6] bg-white px-4 text-sm font-semibold text-ink transition-colors hover:bg-cream"
                 >
@@ -306,7 +280,7 @@ export default async function ProductsPage({
               {pageNumbers.map((page) => (
                 <Link
                   key={page}
-                  href={hrefWith(base, { page: String(page) })}
+                  href={productListingHref(base, { page: String(page) })}
                   aria-current={page === result.page ? "page" : undefined}
                   className={`inline-flex h-10 w-10 items-center justify-center rounded-xl text-sm font-semibold transition-colors ${
                     page === result.page
@@ -319,7 +293,7 @@ export default async function ProductsPage({
               ))}
               {result.page < result.totalPages ? (
                 <Link
-                  href={hrefWith(base, { page: String(result.page + 1) })}
+                  href={productListingHref(base, { page: String(result.page + 1) })}
                   rel="next"
                   className="inline-flex h-10 items-center gap-1 rounded-xl border border-[#e6e1d6] bg-white px-4 text-sm font-semibold text-ink transition-colors hover:bg-cream"
                 >

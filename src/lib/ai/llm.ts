@@ -11,6 +11,7 @@ export interface LlmConfig {
 }
 
 export interface LlmRewriteOptions {
+  disabled?: boolean;
   fetchImpl?: typeof fetch;
   config?: Partial<LlmConfig>;
 }
@@ -145,6 +146,7 @@ export async function rewriteReplyWithLlm(
   options: LlmRewriteOptions = {},
 ): Promise<LlmRewriteResult> {
   const fallback: LlmRewriteResult = { text: input.draftReply, aiGenerated: false };
+  if (options.disabled) return fallback;
   const config = await resolveConfig(options);
   if (!config) return fallback;
 

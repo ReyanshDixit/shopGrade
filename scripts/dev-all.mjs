@@ -98,11 +98,11 @@ function ensureEnvFile() {
       throw new Error(".env is missing and .env.example was not found");
     }
     const secret = randomBytes(48).toString("base64");
-    const content = readFileSync(path.join(ROOT, ".env.example"), "utf8").replace(
-      /^AUTH_SECRET=.*$/m,
-      `AUTH_SECRET=${secret}`,
-    );
-    writeFileSync(envPath, content, "utf8");
+    const content = readFileSync(path.join(ROOT, ".env.example"), "utf8")
+      .replace(/^AUTH_SECRET=.*$/m, `AUTH_SECRET=${secret}`)
+      .replace(/^SEED_ADMIN_PASSWORD=.*$/m, `SEED_ADMIN_PASSWORD=${randomBytes(24).toString("hex")}`)
+      .replace(/^SEED_DEMO_PASSWORD=.*$/m, `SEED_DEMO_PASSWORD=${randomBytes(24).toString("hex")}`);
+    writeFileSync(envPath, content, { encoding: "utf8", mode: 0o600, flag: "wx" });
     log("Created .env from .env.example with a generated AUTH_SECRET.");
   }
   return parseEnvFile(envPath);
@@ -308,7 +308,7 @@ async function main() {
   log(`ShopGrade is running at ${APP_URL}`);
   console.log(`[dev:all]   Storefront : ${APP_URL}`);
   console.log(`[dev:all]   Grade      : ${APP_URL}/assistant`);
-  console.log(`[dev:all]   Admin      : ${APP_URL}/admin  (admin@shopgrade.local / ShopGrade#2026)`);
+  console.log(`[dev:all]   Admin      : ${APP_URL}/admin  (admin@shopgrade.local; use private SEED_ADMIN_PASSWORD)`);
   console.log(`[dev:all]   Health     : ${APP_URL}/api/health`);
   console.log("[dev:all] Press Ctrl+C to stop web and worker.\n");
   openBrowser(APP_URL);

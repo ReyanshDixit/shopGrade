@@ -7,6 +7,7 @@ import { LogOut } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { apiFetch } from "@/lib/api-client";
+import { resetGradeClientSession } from "@/lib/grade-client-session";
 
 export function LogoutButton() {
   const router = useRouter();
@@ -19,6 +20,7 @@ export function LogoutButton() {
       return result;
     },
     onSuccess: () => {
+      resetGradeClientSession();
       queryClient.clear();
       toast.success("Signed out");
       router.push("/");

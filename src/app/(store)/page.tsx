@@ -103,7 +103,7 @@ export default async function HomePage() {
     "@context": "https://schema.org", "@type": "Organization", name: "ShopGrade",
     url: absoluteUrl("/"),
     description:
-      "ShopGrade is an India-focused online storefront with 2,000 products across 13 aisles and Grade, the ShopGrade Concierge, who searches the live catalog, estimates shipping and places demo orders grounded in real order data.",
+      "ShopGrade is an India-focused online storefront with 2,000 products across 13 aisles and Grade, the ShopGrade Concierge, who searches the live catalog, provides delivery estimates and account order help.",
   };
   const websiteLd = {
     "@context": "https://schema.org", "@type": "WebSite", name: "ShopGrade",

@@ -1,8 +1,11 @@
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
-import { conflict, notFound, unprocessable } from "@/lib/errors";
-import { decimalToMinor, formatMinor } from "@/lib/money";
+import { getEnv } from "@/lib/env";
+import { ApiError, conflict, notFound, unprocessable } from "@/lib/errors";
+import { containsSensitiveCredentials, redactCatalogPersonalData, storedDemoEta } from "./protocol";
+import { createHash } from "node:crypto";
+import { calculateTotals, decimalToMinor, formatMinor, FREE_SHIPPING_THRESHOLD_MINOR } from "@/lib/money";
 import { hybridSearchProducts } from "@/lib/search/hybrid-search";
 import {
   getProductBySlug,
@@ -152,6 +155,7 @@ GRADE_TOOL_DEFINITIONS.push(listUserOrdersDefinition);
 
 export interface GradeToolContext {
   user: SessionUser | null;
+  demoOrderKey?: string;
 }
 
 export interface GradeToolTrace {
@@ -349,6 +353,7 @@ export interface PlaceDemoOrderResult {
   unitPriceMinor: number;
   subtotalMinor: number;
   shippingMinor: number;
+  taxMinor: number;
   totalMinor: number;
   currency: string;
   shippingZone: string;
@@ -370,19 +375,22 @@ export async function placeDemoOrderTool(input: {
   quantity: number;
   address?: unknown;
   user: SessionUser;
+  requestKey: string;
 }): Promise<PlaceDemoOrderResult> {
-  const quantity = Math.max(1, Math.min(10, Math.floor(input.quantity)));
-  if (!Number.isFinite(input.quantity) || quantity < 1) {
+  if (getEnv().PAYMENTS_DEMO_MODE === false) throw conflict("Demo ordering is disabled");
+  if (!/^[0-9a-f]{64}$/.test(input.requestKey)) throw unprocessable("Invalid demo request key");
+  const quantity = input.quantity;
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > 10) {
     throw unprocessable("Quantity must be between 1 and 10");
   }
   const identifier = input.productId.trim();
   const product = await db().product.findFirst({
-    where: { status: "ACTIVE", OR: [{ id: identifier }, { slug: identifier.toLowerCase() }] },
+    where: { status: "ACTIVE", catalogSource: "DEMO", OR: [{ id: identifier }, { slug: identifier.toLowerCase() }] },
     include: {
       variants: { where: { isActive: true }, orderBy: { price: "asc" } },
     },
   });
-  if (!product) throw notFound("Product not found");
+  if (!product || product.status !== "ACTIVE" || product.catalogSource !== "DEMO") throw notFound("Demo product not found");
   const variant =
     product.variants.find((row) => row.stock - row.reserved >= quantity) ??
     product.variants.find((row) => row.stock - row.reserved > 0);
@@ -411,17 +419,26 @@ export async function placeDemoOrderTool(input: {
     destination,
   });
   const unitPriceMinor = decimalToMinor(variant.price);
-  const subtotalMinor = unitPriceMinor * quantity;
-  const shippingMinor = estimate.shippingMinor;
-  const totalMinor = subtotalMinor + shippingMinor;
-  const { generateOrderNumber, minorToDecimal } = await import("@/lib/services/order-service");
-  const orderNumber = generateOrderNumber();
+  const { subtotalMinor, shippingMinor, taxMinor, totalMinor } = calculateTotals([{ unitPriceMinor, quantity }]);
+  const { minorToDecimal } = await import("@/lib/services/order-service");
+  const key = createHash("sha256").update(JSON.stringify([input.requestKey, product.id, quantity, shippingAddress.postalCode])).digest("hex");
+  const orderNumber = `SG-${key.slice(0, 16).toUpperCase()}-${key.slice(16, 32).toUpperCase()}`;
+  if (await db().order.findFirst({ where: { orderNumber, userId: input.user.id }, select: { id: true } })) {
+    throw conflict("This exact demo order was already submitted. Check your orders before creating another.");
+  }
 
   const order = await db().$transaction(async (tx) => {
+    const eligible = await tx.$queryRaw<{ id: string }[]>`
+      SELECT "id" FROM "Product"
+      WHERE "id" = ${product.id} AND "status" = 'ACTIVE' AND "catalogSource" = 'DEMO'
+      FOR UPDATE
+    `;
+    if (eligible.length !== 1) throw conflict("Demo product is no longer eligible");
     const locked = await tx.$queryRaw<{ id: string; stock: number }[]>`
       UPDATE "ProductVariant"
       SET "stock" = "stock" - ${quantity}
-      WHERE "id" = ${variant.id} AND "stock" - "reserved" >= ${quantity}
+      WHERE "id" = ${variant.id} AND "productId" = ${product.id} AND "isActive" = TRUE
+        AND "stock" - "reserved" >= ${quantity}
       RETURNING "id", "stock"
     `;
     if (locked.length !== 1) throw conflict("Not enough stock available for this product");
@@ -434,7 +451,7 @@ export async function placeDemoOrderTool(input: {
         subtotal: minorToDecimal(subtotalMinor),
         discountTotal: minorToDecimal(0),
         shippingTotal: minorToDecimal(shippingMinor),
-        taxTotal: minorToDecimal(0),
+        taxTotal: minorToDecimal(taxMinor),
         grandTotal: minorToDecimal(totalMinor),
         shippingAddress: shippingAddress as Prisma.InputJsonValue,
         email: input.user.email,
@@ -459,7 +476,7 @@ export async function placeDemoOrderTool(input: {
       data: {
         orderId: created.id,
         type: "demo.order_placed",
-        message: `Demo order placed by Grade; estimated delivery ${estimate.etaFrom} to ${estimate.etaTo} (${estimate.zoneName})`,
+        message: `Demo order placed by Grade; simulated delivery estimate ${estimate.etaFrom} to ${estimate.etaTo} (${estimate.zoneName})`,
         metadata: {
           zone: estimate.zone,
           minDays: estimate.minDays,
@@ -487,6 +504,7 @@ export async function placeDemoOrderTool(input: {
     unitPriceMinor,
     subtotalMinor,
     shippingMinor,
+    taxMinor,
     totalMinor,
     currency: product.currency,
     shippingZone: estimate.zone,
@@ -505,6 +523,7 @@ export interface OrderStatusResult {
   status: string;
   statusLabel: string;
   paymentStatus: string | null;
+  demoEta?: { from: string; to: string } | null;
   totalMinor: number;
   currency: string;
   createdAt: string;
@@ -535,7 +554,8 @@ export async function getOrderStatusTool(input: {
     orderNumber: order.orderNumber,
     status: order.status.toLowerCase(),
     statusLabel: statusLabel(order.status),
-    paymentStatus: order.payments[0]?.status ?? null,
+    paymentStatus: order.payments[0]?.provider === "demo" ? "SIMULATED" : order.payments[0]?.status ?? null,
+    demoEta: order.status === "DEMO_PLACED" ? storedDemoEta(order.events) : null,
     totalMinor: decimalToMinor(order.grandTotal),
     currency: order.currency,
     createdAt: order.createdAt.toISOString(),
@@ -603,11 +623,20 @@ export async function estimateShippingTool(input: {
   productId: string;
   destination: unknown;
 }) {
-  return estimateShippingForProduct({
+  const estimate = await estimateShippingForProduct({
     productId: input.productId,
     quantity: 1,
     destination: asDestination(input.destination),
   });
+  const totals = calculateTotals([{ unitPriceMinor: estimate.unitPriceMinor, quantity: estimate.quantity }]);
+  return {
+    ...estimate,
+    shippingMinor: totals.shippingMinor,
+    taxMinor: totals.taxMinor,
+    totalMinor: totals.totalMinor,
+    freeShipping: totals.shippingMinor === 0,
+    freeShippingThresholdMinor: FREE_SHIPPING_THRESHOLD_MINOR,
+  };
 }
 
 export function orderStatusToAssistantOrder(result: OrderStatusResult | {
@@ -665,21 +694,21 @@ const searchArgsSchema = z.object({
   category: z.string().trim().min(1).max(80).optional(),
   min_price: z.coerce.number().min(0).max(10_000_000).optional(),
   max_price: z.coerce.number().min(0).max(10_000_000).optional(),
-});
-const productArgsSchema = z.object({ product_id: z.string().trim().min(1).max(160) });
+}).strict();
+const productArgsSchema = z.object({ product_id: z.string().trim().min(1).max(160) }).strict();
 const placeOrderArgsSchema = z.object({
   product_id: z.string().trim().min(1).max(160),
   quantity: z.coerce.number().int().min(1).max(10).default(1),
-  address: z.unknown().optional(),
-});
-const orderStatusArgsSchema = z.object({ order_id: z.string().trim().min(1).max(120) });
+  address: z.union([z.string().trim().min(1).max(200), z.object({ postalCode: z.string().regex(/^\d{6}$/) }).strict()]).optional(),
+}).strict();
+const orderStatusArgsSchema = z.object({ order_id: z.string().trim().min(1).max(120) }).strict();
 const listOrdersArgsSchema = z.object({
   limit: z.coerce.number().int().min(1).max(20).optional(),
-});
+}).strict();
 const shippingArgsSchema = z.object({
   product_id: z.string().trim().min(1).max(160),
-  destination: z.unknown(),
-});
+  destination: z.union([z.string().trim().min(1).max(200), z.object({ city: z.string().max(100).optional(), state: z.string().max(100).optional(), postalCode: z.string().max(12).optional(), pincode: z.string().max(12).optional() }).strict()]),
+}).strict();
 
 export interface ToolExecutionResult {
   ok: boolean;
@@ -697,25 +726,27 @@ export async function executeGradeTool(
     switch (name) {
       case "search_products": {
         const args = searchArgsSchema.parse(rawArgs);
+        if (containsSensitiveCredentials(args.query)) return { ok: false, error: "Do not include credentials in a catalog search" };
+        const query = redactCatalogPersonalData(args.query);
+        if (!query) return { ok: false, error: "Describe the product you want to find" };
         const limit = args.limit ?? 4;
         const minPriceMinor = args.min_price !== undefined ? Math.round(args.min_price * 100) : undefined;
         const maxPriceMinor = args.max_price !== undefined ? Math.round(args.max_price * 100) : undefined;
         // Search is public catalog retrieval, so a short Redis cache-aside layer
         // is safe. The `search:` prefix is purged by every catalog/product write.
-        const cacheKey = `search:grade:v1:${JSON.stringify({
-          q: args.query.trim().toLowerCase().replace(/\s+/g, " "),
+        const cacheKey = `search:grade:v2:${createHash("sha256").update(JSON.stringify({
+          q: query.toLowerCase(),
           limit,
           category: args.category?.trim().toLowerCase() ?? null,
           minPriceMinor: minPriceMinor ?? null,
           maxPriceMinor: maxPriceMinor ?? null,
-        })}`;
+        })).digest("hex")}`;
         const data = await cacheAside(cacheKey, 60, async () => {
           const categorySlugs = args.category
             ? await resolveCategorySlugs(args.category.toLowerCase())
             : undefined;
           if (categorySlugs && categorySlugs.length === 0) {
             return {
-              query: args.query,
               categoryPath: args.category ?? null,
               embeddingUsed: false,
               backend: "lexical" as const,
@@ -723,7 +754,7 @@ export async function executeGradeTool(
             };
           }
           const result = await hybridSearchProducts({
-            query: args.query,
+            query,
             limit,
             inStockOnly: false,
             categorySlugs,
@@ -749,14 +780,13 @@ export async function executeGradeTool(
             }),
           );
           return {
-            query: args.query,
             categoryPath: result.intent.categoryPath,
             embeddingUsed: result.embeddingUsed,
             backend: result.backend,
             products: details.filter((item): item is NonNullable<typeof item> => Boolean(item)),
           };
         });
-        return { ok: true, data };
+        return { ok: true, data: { ...data, query } };
       }
       case "get_product_details": {
         const args = productArgsSchema.parse(rawArgs);
@@ -764,6 +794,7 @@ export async function executeGradeTool(
       }
       case "place_demo_order": {
         if (!context.user) return { ok: false, error: "Sign in to place a demo order" };
+        if (!context.demoOrderKey) return { ok: false, error: "Start a shopping conversation, then confirm the demo order on the next turn. No order was created." };
         const args = placeOrderArgsSchema.parse(rawArgs);
         // Independent of how the request was phrased or routed, a single
         // account may place at most 5 demo orders per 5 minutes.
@@ -779,6 +810,7 @@ export async function executeGradeTool(
             quantity: args.quantity,
             address: args.address,
             user: context.user,
+            requestKey: context.demoOrderKey,
           }),
         };
       }
@@ -800,7 +832,7 @@ export async function executeGradeTool(
         return { ok: false, error: `Unknown tool: ${String(name)}` };
     }
   } catch (error) {
-    return { ok: false, error: error instanceof Error ? error.message : "Tool execution failed" };
+    return { ok: false, error: error instanceof ApiError ? error.message : error instanceof z.ZodError ? "Invalid tool arguments" : "Tool execution failed; please try again" };
   }
 }
 

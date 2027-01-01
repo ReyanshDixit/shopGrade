@@ -1,16 +1,19 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
-import { buildCatalogRows, loadCatalog } from "../scripts/lib/catalog-import";
+import { describe, expect, it, vi } from "vitest";
+import type { PrismaClient } from "@prisma/client";
+import { archiveRetiredCatalogProducts, buildCatalogRows, loadCatalog } from "../scripts/lib/catalog-import";
 import {
   APPAREL_SIZES,
   FASHION_BRANCHES,
   ROOT_CATEGORY_SLUGS,
   categorySlugForProduct,
+  canonicalCatalogImageKey,
   isApparelProduct,
   isFashionBranch,
   subcategoriesForBranch,
   validateDemoCatalog,
+  simulateListing,
   type CatalogFile,
   type CatalogProduct,
 } from "@/lib/catalog/catalog";
@@ -188,5 +191,58 @@ describe("simulated listing helpers", () => {
     expect(isApparel(shirt)).toBe(true);
     expect(isApparel(shoes)).toBe(false);
     expect(isApparel(laptop)).toBe(false);
+  });
+});
+
+
+describe("catalog image reconciliation", () => {
+  it("has unique canonical photo keys even across CDN size and encoding variations", () => {
+    expect(new Set(dataset.products.map((product) => canonicalCatalogImageKey(product.imageUrl))).size).toBe(2000);
+    expect(canonicalCatalogImageKey("https://m.media-amazon.com/images/I/71qLXdVo%2BGL._AC_UL640_QL65_.jpg"))
+      .toBe(canonicalCatalogImageKey("https://m.media-amazon.com/images/I/71qLXdVo+GL.jpg?size=large"));
+  });
+
+  it("retains complete retired source identities separately from fresh same-category replacements", () => {
+    const active = new Map(dataset.products.map((product) => [product.id, product]));
+    expect(dataset.retiredProducts).toHaveLength(37);
+    for (const row of dataset.retiredProducts ?? []) {
+      expect(active.has(row.product.id)).toBe(false);
+      expect(active.get(row.replacementProductId)).toMatchObject({ categoryPath: row.product.categoryPath, sourceCategory: row.product.sourceCategory });
+      expect(row.product.sourceId).toBeTruthy();
+      expect(row.product.imageUrl).toMatch(/^https:\/\//);
+    }
+  });
+
+  it("archives only explicit retired DEMO records, without deleting history or rewriting category and variant identity", async () => {
+    const updateMany = vi.fn().mockResolvedValue({ count: 37 });
+    const client = { product: { updateMany } } as unknown as PrismaClient;
+    await expect(archiveRetiredCatalogProducts(client, dataset)).resolves.toBe(37);
+    expect(updateMany).toHaveBeenCalledOnce();
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { id: { in: dataset.retiredProducts?.map((r) => r.product.id) }, catalogSource: "DEMO", status: { not: "ARCHIVED" } },
+      data: { status: "ARCHIVED" },
+    });
+  });
+});
+
+
+describe("comparable price provenance", () => {
+  it("imports only recorded INR comparable estimates without fabricating a markdown", () => {
+    const estimated = dataset.products.filter((product) => product.priceEstimate);
+    expect(estimated.length).toBeGreaterThan(0);
+    const refs = new Map(dataset.marketPricing?.references.map((ref) => [ref.id, ref]));
+    for (const product of estimated) {
+      const estimate = product.priceEstimate!;
+      const prices = refs.get(estimate.referenceId)?.samples.map((sample) => sample.priceMinor) ?? [];
+      expect(prices).toContain(estimate.amountMinor);
+      expect(simulateListing(product)).toMatchObject({ priceMinor: estimate.amountMinor, compareAtPriceMinor: null, discountPercent: null });
+    }
+    expect(estimated.length + dataset.products.filter((product) => !product.priceEstimate).length).toBe(2000);
+  });
+
+  it("rejects ungrounded prices or references outside the product category", () => {
+    const product = dataset.products.find((p) => p.priceEstimate)!;
+    const invalid = { ...dataset, products: dataset.products.map((p) => p.id === product.id ? { ...p, priceEstimate: { ...p.priceEstimate!, amountMinor: Number.MAX_SAFE_INTEGER } } : p) };
+    expect(validateDemoCatalog(invalid)).toContain(`product ${product.id} has unsupported market price estimate`);
   });
 });

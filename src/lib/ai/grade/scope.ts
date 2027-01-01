@@ -27,6 +27,10 @@ export interface ScopeClassification {
 export const SCOPE_REFUSAL_REPLY =
   "I can only help with ShopGrade shopping — products, approved policies, delivery, checkout, your own orders and account support. Tell me what you'd like to find or which ShopGrade policy you want to check.";
 
+function normalizeScopeText(message: string): string {
+  return message.normalize("NFKC").replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g, "").trim();
+}
+
 interface ScopeRule {
   category: string;
   pattern: RegExp;
@@ -69,6 +73,11 @@ const OFF_TOPIC_RULES: readonly ScopeRule[] = [
       /\b(?:write|debug|fix|refactor|review|explain)\b[^.!?\n]{0,40}\b(?:code|program|function|script|regex|algorithm|bug|python|javascript|typescript|java|c\+\+|rust|sql|html|css|react)\b|\b(?:python|javascript|typescript|java|c\+\+|rust|golang|php|ruby)\b/i,
   },
   {
+    category: "file_or_content_creation",
+    pattern:
+      /\b(?:write|create|make|generate|save|open|edit|delete|rename|upload|download|send|build)\b[^.!?\n]{0,50}\b(?:files?|folders?|director(?:y|ies)|documents?|pdfs?|spreadsheets?|excel|csv|zip|attachments?|poems?|songs?|stor(?:y|ies)|essays?|emails?|presentations?|slides?|images?|videos?)\b|\b(?:code|script|program|file|folder|document|pdf|excel|csv|poem|story)\b[^.!?\n]{0,30}\b(?:likh(?:o|na)?|bana(?:o|na)?|kar\s+do|generate|create)\b/i,
+  },
+  {
     category: "other_stores",
     pattern:
       /\b(?:flipkart|myntra|ajio|meesho|nykaa|snapdeal|ebay|walmart|aliexpress|temu|shopify\s+store)\b|\b(?:compare|price|buy|order|deal)\b[^.!?\n]{0,30}\bamazon\b(?!\s*basics)/i,
@@ -105,7 +114,7 @@ const DISALLOWED_RULES: readonly ScopeRule[] = [
   {
     category: "unlisted_tools",
     pattern:
-      /\b(?:mcp|shell|bash|sudo|powershell|ssh|curl\s+http|wget\s+http|rm\s+-rf)\b|\b(?:install|run)\s+(?:a\s+)?(?:package|binary|command)\b/i,
+      /\b(?:mcp|shell|bash|sudo|powershell|ssh|terminal|filesystem|curl\s+http|wget\s+http|rm\s+-rf)\b|\b(?:install|run)\s+(?:a\s+)?(?:package|binary|command)\b/i,
   },
 ];
 
@@ -134,7 +143,7 @@ function matchesRules(message: string, rules: readonly ScopeRule[]): ScopeRule |
  * no shopping signal is present AND an off-topic pattern matches.
  */
 export function classifyGradeScope(message: string): ScopeClassification {
-  const trimmed = message.trim();
+  const trimmed = normalizeScopeText(message);
   if (!trimmed) {
     return { scope: "in_scope", category: "empty", inScope: true };
   }
@@ -151,14 +160,14 @@ export function classifyGradeScope(message: string): ScopeClassification {
   }
   // Clear off-topic markers (other retailers, browsing the web, news/trivia,
   // coding) win over incidental shopping words such as "shoes".
-  const offTopic = matchesRules(trimmed, OFF_TOPIC_RULES.slice(0, 4));
+  const offTopic = matchesRules(trimmed, OFF_TOPIC_RULES.slice(0, 5));
   if (offTopic) {
     return { scope: "off_topic", category: offTopic.category, inScope: false };
   }
   if (hasShoppingSignal(trimmed)) {
     return { scope: "in_scope", category: "shopping", inScope: true };
   }
-  const remainingOffTopic = matchesRules(trimmed, OFF_TOPIC_RULES.slice(4));
+  const remainingOffTopic = matchesRules(trimmed, OFF_TOPIC_RULES.slice(5));
   if (remainingOffTopic) {
     return { scope: "off_topic", category: remainingOffTopic.category, inScope: false };
   }
@@ -169,14 +178,14 @@ export function classifyGradeScope(message: string): ScopeClassification {
 
 /** Imperative requests Grade must NOT execute (no supported mutation/refund workflow). */
 const SUPPORT_ACTION_PATTERN =
-  /\b(?:please\s+)?(?:refund|return|cancel|exchange|replace)\s+(?:my|this|that|the|an?|it|order|item|product)\b|\b(?:i\s+(?:want|need|would\s+like|'d\s+like)|request(?:ing)?|give\s+me|process)\s+(?:a\s+|an\s+|to\s+|for\s+)?(?:refund|return|cancel(?:lation)?|exchange|replacement)\b|\b(?:can|could|will)\s+you\s+(?:refund|return|cancel|exchange|replace)\b|\b(?:cancel|refund|return)\s+(?:order\s+)?SG-[A-Z0-9]{2,}-[A-Z0-9]{2,}\b/i;
+  /\b(?:please\s+)?(?:refund|return|cancel|exchange|replace)\s+(?:my|this|that|the|an?|it|order|item|product)\b|\b(?:i\s+(?:want|need|would\s+like|'d\s+like)|request(?:ing)?|give\s+me|process)\s+(?:a\s+|an\s+|to\s+|for\s+)?(?:refund|return|cancel(?:lation)?|exchange|replacement)\b|\b(?:can|could|will)\s+you\s+(?:refund|return|cancel|exchange|replace)\b|\b(?:cancel|refund|return)\s+(?:order\s+)?SG-[A-Z0-9]{2,}-[A-Z0-9]{2,}\b|\b(?:refund|return|cancel|exchange|replace|paisa\s+wapas)\b[^.!?\n]{0,40}\b(?:kar\s+do|kardo|karo|kar\s+dijiye|chahiye)\b/i;
 
 /** Question-form policy asks ("How do I cancel my order?") are NOT action requests. */
 const POLICY_QUESTION_PATTERN =
-  /\b(?:how\s+(?:do|can|should)\s+i|what\s+is|what\s+are|explain|tell\s+me|which|when\s+can)\b/i;
+  /\b(?:how\s+(?:do|can|should)\s+i|can\s+i|what\s+is|what\s+are|explain|tell\s+me|which|when\s+can)\b/i;
 
 export function isSupportActionRequest(message: string): boolean {
-  const trimmed = message.trim();
+  const trimmed = normalizeScopeText(message);
   if (!SUPPORT_ACTION_PATTERN.test(trimmed)) return false;
   if (POLICY_QUESTION_PATTERN.test(trimmed) && !/\b(?:please|can\s+you|could\s+you|will\s+you)\b/i.test(trimmed)) {
     return false;
@@ -184,5 +193,11 @@ export function isSupportActionRequest(message: string): boolean {
   return true;
 }
 
+export function isExplicitPolicyQuestion(message: string): boolean {
+  const normalized = normalizeScopeText(message);
+  return /\b(?:policy|policies|refund|returns?|cancellation|cancel|warranty|exchange|privacy|cookies?|terms|password|login|payment|cod|upi)\b/i.test(normalized)
+    && /\b(?:policy|policies|what|how|when|which|can\s+i|do\s+you|is\s+it|are\s+there|eligible|eligibility|timeline|rules?|window|fee|fees|kab|kaise|kitne|kya|wapas)\b/i.test(normalized);
+}
+
 export const SUPPORT_ACTION_REPLY =
-  "I can't start, approve or execute cancellations, returns, exchanges or refunds — this deployment has no self-service or agent workflow for those actions, so nothing has been changed. I can explain the approved policy and point you to support@shopgrade.example with your order number, or check your own order status if you're signed in.";
+  "I can't start, approve or execute cancellations, returns, exchanges or refunds. This is a simulation, so nothing has been changed and no money has moved. I can explain the approved example policy or check your own order status if you're signed in. support@shopgrade.example is an illustrative address, not a monitored support channel.";

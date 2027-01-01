@@ -22,21 +22,22 @@ only in Women and Girls. Product counts per aisle:
 | fashion | 375 |
 | electronics | 274 |
 | grocery | 237 |
-| furniture | 210 |
-| home-decor | 210 |
-| home-kitchen | 155 |
-| beauty-personal-care | 138 |
-| health-wellness | 104 |
-| sports-fitness | 77 |
+| furniture | 227 |
+| home-decor | 236 |
+| home-kitchen | 154 |
+| beauty-personal-care | 140 |
+| health-wellness | 95 |
+| sports-fitness | 34 |
 | books-stationery | 64 |
-| tools-hardware | 63 |
+| tools-hardware | 71 |
 | automotive | 50 |
 | pet-supplies | 43 |
 
 ## Source data
 
-Every product keeps its authentic name, brand, description/bullets and image
-URL from a documented public dataset. Provenance and attribution live in the
+Every active product keeps its source name, brand, description/bullets and
+source-listed image URL from a documented public dataset. Source records with
+no distinct genuine item image were retired rather than relabelled. Provenance and attribution live in the
 catalog's `attribution` block:
 
 - **ABO (Amazon Berkeley Objects)** — 1,895 products, CC BY 4.0.
@@ -50,10 +51,13 @@ Deterministic product ids are `sgc` + the first 12 hex characters of
 `SHA-1("<source>:<sourceId>")`, preserving stable ids/slugs for the original
 catalog entries.
 
-Prices, discounts, ratings, review counts, stock, weights, tags and timestamps
-are simulated deterministically per product so re-imports are reproducible.
-Names, brands, descriptions and images are real dataset content, not
-supplier-authoritative listings.
+914 listings use recorded INR comparable-market sample estimates, across 43
+source-supported reference groups. The remaining 1,086 retain their existing
+deterministic demonstration prices; these are not verified market prices.
+No exact same-SKU live market price is claimed. Comparable estimates never
+create a synthetic compare-at price. Ratings, reviews, stock, weights, tags and
+timestamps remain demonstration fields. Product metadata and media are sourced
+from public datasets, not authoritative supplier listings.
 
 ## Validation
 
@@ -64,7 +68,9 @@ importer and tests:
 - 13 top-level categories, 39 category nodes in total
 - every fashion product has a valid `fashion/<branch>/<subcategory>` path and
   dresses never appear under Men or Boys
-- every product has at least one image URL
+- every active product has one distinct canonical image URL (query and CDN-size aliases do not count as different pictures)
+- full retired identities are disjoint from active IDs and each replacement retains category path and source type
+- every recorded estimated price references same-aisle comparable evidence
 
 Run the catalog checks with `pnpm test` (`tests/demo-catalog.test.ts` covers
 these invariants).
@@ -77,8 +83,9 @@ these invariants).
 1. Upserts the 13 aisles, fashion branches and leaves as a category tree.
 2. Upserts all 2,000 products, real image rows, size variants for apparel,
    specs and deterministic commercial fields; order-referenced rows are
-   updated in place and legacy `sgf`/`sgc`/`sgprod` rows no longer in the
-   dataset are archived.
+   updated in place and explicitly retired demo rows are archived without changing their category,
+   identity, variants, cart rows or order references. Unrelated legacy cleanup
+   retains its existing behavior.
 3. Purges Redis caches with the `product:`, `products:`, `search:`, `facets:`,
    `home:`, `categories:` and `agent:` prefixes.
 4. Syncs the Meilisearch index when configured.
@@ -106,3 +113,42 @@ apply it to a database. `data/catalog/fashion-catalog.json` and the old
 fashion-only generator were removed. Historical migration notes are in
 [docs/MIGRATION.md](MIGRATION.md); the path to supplier-authoritative data
 remains: import a verified supplier feed and flip listings to `SUPPLIER`.
+
+
+## Image and taxonomy reconciliation (2027-01-01)
+
+The original 2,000 records had 1,896 distinct canonical URL keys: 53 duplicate
+groups affected 157 products. `image-audit.json` records source matching against
+the official CC BY 4.0 ABO listings archive and image metadata. All 1,895 active
+ABO images map to distinct official metadata paths. 1,858 original ABO identities
+are retained (70 alternate same-listing images); 37 complete old records remain
+in `retiredProducts`, with separate same-type, same-category replacement source
+identities. Two cross-aisle repeated image IDs were visually confirmed generic
+AmazonBasics logos; the third was excluded as ambiguous. No source identity is
+reused. No live database migration was executed for this audit.
+
+68 unambiguous taxonomy mismatches (garden tools, patio furniture, wall decor
+and household goods) were corrected without reassigning IDs. 80 generated
+source boilerplate descriptions were replaced with the existing source name and
+brand; source attribution remains in the data and these documents, not product
+cards. Source imagery is not evidence of supplier stock or endorsements.
+
+The bounded image-byte evidence and its limitations are recorded in
+`image-audit.json`. Distinct source IDs or URL keys do not prove every image
+has been fetched, visually verified, or that current CDN availability is
+unlimited. Exact byte/pixel duplicate checks report only successfully decoded
+assets. The store can safely render an unavailable-image state if a remote
+source fails.
+
+`marketPricing.references` records the public source URLs, retrieval date and
+observed comparator prices. Each supported item carries a reference ID and
+integer paise amount from a matching product type or title group. The estimate
+uses a deterministic choice from observed comparable prices and is not a
+same-SKU quote; source sample sizes, availability and product condition vary.
+No unsupported price is silently promoted to a verified market price.
+
+Category browsing uses stable PostgreSQL ordering and exact category subtree
+scope. Pagination links preserve selected category, filters, sort and page
+size; changing filters resets the page. Narrow explicit product-name guards
+exclude accessories from plain headphone searches and non-food items from
+`dog food` / `cat food` queries, while allowing explicit accessory requests.

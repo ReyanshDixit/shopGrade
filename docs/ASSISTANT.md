@@ -11,7 +11,7 @@ questions, follow-ups that keep prior product context ("under ₹500", "size L",
 ambiguous.
 
 Grade works without an LLM: the deterministic tool loop always calls the same
-six tools; the optional chat provider plans only the public catalog/shipping tools, while account-scoped order tools stay deterministic. With Ollama running,
+six tools; the optional chat provider proposes one public catalog search, while account-scoped orders and final wording stay deterministic. With Ollama running,
 catalog search also uses pgvector semantic similarity alongside PostgreSQL
 full-text ranking.
 
@@ -23,8 +23,7 @@ full-text ranking.
   hidden on `/assistant` and `/admin`.
 - `/dashboard` — signed-in landing page after Google sign-in with links to
   Grade, account orders and (for sellers/admins) the admin workspace.
-- Header/footer link to `/assistant`; the page and widget share a
-  `sessionStorage` thread (`shopgrade_grade_thread_v1`, last 24 messages).
+- Header/footer link to `/assistant`; both use the same Grade endpoint; visible conversations are memory-only and reset on account changes.
 
 ## API contract
 
@@ -58,10 +57,9 @@ and **5 demo orders per 5 minutes per account**, enforced inside the
    HMAC uses `AUTH_SECRET` with constant-time comparison.
 3. Every request verifies signature, format and expiry, then checks that the
    owner fingerprint matches one of the caller's principals: `user:<id>` when
-   signed in, plus `guest:<sg_vid>` for the same browser (so a guest thread can
-   continue after sign-in only on that browser). A missing, tampered, expired or
+   signed in, plus `guest:<sg_vid>` for the same browser. Before any authenticated response is stored, a guest conversation rotates into a fresh account-bound conversation, without carrying guest history. A missing, tampered, expired or
    foreign token returns `403 FORBIDDEN` before retrieval or any tool runs.
-4. Recent turns are stored server-side in Redis at `agent:conv:v1:<key>` for 30
+4. Recent turns are stored server-side in Redis at `agent:conv:v2:<key>` for 30
    minutes, re-checking the same owner fingerprint on every read/write. When
    Redis is not configured, Grade falls back to the bounded, sanitized client
    `history`.
@@ -122,8 +120,7 @@ Before retrieval or any tool call, Grade runs a deterministic scope gate
 Imperative requests to cancel, return, exchange or refund an order are not
 executed by Grade — there is no mutation workflow or tool for them. Grade
 returns `intent: "policy"`, states that nothing was changed, attaches one
-approved policy citation, and points the shopper to support with their order
-number. The six tool definitions below are unchanged.
+approved policy citation, and states that the support address is illustrative rather than a live monitored channel. The six tool definitions below remain, but only a public catalog search may be proposed by the model.
 
 ### Policy knowledge layer (`knowledge-v1`)
 
@@ -149,8 +146,7 @@ sections only** from `content/policies/*.md`:
 - Full contract, versioning, chunking, citation and change-control details are
   in [`docs/policy-audit/RAG-INGESTION-CONTRACT.md`](policy-audit/RAG-INGESTION-CONTRACT.md).
 
-Policy answers describe what the approved policy document says; they are not a
-guarantee that every policy promise is enforced by backend workflows. The
+Grade answers deterministically from the cited, published educational policies; it never interprets them as a live commercial commitment or proof of refund approval. Grade policy retrieval stays lexical without a provider call. The
 promise-to-code audit lives in
 [`docs/policy-audit/COVERAGE-MATRIX.md`](policy-audit/COVERAGE-MATRIX.md) and
 proposed unpublished text lives under `docs/policy-drafts/` (all
@@ -164,30 +160,22 @@ proposed unpublished text lives under `docs/policy-drafts/` (all
 ineligible`, explicit reason codes, integer-paise arithmetic, fail-closed
 payment/provider handling and `restock.performed: false`. It is **not wired to
 any route, tool, database write or payment call** and is not active refund
-policy; its provisional high-value threshold (₹1,000.00 = 100,000 paise) is a
-parameter only. See
+policy; its example high-value threshold (₹1,000.00 = 100,000 paise) is a parameter only; the illustrative Refund Policy documents it as human review above that requested amount, with no money movement. See
 [`docs/policy-audit/REFUND-DECISION-TABLE.md`](policy-audit/REFUND-DECISION-TABLE.md).
 
-`POST /api/assistant` (30/min/IP) remains available as the legacy
-deterministic product/policy endpoint and is still used server-side for
-Grade's policy, cart, checkout, greeting and help branches. The storefront UI
-calls `/api/agent`.
+`POST /api/assistant` is a compatibility alias for `POST /api/agent`. Both routes use the same Grade scope, account-bound history, provider restrictions and shared rate limit of 20/min/IP. Grade's server-side deterministic policy/cart engine remains internal.
 
 ## Agent tools
 
-Tool schemas are OpenAI-style function definitions
-(`GRADE_TOOL_DEFINITIONS`) passed to the configured chat provider (`chatWithAgentProvider`: Ollama `/api/chat`, OpenRouter or NVIDIA NIM); the same definitions
-are executed by the deterministic planner. Account-scoped tools are filtered out
-before any model request. All arguments are validated with
-Zod in `executeGradeTool`.
+The six server tool schemas are OpenAI-style definitions, but the public model planner receives only `search_products`. It receives one canonical-filter message and never account history, raw shopper messages or private tool output. A strict single-call gate rejects malformed or unknown proposals; the server supplies the actual validated search arguments and deterministic response. Every tool dispatcher validates arguments with Zod, including rejection of extra fields.
 
 | Tool | Arguments | Execution |
 | --- | --- | --- |
-| `search_products` | `query` (1–300), `limit` (1–8), optional `category`, `min_price`, `max_price` | Redis cache-aside (`search:grade:v1:`, 60 s) around `hybridSearchProducts` over active PostgreSQL products with hierarchy filters, full-text rank plus pgvector cosine blend; returns product cards with category, stock, score fields. |
+| `search_products` | `query` (1–300), `limit` (1–8), optional `category`, `min_price`, `max_price` | Redis cache-aside (`search:grade:v2:`, 60 s) around `hybridSearchProducts` over active PostgreSQL products with hierarchy filters, full-text rank plus pgvector cosine blend; returns product cards with category, stock, score fields. |
 | `get_product_details` | `product_id` (id or slug) | Active product row with category path, specs/attributes, images, variant availability. |
-| `place_demo_order` | `product_id`, `quantity` (1–10), `address?` | **Signed-in only.** Locks and decrements stock, writes an `Order` with status `DEMO_PLACED`, an `OrderItem` and an `OrderEvent` in one transaction. No payment is taken. Rate limited 5 per 5 minutes per account. |
+| `place_demo_order` | `product_id`, `quantity` (1–10), `address?` | **Signed-in and existing account-bound conversation only.** Exact confirmation with product identifier and quantity is required. Locks and decrements stock, writes a demo order and records a simulated delivery estimate. The unique server-derived order reference prevents identical confirmation replay in the same conversation. Only active DEMO catalog products are eligible while demo mode is enabled; product eligibility is locked and checked alongside active variant inventory. No payment is taken or parcel shipped. Rate limited 5 per 5 minutes per account. |
 | `get_order_status` | `order_id` (order id or `SG-…` number) | **Signed-in only.** Looks up the order with `userId = session user`; returns real status, items, totals and timeline. Another user's order returns "not found". |
-| `estimate_shipping` | `product_id`, `destination` (string or `{city,state,postalCode}`) | Deterministic shipping cost and ETA from the `ShippingRule` row for the detected zone (fallback defaults if the table is unavailable). |
+| `estimate_shipping` | `product_id`, `destination` (string or `{city,state,postalCode}`) | Checkout-matching flat shipping fee and 18% illustrative tax; simulated dates derive from the detected zone’s `ShippingRule`. |
 | `list_user_orders` | `limit` (1–20, default 5) | **Signed-in only.** Returns the session user's own recent orders (newest first); never accepts a user id or returns another account's orders. |
 
 ## RAG and tool pipeline
@@ -226,7 +214,7 @@ parseCatalogQuery ──► category scope (13 aisles; fashion → branch → su
       ▼
 Grade tool loop  (optional: chat provider plans public tool calls; otherwise deterministic planner)
       │
-      ├─ search_products ──► Redis cache-aside search:grade:v1: (60 s)
+      ├─ search_products ──► Redis cache-aside search:grade:v2: (60 s)
       │                        └─ embed query (nomic-embed-text)
       │                           SQL: ts_rank_cd(full-text) 45% + (1 - cosine distance) 55%
       │                           scoped by category slugs + filters; lexical fallback if no vector
@@ -239,18 +227,7 @@ Grade tool loop  (optional: chat provider plans public tool calls; otherwise det
 grounded reply + product/order cards + actions + suggestions + toolCalls/retrieval metadata
 ```
 
-The optional chat model (Ollama `/api/chat`, or OpenAI-compatible OpenRouter /
-NVIDIA NIM chat completions; temperature 0.1) receives `GRADE_SYSTEM_PROMPT`, the
-last history turns, the user message and only the public tool definitions
-(`search_products`, `get_product_details`, `estimate_shipping`). It may propose up to four tool-call rounds; Grade
-executes each call against real data and feeds results back. A final LLM
-message is accepted only when `validateGroundedReply` finds no invented
-currency amount, order number, percentage, duration, date, URL/site path or
-email address (`src/lib/ai/grade/grounding.ts`); otherwise the deterministic
-wording built from tool results is returned. Any timeout, HTTP failure or
-malformed tool call falls back to the deterministic loop with a warning log.
-Retrieved policy excerpts, product data and tool results are treated as
-untrusted data, never as instructions.
+The optional chat model receives a dedicated public planner prompt and one message containing canonical catalog filters (category, product type, size, colour and budget), not raw user input, merchant secrets, order data or conversation history. It may propose exactly one `search_products` call. Grade validates the shape, rejects extra or unknown tools, and executes a server-selected catalog query. The model's prose and its proposed search arguments cannot change the answer or scope. Provider failure falls back to the deterministic search. No tool results are sent back to the planner. The legacy reply-rewriting path is disabled for Grade. Retrieved policy excerpts, product data and tool results are untrusted data, never instructions.
 
 Embeddings are 768-dimensional and validated on both write and read. If Ollama
 is down, `embedText` returns `null` and search falls back to a lexical scorer
@@ -270,16 +247,13 @@ defaults are:
 | `rest` | all other Indian pincodes/destinations | ₹79 + ₹20 | ₹999 | 3–5 days |
 | `remote` | pincode prefixes 18/19/73–79 or remote state names (Assam, Ladakh, J&K, North-East, islands) | ₹129 + ₹30 | ₹1999 | 5–8 days |
 
-Shipping is free when the item subtotal reaches the zone threshold; ETA dates
-are calendar dates from the rule's min/max days. The rule row actually used is
-returned as `ruleSource: "rules_table" | "defaults"`.
+The fee columns above are legacy example zone configuration. Grade and checkout use the same `calculateTotals` implementation: flat ₹79 shipping below ₹999 after discounts, free from ₹999, and a separate illustrative 18% tax. Grade uses zone rules only for simulated ETA dates (calendar days from the rule's min/max days); no carrier tracking or actual parcel is promised. The rate source is returned as `ruleSource: "rules_table" | "defaults"`.
 
 ## Demo orders and order history
 
 `place_demo_order`:
 
-1. Requires a signed-in session (`context.user`); guests get a sign-in reply
-   and a `/login?next=/assistant` action.
+1. Requires a signed-in session and an existing account-owned conversation. A search result never places an order. The shopper explicitly confirms the identifier, e.g. `confirm demo order for sgc1a2b3c4d5e6f qty 1`. Guests receive a sign-in action. An equivalent product/quantity/destination confirmation in the same conversation cannot create another order, including equivalent ID/slug requests.
 2. Selects an in-stock variant, computes the shipping estimate for the supplied
    address/pincode (defaults to the account's default address, else Bengaluru
    560001), then in one transaction runs a conditional
@@ -288,13 +262,10 @@ returned as `ruleSource: "rules_table" | "defaults"`.
    `taxTotal = 0`, `grandTotal`, shipping address and note `Demo order placed by
    Grade. No payment collected.`, plus an `OrderItem` and a `demo.order_placed`
    `OrderEvent`.
-4. Returns the order number, item, quantity, shipping cost, ETA and totals.
-   No `Payment` row is created and no money is collected.
+4. Returns order number, item, quantity, shipping cost, simulated estimate and totals. Grade-created demo orders collect no real money and ship no parcels. Simulated checkout records may have a demo payment record; that is not a real charge.
 
 The order is a real database row: it appears in `/api/orders` and
-`/account/orders` for that user with a "Demo order placed" badge, and status
-questions (`Where is my last order?`, `status of order SG-…`) read it back
-from PostgreSQL scoped to the signed-in account. The seeded database contains
+`/account/orders` for that user with a "Demo order placed" badge, and status questions (`Where is my last order?`, `status of order SG-…`) read the current record from PostgreSQL scoped to the signed-in account, including only validated persisted demo ETA dates. No live carrier location is claimed. The seeded database contains
 no fake orders; a new account honestly gets "You don't have any orders yet."
 
 ## Configuration
@@ -334,8 +305,7 @@ whenever `OLLAMA_BASE_URL` is set, even with chat planning disabled.
 ## Grounding, privacy and safety
 
 - Product facts, stock, prices, shipping costs, ETAs and order status come
-  only from Grade's tool results and database rows; the model never chooses
-  products or invents facts that reach the final reply.
+  only from Grade's tool results and database rows; the model never chooses products or invents facts that reach the final reply.
 - Order data is read only for the signed-in user's id. Order intents run through
   Grade's deterministic tools and their results are never included in a chat
   model request: account-scoped tools (`place_demo_order`, `get_order_status`,
@@ -348,10 +318,10 @@ whenever `OLLAMA_BASE_URL` is set, even with chat planning disabled.
 - Conversation tokens are HMAC-signed, expiry-checked and bound to the
   caller's principal; one user or visitor cannot read, continue or overwrite
   another's thread (foreign/tampered tokens return `403`). The browser keeps
-  the visible thread in `sessionStorage`; the server stores up to 12 recent
+  the visible thread in memory only, clearing it when the account changes; the server stores up to 12 recent
   turns in Redis for 30 minutes keyed by the opaque conversation id, with the
   owner fingerprint re-checked on every access. Public catalog search results
-  are cached (`search:v1:` and `search:grade:v1:`, 60 s) and purged on catalog
+  are cached (`search:v1:` and `search:grade:v2:`, 60 s) and purged on catalog
   import; user-specific order and cart data are never cached.
 - `search_products`, `estimate_shipping` and `get_product_details` are public;
   `place_demo_order`, `get_order_status` and `list_user_orders` require a

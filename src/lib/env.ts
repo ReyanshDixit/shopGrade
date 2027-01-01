@@ -113,6 +113,7 @@ const envSchema = z.object({
   RAZORPAY_KEY_ID: optionalString,
   RAZORPAY_KEY_SECRET: optionalString,
   RAZORPAY_WEBHOOK_SECRET: optionalString,
+  PAYMENTS_DEMO_MODE: optionalFlag,
   PAYMENTS_COD_ENABLED: optionalFlag,
 });
 
@@ -138,16 +139,24 @@ export function resetEnvCache(): void {
   cachedEnv = null;
 }
 
-const DEV_AUTH_SECRET =
-  "shopgrade-development-only-secret-change-me-now-0001";
+let ephemeralAuthSecret: string | undefined;
 
 export function getAuthSecret(): string {
   const env = getEnv();
-  if (env.AUTH_SECRET) return env.AUTH_SECRET;
+  if (env.AUTH_SECRET) {
+    if (env.AUTH_SECRET.startsWith("replace-with-") || env.AUTH_SECRET.includes("development-only-secret")) {
+      throw new Error("AUTH_SECRET must be a unique randomly generated secret");
+    }
+    return env.AUTH_SECRET;
+  }
   if (env.NODE_ENV === "production") {
     throw new Error("AUTH_SECRET must be set in production");
   }
-  return DEV_AUTH_SECRET;
+  ephemeralAuthSecret ??= Array.from(
+    globalThis.crypto.getRandomValues(new Uint8Array(32)),
+    (byte) => byte.toString(16).padStart(2, "0"),
+  ).join("");
+  return ephemeralAuthSecret;
 }
 
 export function isProduction(): boolean {

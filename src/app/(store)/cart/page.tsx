@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import { CartView } from "@/components/store/cart-view";
+import { getEnv } from "@/lib/env";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Your bag",
@@ -21,7 +24,7 @@ export default async function CartPage({
         Update quantities, remove items, and review your order summary before checkout.
       </p>
       <div className="mt-6">
-        <CartView cancelled={params.checkout === "cancelled"} />
+        <CartView cancelled={params.checkout === "cancelled"} demoMode={getEnv().PAYMENTS_DEMO_MODE !== false} />
       </div>
     </div>
   );

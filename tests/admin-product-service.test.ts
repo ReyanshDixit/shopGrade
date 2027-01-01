@@ -34,7 +34,9 @@ beforeEach(() => {
     basePrice: { toString: () => "10.00" },
     variants: [{ id: "variant-1", reserved: 1, compareAtPrice: null }],
   });
-  lockVariant.mockResolvedValue([{ reserved: 2 }]);
+  lockVariant.mockImplementation((parts: TemplateStringsArray) => Promise.resolve(
+    parts.join(" ").includes('FROM "Product"') ? [{ id: "product-1" }] : [{ reserved: 2 }],
+  ));
   transaction.mockImplementation((callback) =>
     callback({
       $queryRaw: lockVariant,
@@ -53,7 +55,9 @@ it("rechecks reserved stock under a row lock before lowering inventory", async (
     ),
   ).rejects.toMatchObject({ status: 409 });
 
-  expect(lockVariant).toHaveBeenCalledOnce();
+  expect(lockVariant).toHaveBeenCalledTimes(2);
+  expect(lockVariant.mock.calls[0]?.[0].join(" ")).toContain('FROM "Product"');
+  expect(lockVariant.mock.calls[1]?.[0].join(" ")).toContain('FROM "ProductVariant"');
   expect(updateProduct).not.toHaveBeenCalled();
   expect(updateVariant).not.toHaveBeenCalled();
 });

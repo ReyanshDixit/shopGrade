@@ -54,6 +54,33 @@ export function parseProductSearchParams(
   };
 }
 
+export function productListingBaseParams(input: ProductSearchInput): Record<string, string> {
+  const params: Record<string, string> = {};
+  if (input.q) params.q = input.q;
+  if (input.category) params.category = input.category;
+  if (input.brand) params.brand = input.brand;
+  if (input.tag) params.tag = input.tag;
+  if (input.minPrice !== undefined) params.minPrice = String(input.minPrice);
+  if (input.maxPrice !== undefined) params.maxPrice = String(input.maxPrice);
+  if (input.sort !== SEARCH_DEFAULTS.sort) params.sort = input.sort;
+  if (input.limit !== SEARCH_DEFAULTS.limit) params.limit = String(input.limit);
+  return params;
+}
+
+export function productListingHref(
+  base: Record<string, string>,
+  overrides: Record<string, string | undefined>,
+): string {
+  const params = new URLSearchParams(base);
+  params.delete("page");
+  for (const [key, value] of Object.entries(overrides)) {
+    if (value === undefined || (key === "page" && value === "1")) params.delete(key);
+    else params.set(key, value);
+  }
+  const query = params.toString();
+  return query ? `/products?${query}` : "/products";
+}
+
 export function buildMeiliFilter(input: ProductSearchInput): string[] {
   const filters = ['status = "ACTIVE"'];
   if (input.category) filters.push(`categorySlug = ${JSON.stringify(input.category)}`);

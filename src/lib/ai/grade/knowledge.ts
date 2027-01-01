@@ -394,6 +394,38 @@ function textContainsPhrase(haystack: string, phrase: string): boolean {
   return haystack.includes(phrase);
 }
 
+interface PreparedLexicalChunk {
+  headingText: string;
+  bodyText: string;
+  headingTokens: Set<string>;
+  titleTokens: Set<string>;
+  bodyCounts: Map<string, number>;
+}
+
+const lexicalChunkCache = new Map<string, { signature: string; prepared: PreparedLexicalChunk }>();
+const MAX_LEXICAL_CHUNKS = 384;
+
+function prepareLexicalChunk(chunk: KnowledgeChunk): PreparedLexicalChunk {
+  const signature = JSON.stringify([chunk.title, chunk.sectionHeading, chunk.aliases, chunk.text]);
+  const cached = chunk.audience === "public" ? lexicalChunkCache.get(chunk.contentHash) : undefined;
+  if (cached?.signature === signature) return cached.prepared;
+  const headingText = `${chunk.title} ${chunk.sectionHeading} ${chunk.aliases.join(" ")}`.toLowerCase();
+  const bodyText = chunk.text.toLowerCase();
+  const headingTokens = new Set(tokenize(headingText));
+  const titleTokens = new Set(tokenize(`${chunk.title} ${chunk.aliases.join(" ")}`.toLowerCase()));
+  const bodyCounts = new Map<string, number>();
+  for (const token of tokenize(bodyText)) bodyCounts.set(token, (bodyCounts.get(token) ?? 0) + 1);
+  const prepared = { headingText, bodyText, headingTokens, titleTokens, bodyCounts };
+  if (chunk.audience === "public") {
+    if (lexicalChunkCache.size >= MAX_LEXICAL_CHUNKS) {
+      const oldest = lexicalChunkCache.keys().next().value;
+      if (oldest !== undefined) lexicalChunkCache.delete(oldest);
+    }
+    lexicalChunkCache.set(chunk.contentHash, { signature, prepared });
+  }
+  return prepared;
+}
+
 function retrieveSingle(
   authorized: readonly KnowledgeChunk[],
   query: string,
@@ -409,22 +441,15 @@ function retrieveSingle(
   if (baseTokens.length === 0) return { hits: [], candidateCount: 0 };
   const weighted = expandQuery(baseTokens, lowerQuery);
 
-  const prepared = authorized.map((chunk) => {
-    const headingText = `${chunk.title} ${chunk.sectionHeading} ${chunk.aliases.join(" ")}`.toLowerCase();
-    const bodyText = chunk.text.toLowerCase();
-    const headingTokens = new Set(tokenize(headingText));
-    const titleTokens = new Set(tokenize(`${chunk.title} ${chunk.aliases.join(" ")}`.toLowerCase()));
-    const bodyTokens = tokenize(bodyText);
-    const bodyCounts = new Map<string, number>();
-    for (const token of bodyTokens) bodyCounts.set(token, (bodyCounts.get(token) ?? 0) + 1);
-    return { chunk, headingText, bodyText, headingTokens, titleTokens, bodyCounts };
-  });
-
+  const prepared = authorized.map((chunk) => ({ chunk, ...prepareLexicalChunk(chunk) }));
   const documentFrequency = new Map<string, number>();
-  for (const entry of prepared) {
-    for (const token of new Set([...entry.headingTokens, ...entry.bodyCounts.keys()])) {
-      documentFrequency.set(token, (documentFrequency.get(token) ?? 0) + 1);
+  for (const { token } of weighted) {
+    if (token.includes(" ")) continue;
+    let frequency = 0;
+    for (const entry of prepared) {
+      if (entry.headingTokens.has(token) || entry.bodyCounts.has(token)) frequency += 1;
     }
+    documentFrequency.set(token, frequency);
   }
   const total = Math.max(1, prepared.length);
   const idf = (token: string): number => {
@@ -792,6 +817,7 @@ export function loadApprovedKnowledgeChunks(
 
 export function clearKnowledgeIndexCache(): void {
   indexCache = null;
+  lexicalChunkCache.clear();
   policySemanticCache.clear();
   semanticDisabledUntil = 0;
 }

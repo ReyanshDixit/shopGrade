@@ -51,7 +51,7 @@ export const addressSchema = z.object({
   country: z.string().trim().length(2).default("IN"),
 });
 
-export const paymentMethodValues = ["card", "upi", "cod"] as const;
+export const paymentMethodValues = ["card", "upi", "cod", "demo"] as const;
 
 export const paymentMethodSchema = z.enum(paymentMethodValues);
 

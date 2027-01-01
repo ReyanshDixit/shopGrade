@@ -2,7 +2,7 @@
 title: Cookie Policy
 slug: cookies
 summary: The cookies and browser storage ShopGrade uses, why they are needed and how you can control them.
-updatedAt: 2026-12-30
+updatedAt: 2027-01-01
 order: 10
 category: Account & Security
 aliases:
@@ -22,6 +22,7 @@ Cookies are small text files stored by your browser. They help a website remembe
 | --- | --- | --- | --- |
 | `sg_access` | Short-lived signed-in session token so account pages and checkout know who you are | First-party, HttpOnly, SameSite=Lax | Up to 15 minutes (refreshed automatically) |
 | `sg_refresh` | Rotating refresh token that keeps you signed in securely | First-party, HttpOnly, SameSite=Lax, scoped to `/api/auth` | Up to 30 days or until you sign out |
+| `sg_vid` | Binds an anonymous assistant conversation to the same browser | First-party, HttpOnly, SameSite=Lax | Up to 30 days |
 | `sg_cart` | Anonymous bag identifier for guest shopping | First-party, HttpOnly, SameSite=Lax | Up to 30 days |
 | `authjs.session-token` | Signed-in session created by Google sign-in (Auth.js) | First-party, HttpOnly, SameSite=Lax | Up to 30 days or until you sign out |
 | `authjs.csrf-token` | Protects Auth.js sign-in and sign-out requests from cross-site request forgery | First-party, HttpOnly, SameSite=Lax | A few hours |
@@ -37,7 +38,7 @@ We store a single preference key in your browser's local storage:
 | --- | --- | --- |
 | `shopgrade_cookie_consent_v1` | Remembers that you dismissed the cookie notice so we do not show it on every page | Until you clear site data |
 
-The Grade chat thread is kept in your browser tab's `sessionStorage` (`shopgrade_grade_thread_v1`, last 24 messages) so it survives page navigation, and is cleared when the tab closes; the server stores no chat transcript. Optionally, our rate limiter uses your IP address in server-side memory or Redis for a short window to prevent abuse; this is not a browser cookie.
+Grade keeps visible messages in memory only, clears them on account changes, and does not persist customer chat text in browser storage. A cross-tab reset signal contains no messages or account data. Grade also keeps a bounded server-side history of up to 12 messages in a cache with a 30-minute expiry, bound to the signed conversation owner. A signed-in conversation uses an account-bound token and cannot be resumed as a guest after sign-out; guest-to-account sign-in starts a new account conversation. Optionally, our rate limiter uses your IP address in server-side memory or Redis for a short window to prevent abuse; this is not a browser cookie.
 
 ## Cookies we do not use
 

@@ -259,6 +259,10 @@ export async function updateAdminProduct(
   const finalSlug = input.slug ?? existing.slug;
 
   await db().$transaction(async (tx) => {
+    const productRows = await tx.$queryRaw<{ id: string }[]>`
+      SELECT "id" FROM "Product" WHERE "id" = ${productId} FOR UPDATE
+    `;
+    if (!productRows.length) throw notFound("Product not found");
     if (input.stock !== undefined && defaultVariant) {
       const variantRows = await tx.$queryRaw<{ reserved: number }[]>`
         SELECT "reserved"

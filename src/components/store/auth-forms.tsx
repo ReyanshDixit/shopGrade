@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { Button, buttonStyles } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
 import { apiFetch } from "@/lib/api-client";
+import { resetGradeClientSession } from "@/lib/grade-client-session";
 
 interface AuthResponse {
   user: {
@@ -79,6 +80,7 @@ function GoogleButton({ next, label }: { next?: string; label: string }) {
     setError(null);
     setPending(true);
     try {
+      resetGradeClientSession();
       await signIn("google", { callbackUrl });
     } catch {
       setPending(false);
@@ -136,6 +138,8 @@ export function LoginForm({
         json: { email, password },
       }),
     onSuccess: (data) => {
+      resetGradeClientSession();
+      queryClient.clear();
       queryClient.setQueryData(["me"], data.user);
       void queryClient.invalidateQueries({ queryKey: ["cart"] });
       toast.success(`Welcome back, ${data.user.name.split(" ")[0]}`);
@@ -226,6 +230,8 @@ export function RegisterForm({ next, googleEnabled }: { next?: string; googleEna
         json: { name, email, password },
       }),
     onSuccess: (data) => {
+      resetGradeClientSession();
+      queryClient.clear();
       queryClient.setQueryData(["me"], data.user);
       void queryClient.invalidateQueries({ queryKey: ["cart"] });
       toast.success("Account created. Check your inbox for a verification link.");
@@ -432,6 +438,7 @@ export function ResetPasswordForm({ token }: { token?: string }) {
     onSuccess: () => {
       setError(null);
       setDone(true);
+      resetGradeClientSession();
       queryClient.removeQueries({ queryKey: ["me"] });
     },
     onError: (err: Error) => setError(err.message),

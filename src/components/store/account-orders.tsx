@@ -27,6 +27,7 @@ interface Order {
   createdAt: string;
   itemCount: number;
   items: OrderItem[];
+  demoDeliveryWindow: { etaFrom: string; etaTo: string } | null;
 }
 
 const TIMELINE = [
@@ -56,17 +57,21 @@ function OrderTimeline({ status }: { status: string }) {
   );
 }
 
-export function AccountOrders({ highlightOrderId }: { highlightOrderId?: string }) {
+const TERMINAL_STATUSES = ["DELIVERED", "CANCELLED", "REFUNDED", "DEMO_PLACED"];
+
+export function AccountOrders({ accountId, highlightOrderId }: { accountId: string; highlightOrderId?: string }) {
   const queryClient = useQueryClient();
   const [liveStatus, setLiveStatus] = useState<Record<string, string>>({});
   const { data, isLoading, isError, refetch } = useQuery<{ orders: Order[] }>({
-    queryKey: ["orders"],
+    queryKey: ["orders", accountId],
     queryFn: () => apiFetch<{ orders: Order[] }>("/api/orders"),
     refetchInterval: highlightOrderId ? 5_000 : false,
   });
 
-  const activeOrderId = highlightOrderId ?? data?.orders.find(
-    (order) => !["DELIVERED", "CANCELLED", "REFUNDED"].includes(order.status),
+  const activeOrderId = data?.orders.find((order) =>
+    order.id === highlightOrderId && !TERMINAL_STATUSES.includes(liveStatus[order.id] ?? order.status),
+  )?.id ?? data?.orders.find(
+    (order) => !TERMINAL_STATUSES.includes(liveStatus[order.id] ?? order.status),
   )?.id;
 
   useEffect(() => {
@@ -78,8 +83,9 @@ export function AccountOrders({ highlightOrderId }: { highlightOrderId?: string 
       source.addEventListener("order", (event) => {
         try {
           const payload = JSON.parse((event as MessageEvent).data) as { id: string; status: string };
+          if (payload.id !== activeOrderId) return;
           setLiveStatus((prev) => ({ ...prev, [payload.id]: payload.status }));
-          void queryClient.invalidateQueries({ queryKey: ["orders"] });
+          void queryClient.invalidateQueries({ queryKey: ["orders", accountId] });
         } catch { /* ignore malformed event */ }
       });
     };
@@ -90,7 +96,7 @@ export function AccountOrders({ highlightOrderId }: { highlightOrderId?: string 
       document.removeEventListener("visibilitychange", onVisibility);
       source?.close();
     };
-  }, [activeOrderId, queryClient]);
+  }, [activeOrderId, accountId, queryClient]);
 
   if (isLoading) {
     return (
@@ -166,7 +172,7 @@ export function AccountOrders({ highlightOrderId }: { highlightOrderId?: string 
               <div className="flex flex-col items-end gap-2">
                 <Badge tone={orderStatusTone(status)}>
                   {status === "DEMO_PLACED"
-                    ? "Order placed"
+                    ? "Demo order placed"
                     : status.replaceAll("_", " ")}
                 </Badge>
                 <span className="font-display text-lg font-bold tracking-[-0.02em]">
@@ -176,7 +182,7 @@ export function AccountOrders({ highlightOrderId }: { highlightOrderId?: string 
             </div>
             {highlighted && (order.status === "PAYMENT_PENDING" || order.status === "PENDING") ? (
               <p className="mt-3 rounded-2xl bg-[#fbefd2] px-4 py-3 text-xs font-medium text-[#6d4a0d]">
-                We are confirming your payment with Stripe. This page refreshes automatically.
+                We are waiting for payment confirmation. This page refreshes automatically.
               </p>
             ) : null}
             <ul className="mt-4 flex flex-col gap-3 border-t border-line pt-4">
@@ -206,7 +212,16 @@ export function AccountOrders({ highlightOrderId }: { highlightOrderId?: string 
                 </li>
               ))}
             </ul>
-            <OrderTimeline status={status} />
+            {status === "DEMO_PLACED" ? (
+              <p className="mt-4 border-t border-line pt-3 text-xs text-muted">
+                No real payment or shipment.
+                {order.demoDeliveryWindow
+                  ? ` Simulated estimate: ${order.demoDeliveryWindow.etaFrom} to ${order.demoDeliveryWindow.etaTo}.`
+                  : " No delivery estimate recorded."}
+              </p>
+            ) : (
+              <OrderTimeline status={status} />
+            )}
           </article>
         );
       })}

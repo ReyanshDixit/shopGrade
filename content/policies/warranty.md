@@ -2,7 +2,7 @@
 title: Warranty Policy
 slug: warranty
 summary: Limited warranty coverage, brands' warranties, exclusions and how to claim a defect after the return window.
-updatedAt: 2026-12-30
+updatedAt: 2027-01-01
 order: 9
 category: Shipping & Orders
 aliases:
@@ -12,6 +12,8 @@ aliases:
   - repair
   - replacement
 ---
+
+**Simulation scope:** ShopGrade is an educational commerce prototype. This document describes illustrative policy rules, not a real commercial offer or live operations commitment. Demo orders do not collect real money or send physical parcels. Grade can explain the policy but cannot approve or execute a refund, cancellation, return, exchange or real payment.
 
 ## Limited warranty
 

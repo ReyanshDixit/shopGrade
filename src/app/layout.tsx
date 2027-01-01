@@ -23,7 +23,7 @@ export const metadata: Metadata = {
   metadataBase: metadataBaseUrl(),
   title: { default: "ShopGrade", template: "%s · ShopGrade" },
   description:
-    "ShopGrade online storefront: browse 2,000 products across fashion, electronics, grocery, furniture, home, beauty, fitness and more, and ask Grade, the ShopGrade Concierge, for picks, delivery estimates and demo orders.",
+    "ShopGrade online storefront: browse 2,000 products across fashion, electronics, grocery, furniture, home, beauty, fitness and more, and ask Grade, the ShopGrade Concierge, for recommendations, delivery estimates and order help.",
   applicationName: "ShopGrade",
   keywords: [
     "ShopGrade",

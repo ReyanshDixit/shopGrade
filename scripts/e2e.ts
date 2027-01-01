@@ -5,9 +5,19 @@ import sharp from "sharp";
 const BASE_URL = (process.env.APP_URL || "http://localhost:3000").replace(/\/$/, "");
 const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL || "admin@shopgrade.local";
 const SELLER_EMAIL = process.env.SEED_SELLER_EMAIL || "seller@shopgrade.local";
-const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD || "ShopGrade#2026";
-const DEMO_PASSWORD = process.env.SEED_DEMO_PASSWORD || "ShopGrade#2026";
+const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD || "";
+const DEMO_PASSWORD = process.env.SEED_DEMO_PASSWORD || "";
+if (!ADMIN_PASSWORD || !DEMO_PASSWORD) throw new Error("Set local fixture seed passwords before this test");
 const WEBHOOK_SECRET = process.env.STRIPE_WEBHOOK_SECRET || "whsec_local_test_secret";
+const testHost = new URL(BASE_URL).hostname;
+if (
+  !["localhost", "127.0.0.1", "[::1]"].includes(testHost) ||
+  process.env.PAYMENTS_DEMO_MODE !== "false" ||
+  !process.env.STRIPE_SECRET_KEY?.startsWith("sk_test_")
+) {
+  throw new Error("Use this historical provider contract test only with a local isolated deployment and Stripe test credentials");
+}
+
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || "sk_test_123", {
   telemetry: false,
@@ -295,7 +305,7 @@ async function main(): Promise<void> {
       brand: "ShopGrade Labs",
       categoryId,
       status: "DRAFT",
-      catalogSource: "DEMO",
+      catalogSource: "SUPPLIER",
       tags: ["e2e"],
       price: 1299.5,
       compareAtPrice: 1599,
@@ -631,7 +641,7 @@ async function main(): Promise<void> {
       brand: "ShopGrade Labs",
       categoryId: categories.body.categories[0]!.id,
       status: "ACTIVE",
-      catalogSource: "DEMO",
+      catalogSource: "SUPPLIER",
       tags: ["e2e", "race"],
       price: 499,
       stock: 1,

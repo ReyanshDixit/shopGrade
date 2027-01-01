@@ -1,4 +1,4 @@
-import { Prisma } from "@prisma/client";
+import { Prisma, type CatalogSource } from "@prisma/client";
 import { db } from "@/lib/db";
 import {
   generateOpaqueToken,
@@ -28,10 +28,12 @@ import { createStripeCheckoutSession } from "@/lib/payments/stripe";
 import { createRazorpayPaymentLink } from "@/lib/payments/razorpay";
 import {
   confirmCodOrder,
+  confirmDemoOrder,
   createPendingOrder,
   type NewOrderItem,
 } from "@/lib/services/order-service";
 import { cancelUnpaidOrder } from "@/lib/services/inventory-service";
+import { estimateDemoDelivery } from "@/lib/services/shipping-service";
 import {
   hashGuestToken,
   type CartIdentity,
@@ -54,6 +56,7 @@ const PAYMENT_PROVIDERS: Record<PaymentMethod, string> = {
   card: "stripe",
   upi: "razorpay",
   cod: "cod",
+  demo: "demo",
 };
 
 const IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9_-]{8,128}$/;
@@ -81,6 +84,14 @@ function toJsonObject(value: unknown): Prisma.InputJsonValue {
 }
 
 function assertPaymentMethodAvailable(method: PaymentMethod): void {
+  const demoMode = getEnv().PAYMENTS_DEMO_MODE !== false;
+  if (demoMode && method !== "demo") {
+    throw serviceUnavailable("Only demo payment is available; no real charges are enabled");
+  }
+  if (!demoMode && method === "demo") {
+    throw serviceUnavailable("Demo payment is not available on this deployment");
+  }
+  if (method === "demo") return;
   if (method === "card" && !isStripeConfigured()) {
     throw serviceUnavailable("Payments are not configured on this deployment");
   }
@@ -90,6 +101,40 @@ function assertPaymentMethodAvailable(method: PaymentMethod): void {
   if (method === "cod" && getEnv().PAYMENTS_COD_ENABLED === false) {
     throw serviceUnavailable("Cash on Delivery is not available on this deployment");
   }
+}
+
+function assertCatalogPaymentBoundary(
+  product: { catalogSource: CatalogSource; name: string },
+  method: PaymentMethod,
+): void {
+  if (!isPurchasableSource(product.catalogSource)) {
+    throw conflict(
+      `"${product.name}" is not available for purchase: ${LISTING_NOT_PURCHASABLE_MESSAGE}`,
+    );
+  }
+  if (method === "demo" && product.catalogSource !== "DEMO") {
+    throw conflict("Demo payment is limited to demo catalog items; supplier stock cannot be used");
+  }
+  if (method !== "demo" && product.catalogSource !== "SUPPLIER") {
+    throw conflict("Demo catalog items cannot use real payment or Cash on Delivery");
+  }
+}
+
+async function validateReplay(result: CheckoutResult, method: PaymentMethod): Promise<CheckoutResult> {
+  if (result.paymentMethod !== method) throw conflict("Checkout payment method changed");
+  if (method === "demo") {
+    if (result.requiresPayment || !result.checkoutUrl.startsWith("/checkout/confirmation?")) {
+      throw conflict("Stored demo receipt is invalid");
+    }
+    return result;
+  }
+  const order = await db().order.findUnique({
+    where: { id: result.orderId },
+    select: { items: { select: { product: { select: { name: true, catalogSource: true } } } } },
+  });
+  if (!order?.items.length) throw conflict("Stored checkout order is unavailable");
+  for (const item of order.items) assertCatalogPaymentBoundary(item.product, method);
+  return result;
 }
 
 function assertIdempotencyKey(key: string | null): string {
@@ -186,7 +231,7 @@ interface CheckoutOrder {
     productId: string;
     variantId: string;
   }[];
-  codResult?: CheckoutResult;
+  finalizedResult?: CheckoutResult;
 }
 
 export async function checkout(input: {
@@ -206,7 +251,10 @@ export async function checkout(input: {
     userId: user?.id ?? null,
     guestToken: null,
   };
-  const ownerUserId = user?.id ?? identity.userId ?? null;
+  if (identity.userId !== (user?.id ?? null)) {
+    throw conflict("Checkout session does not match the cart owner");
+  }
+  const ownerUserId = user?.id ?? null;
   const isGuest = ownerUserId === null;
   const guestCartToken = isGuest ? identity.guestToken : null;
   if (isGuest && !guestCartToken) {
@@ -236,8 +284,39 @@ export async function checkout(input: {
     paymentMethod,
   });
 
+  const existing = await db().idempotencyKey.findUnique({
+    where: { scope_key: { scope: "checkout", key } },
+  });
+  if (existing) {
+    if (existing.userId !== idempotencyOwnerId) {
+      throw conflict("This idempotency key is already in use");
+    }
+    if (existing.requestHash !== requestHash) {
+      throw conflict("This idempotency key was already used with a different request");
+    }
+    if (existing.status === "COMPLETED" && existing.responseBody) {
+      return validateReplay(existing.responseBody as unknown as CheckoutResult, paymentMethod);
+    }
+    if (existing.status !== "FAILED") {
+      throw conflict("A checkout with this idempotency key is already in progress", { retryAfterSeconds: 2 });
+    }
+  }
+
+  const cart = await db().cart.findFirst({
+    where: ownerUserId
+      ? { userId: ownerUserId, status: "ACTIVE" }
+      : { userId: null, guestTokenHash: guestCartTokenHash ?? "", status: "ACTIVE" },
+    orderBy: { updatedAt: "desc" },
+    select: {
+      id: true,
+      items: { select: { product: { select: { name: true, catalogSource: true } } } },
+    },
+  });
+  if (!cart || cart.items.length === 0) throw badRequest("Your cart is empty");
+  for (const item of cart.items) assertCatalogPaymentBoundary(item.product, paymentMethod);
+
   const claim = await claimIdempotency(idempotencyOwnerId, key, requestHash);
-  if (!claim.claimed) return claim.replay;
+  if (!claim.claimed) return validateReplay(claim.replay, paymentMethod);
 
   const guestAccessToken = isGuest ? generateOpaqueToken(32) : null;
   const guestAccessTokenHash = guestAccessToken ? sha256Hex(guestAccessToken) : null;
@@ -245,27 +324,13 @@ export async function checkout(input: {
   let orderId: string | null = null;
   let orderFinalized = false;
   try {
-    const cart = await db().cart.findFirst({
-      where: ownerUserId
-        ? { userId: ownerUserId, status: "ACTIVE" }
-        : { guestTokenHash: guestCartTokenHash ?? "", status: "ACTIVE" },
-      orderBy: { updatedAt: "desc" },
-      include: {
-        items: {
-          orderBy: { createdAt: "asc" },
-          include: {
-            product: { select: { currency: true } },
-            variant: { select: { id: true } },
-          },
-        },
-      },
-    });
-    if (!cart || cart.items.length === 0) {
-      throw badRequest("Your cart is empty");
-    }
     const expiresAt = new Date(
       Date.now() + env.RESERVATION_TTL_MINUTES * 60 * 1000,
     );
+
+    const demoEstimate = paymentMethod === "demo"
+      ? await estimateDemoDelivery(payload.shippingAddress)
+      : null;
 
     const placed = await db().$transaction(async (tx): Promise<CheckoutOrder> => {
       const locked = await tx.$queryRaw<
@@ -285,6 +350,14 @@ export async function checkout(input: {
       if (!cartRow || cartRow.status !== "ACTIVE" || !ownsCart) {
         throw conflict("This cart has already been checked out or modified");
       }
+      const lockedProducts = await tx.$queryRaw<{ id: string }[]>`
+        SELECT p."id"
+        FROM "Product" p
+        WHERE p."id" IN (SELECT "productId" FROM "CartItem" WHERE "cartId" = ${cart.id})
+        ORDER BY p."id"
+        FOR SHARE
+      `;
+      const lockedProductIds = new Set(lockedProducts.map((product) => product.id));
       const freshCart = await tx.cart.findUnique({
         where: { id: cart.id },
         include: {
@@ -318,17 +391,20 @@ export async function checkout(input: {
       if (!freshCart || freshCart.items.length === 0) {
         throw badRequest("Your cart is empty");
       }
+      const freshProductIds = new Set(freshCart.items.map((item) => item.productId));
+      if (
+        freshProductIds.size !== lockedProductIds.size ||
+        [...freshProductIds].some((id) => !lockedProductIds.has(id))
+      ) {
+        throw conflict("Cart product selection changed during checkout");
+      }
       const orderItems: NewOrderItem[] = [];
       const currencies = new Set<string>();
       for (const item of freshCart.items) {
         if (!item.variant.isActive || item.product.status !== "ACTIVE") {
           throw conflict(`"${item.product.name}" is no longer available`);
         }
-        if (!isPurchasableSource(item.product.catalogSource)) {
-          throw conflict(
-            `"${item.product.name}" is not available for purchase: ${LISTING_NOT_PURCHASABLE_MESSAGE}`,
-          );
-        }
+        assertCatalogPaymentBoundary(item.product, paymentMethod);
         const available = item.variant.stock - item.variant.reserved;
         if (item.quantity > available) {
           throw conflict(`Only ${Math.max(0, available)} units of "${item.product.name}" are available`, {
@@ -380,26 +456,32 @@ export async function checkout(input: {
         variantId: item.variantId,
       }));
 
-      let codResult: CheckoutResult | undefined;
-      if (paymentMethod === "cod") {
-        await confirmCodOrder(tx, {
+      let finalizedResult: CheckoutResult | undefined;
+      if (paymentMethod === "cod" || paymentMethod === "demo") {
+        if (paymentMethod === "demo") {
+          await confirmDemoOrder(tx, { orderId: createdOrder.orderId, estimate: demoEstimate });
+        } else {
+          await confirmCodOrder(tx, {
+            orderId: createdOrder.orderId,
+            orderNumber: createdOrder.orderNumber,
+            userId: ownerUserId,
+            email,
+          });
+        }
+        finalizedResult = {
           orderId: createdOrder.orderId,
           orderNumber: createdOrder.orderNumber,
-          userId: ownerUserId,
-          email,
-        });
-        codResult = {
-          orderId: createdOrder.orderId,
-          orderNumber: createdOrder.orderNumber,
-          checkoutUrl: ownerUserId
+          checkoutUrl: ownerUserId && paymentMethod !== "demo"
             ? buildAccountOrderPath(createdOrder.orderId)
             : buildConfirmationPath(createdOrder.orderId, guestAccessToken),
           totalMinor: createdOrder.totalMinor,
           currency,
-          paymentMethod: "cod",
+          paymentMethod,
           requiresPayment: false,
           ...(guestAccessToken ? { guestAccessToken } : {}),
-          message: "Pay in cash when your order arrives.",
+          message: paymentMethod === "demo"
+            ? "Demo payment completed. No money was collected and no shipment will be created."
+            : "Pay in cash when your order arrives.",
         };
         await tx.idempotencyKey.update({
           where: { scope_key: { scope: "checkout", key } },
@@ -407,7 +489,7 @@ export async function checkout(input: {
             status: "COMPLETED",
             responseCode: 201,
             resourceId: createdOrder.orderId,
-            responseBody: toJsonObject(codResult),
+            responseBody: toJsonObject(finalizedResult),
           },
         });
       }
@@ -420,18 +502,18 @@ export async function checkout(input: {
         shippingMinor: createdOrder.shippingMinor,
         taxMinor: createdOrder.taxMinor,
         lines,
-        codResult,
+        finalizedResult,
       };
     });
 
     orderId = placed.orderId;
-    if (paymentMethod === "cod") {
+    if (paymentMethod === "cod" || paymentMethod === "demo") {
       orderFinalized = true;
-      if (!placed.codResult) {
-        throw new Error("Cash on Delivery checkout completed without a result");
+      if (!placed.finalizedResult) {
+        throw new Error("Checkout completed without a result");
       }
       metrics.ordersCreated.inc({ status: "created" });
-      return placed.codResult;
+      return placed.finalizedResult;
     }
 
     let result: CheckoutResult;

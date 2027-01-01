@@ -15,6 +15,7 @@ import {
   parseCatalogQuery,
   type FashionQueryIntent,
 } from "@/lib/search/fashion-query";
+import { explicitProductNameConstraint } from "@/lib/search/product-intent";
 import { hybridRankedIds } from "@/lib/search/hybrid-search";
 import type { ProductSearchInput } from "@/lib/validation/schemas";
 import { cacheAside, searchCacheTtl } from "@/lib/cache";
@@ -196,6 +197,14 @@ function baseWhere(input: ProductSearchInput, categorySlugs: string[] | null): P
   const where: Prisma.ProductWhereInput = { status: "ACTIVE" };
   if (categorySlugs) where.category = { slug: { in: categorySlugs } };
   if (input.tag) where.tags = { has: input.tag };
+  const constraint = explicitProductNameConstraint(input.q);
+  if (constraint) {
+    where.AND = [
+      ...constraint.allOf.map((part) => ({ name: { contains: part, mode: "insensitive" as const } })),
+      ...(constraint.anyOf.length ? [{ OR: constraint.anyOf.map((part) => ({ name: { contains: part, mode: "insensitive" as const } })) }] : []),
+      ...constraint.noneOf.map((part) => ({ NOT: { name: { contains: part, mode: "insensitive" as const } } })),
+    ];
+  }
   if (input.minPrice !== undefined || input.maxPrice !== undefined) {
     where.basePrice = {
       ...(input.minPrice !== undefined ? { gte: input.minPrice } : {}),
@@ -234,7 +243,7 @@ async function fullTextMatchedIds(
         coalesce(p."name", '') || ' ' || coalesce(p."brand", '') || ' ' || coalesce(p."description", '') || ' ' || array_to_string(p."tags", ' ')
       ),
       websearch_to_tsquery('english', ${term})
-    ) DESC, p."createdAt" DESC
+    ) DESC, p."createdAt" DESC, p."id" ASC
     LIMIT 1000
   `);
   return rows.map((row) => row.id);
@@ -424,6 +433,9 @@ function searchCacheKey(input: ProductSearchInput): string {
 async function runSearch(input: ProductSearchInput): Promise<SearchResult> {
   const intent = parseCatalogQuery(input.q);
   const categorySlugs = await resolveSearchCategorySlugs(input, intent);
+  if (!input.q.trim() || (intent.isScoped && !intent.searchText) || explicitProductNameConstraint(input.q)) {
+    return searchPostgres(input, categorySlugs, intent);
+  }
 
   // When Ollama embeddings are configured, PostgreSQL hybrid retrieval
   // (full-text BM25-style ranking + pgvector cosine similarity) is the primary

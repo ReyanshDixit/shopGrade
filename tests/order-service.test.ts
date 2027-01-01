@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { beforeEach, expect, it, vi } from "vitest";
 import {
   confirmCodOrder,
+  confirmDemoOrder,
   createPendingOrder,
   getOrderConfirmation,
   handleFullRefund,
@@ -437,4 +438,77 @@ it("lets a signed-in owner fetch the confirmation summary without an access toke
   expect(summary.status).toBe("PAID");
   expect(summary.paidAt).toBe("2026-12-30T00:01:00.000Z");
   expect(summary).not.toHaveProperty("email");
+});
+
+
+it("records only a simulated zero-charge receipt and never emits a paid fulfillment event", async () => {
+  tx.order.updateMany.mockResolvedValue({ count: 1 });
+  tx.payment.updateMany.mockResolvedValue({ count: 1 });
+  const estimate = { zone: "metro" as const, minDays: 1, maxDays: 2, etaFrom: "2027-01-02", etaTo: "2027-01-03" };
+  await confirmDemoOrder(tx as unknown as Prisma.TransactionClient, { orderId: "order-1", estimate });
+  expect(tx.order.updateMany).toHaveBeenCalledWith({
+    where: { id: "order-1", status: "PAYMENT_PENDING", paidAt: null },
+    data: { status: "DEMO_PLACED" },
+  });
+  expect(tx.payment.updateMany).toHaveBeenCalledWith({
+    where: { orderId: "order-1", provider: "demo", status: "PENDING" },
+    data: { status: "SUCCEEDED", amount: new Prisma.Decimal(0), rawPayload: { simulated: true, chargedMinor: 0 } },
+  });
+  expect(consumeReservations).toHaveBeenCalledWith(tx, "order-1");
+  expect(tx.orderEvent.create).toHaveBeenCalledWith({ data: {
+    orderId: "order-1", type: "demo.order_placed", message: expect.stringContaining("No money"),
+    metadata: { simulated: true, chargedMinor: 0, ...estimate },
+  } });
+  expect(enqueueOutbox).not.toHaveBeenCalled();
+});
+
+it("refuses to consume inventory when the simulated receipt is missing", async () => {
+  tx.order.updateMany.mockResolvedValue({ count: 1 });
+  tx.payment.updateMany.mockResolvedValue({ count: 0 });
+  await expect(confirmDemoOrder(tx as unknown as Prisma.TransactionClient, {
+    orderId: "order-1", estimate: null,
+  })).rejects.toMatchObject({ status: 409 });
+  expect(consumeReservations).not.toHaveBeenCalled();
+  expect(tx.orderEvent.create).not.toHaveBeenCalled();
+});
+
+it("shows a demo payment as simulated and exposes only its valid stored estimate to its owner", async () => {
+  dbMock.order.findUnique.mockResolvedValue(storedConfirmationOrder({
+    userId: "user-1",
+    guestAccessTokenHash: null,
+    status: "DEMO_PLACED",
+    payments: [{ provider: "demo", status: "SUCCEEDED" }],
+    events: [{ type: "demo.order_placed", metadata: {
+      etaFrom: "2027-01-02", etaTo: "2027-01-03", secret: "not exposed",
+    } }],
+  }));
+  const summary = await getOrderConfirmation({ orderId: "order-1", userId: "user-1" });
+  expect(summary).toMatchObject({
+    status: "DEMO_PLACED", paymentMethod: "demo", paymentStatus: "SIMULATED", paidAt: null,
+    demoDeliveryWindow: { etaFrom: "2027-01-02", etaTo: "2027-01-03" },
+  });
+  expect(JSON.stringify(summary)).not.toContain("not exposed");
+  await expect(getOrderConfirmation({ orderId: "order-1", userId: "user-2" })).rejects.toMatchObject({ status: 404 });
+});
+
+
+it("does not allow an old guest token to read an account-owned order", async () => {
+  dbMock.order.findUnique.mockResolvedValue(storedConfirmationOrder({
+    userId: "user-1", guestAccessTokenHash: sha256Hex("guest-access-token"),
+  }));
+  await expect(getOrderConfirmation({
+    orderId: "order-1", access: "guest-access-token",
+  })).rejects.toMatchObject({ status: 404 });
+});
+
+it("does not treat a demo provider receipt as a real payment", async () => {
+  tx.$queryRaw.mockResolvedValue([{
+    status: "PAYMENT_PENDING", orderNumber: "SG-ORDER", userId: "user-1",
+    email: "fixture@example.invalid", grandTotal: new Prisma.Decimal("100.00"), currency: "INR",
+  }]);
+  await expect(markOrderPaid("order-1", { provider: "demo", amountMinor: 10000, currency: "INR" }))
+    .resolves.toMatchObject({ applied: false, reason: "payment_mismatch" });
+  expect(tx.payment.findFirst).not.toHaveBeenCalled();
+  expect(consumeReservations).not.toHaveBeenCalled();
+  expect(enqueueOutbox).not.toHaveBeenCalled();
 });

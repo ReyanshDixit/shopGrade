@@ -2,7 +2,7 @@
 title: Payments Policy
 slug: payments
 summary: Accepted payment methods, how UPI, cards, netbanking and Cash on Delivery work, and payment security.
-updatedAt: 2026-12-30
+updatedAt: 2027-01-01
 order: 5
 category: Orders & Payments
 aliases:
@@ -16,9 +16,11 @@ aliases:
   - card
 ---
 
+**Simulation scope:** ShopGrade is an educational commerce prototype. This document describes illustrative policy rules, not a real commercial offer or live operations commitment. Demo orders do not collect real money or send physical parcels. Grade can explain the policy but cannot approve or execute a refund, cancellation, return, exchange or real payment.
+
 ## Currency and taxes
 
-All prices on ShopGrade are displayed in **Indian Rupees (INR)** and all charges are billed in INR. Prices are inclusive of applicable taxes shown at checkout; the current demo storefront estimates GST at **18%** on the discounted subtotal. Tax is shown as a separate line in your bag and order summary before you pay.
+All prices on ShopGrade are displayed in **Indian Rupees (INR)** and all charges are billed in INR. Listed prices exclude the separate estimated tax; the current demo storefront adds illustrative GST at **18%** of the discounted subtotal. This estimate is not a legal tax calculation. Tax is shown as a separate line in your bag and order summary before you pay.
 
 ## Accepted payment methods
 
