@@ -21,17 +21,17 @@ only in Women and Girls. Product counts per aisle:
 | --- | ---: |
 | fashion | 375 |
 | electronics | 274 |
-| grocery | 237 |
+| grocery | 207 |
 | furniture | 227 |
 | home-decor | 236 |
-| home-kitchen | 154 |
-| beauty-personal-care | 140 |
-| health-wellness | 95 |
+| home-kitchen | 157 |
+| beauty-personal-care | 151 |
+| health-wellness | 109 |
 | sports-fitness | 34 |
 | books-stationery | 64 |
 | tools-hardware | 71 |
 | automotive | 50 |
-| pet-supplies | 43 |
+| pet-supplies | 45 |
 
 ## Source data
 
@@ -51,8 +51,8 @@ Deterministic product ids are `sgc` + the first 12 hex characters of
 `SHA-1("<source>:<sourceId>")`, preserving stable ids/slugs for the original
 catalog entries.
 
-914 listings use recorded INR comparable-market sample estimates, across 43
-source-supported reference groups. The remaining 1,086 retain their existing
+1,512 listings use recorded INR comparable-market sample estimates, across 402
+source-supported reference groups. The remaining 488 retain their existing
 deterministic demonstration prices; these are not verified market prices.
 No exact same-SKU live market price is claimed. Comparable estimates never
 create a synthetic compare-at price. Ratings, reviews, stock, weights, tags and
@@ -70,7 +70,7 @@ importer and tests:
   dresses never appear under Men or Boys
 - every active product has one distinct canonical image URL (query and CDN-size aliases do not count as different pictures)
 - full retired identities are disjoint from active IDs and each replacement retains category path and source type
-- every recorded estimated price references same-aisle comparable evidence
+- every recorded estimated price equals a recorded same-aisle comparable sample, not merely any value within a price range
 
 Run the catalog checks with `pnpm test` (`tests/demo-catalog.test.ts` covers
 these invariants).
@@ -115,7 +115,7 @@ fashion-only generator were removed. Historical migration notes are in
 remains: import a verified supplier feed and flip listings to `SUPPLIER`.
 
 
-## Image and taxonomy reconciliation (2027-01-01)
+## Initial image and taxonomy reconciliation (PR #7)
 
 The original 2,000 records had 1,896 distinct canonical URL keys: 53 duplicate
 groups affected 157 products. `image-audit.json` records source matching against
@@ -152,3 +152,42 @@ scope. Pagination links preserve selected category, filters, sort and page
 size; changing filters resets the page. Narrow explicit product-name guards
 exclude accessories from plain headphone searches and non-food items from
 `dog food` / `cat food` queries, while allowing explicit accessory requests.
+
+
+## Full media audit and price coverage follow-up
+
+The follow-up scanned the exact final primary asset for every active product:
+2,000/2,000 HTTP 200 decodes, 2,000 distinct URL keys, file SHA-256 hashes and
+normalized-pixel SHA-256 hashes. All 1,895 ABO and 105 DummyJSON asset URLs
+match official source records. Two broken Amazon CDN links now use the exact
+official ABO archive image, four unavailable DummyJSON primary URLs and two
+exact duplicate watch thumbnails use verified same-listing alternate images.
+Two generic placeholder-only grocery records were archived without rewriting
+their identities and replaced by separate genuine same-type listings. The
+historical PR #7 audit remains unchanged; current exact evidence is
+`data/catalog/image-verification-v2.json` (including source membership,
+per-item URL, byte and pixel digests, and recheck metadata).
+
+All 22 equal perceptual-hash candidate pairs were reviewed; legitimate variants
+may look similar. This is a snapshot of remote availability, not a guarantee
+of perpetual CDN health or exhaustive human image review. The runtime never
+silently substitutes unrelated images.
+
+Thirty obvious taxonomy errors in the previous grocery aisle were corrected
+(supplements, personal care, pet food and cleaning supplies) with stable product
+identities. Existing order history and production databases were not changed.
+
+To rerun the read-only network audit on a machine with Python 3, Pillow and
+curl supporting parallel transfers, use a fresh output directory (reuse an
+existing directory only to resume an interrupted audit):
+
+```sh
+python -m pip install Pillow==13.0.0
+python scripts/audit-catalog-images.py --out /tmp/shopgrade-media-audit --parallel 4 --budget-seconds 1200
+python scripts/test-audit-catalog-images.py
+```
+
+The audit limits parallelism, transfer size, retries/time and host scope. The
+optional Pillow dependency is not used by the storefront runtime. It commits
+no source image binaries. See the follow-up verification report in
+`docs/CATALOG-FOLLOWUP-REPORT.md`.

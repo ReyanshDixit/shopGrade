@@ -1,5 +1,7 @@
 # ShopGrade learning storefront upgrade
 
+Historical PR #7 snapshot. See [the catalog follow-up](CATALOG-FOLLOWUP-REPORT.md) for subsequent media and price evidence.
+
 Baseline main: `046d03e66bad7616d6b5e15ed4ffd4d6e636e9f3`. This is a learning storefront, not a commercial release. The audit-platform subtree is unchanged.
 
 ## Implementation and verification

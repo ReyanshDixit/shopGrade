@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import type { PrismaClient } from "@prisma/client";
@@ -11,6 +12,7 @@ import {
   canonicalCatalogImageKey,
   isApparelProduct,
   isFashionBranch,
+  isCatalogSourceImageUrl,
   subcategoriesForBranch,
   validateDemoCatalog,
   simulateListing,
@@ -64,7 +66,7 @@ describe("ShopGrade catalog dataset", () => {
       if (product.brand.length === 0) violations.push(`brand:${product.id}`);
       if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(product.slug)) violations.push(`slug:${product.slug}`);
       if (product.slug.length > 110) violations.push(`slug-long:${product.slug}`);
-      if (!/^https:\/\/(m\.media-amazon\.com|cdn\.dummyjson\.com)\//.test(product.imageUrl)) {
+      if (!isCatalogSourceImageUrl(product)) {
         violations.push(`image:${product.imageUrl}`);
       }
       if (product.imageUrl.includes("/api/catalog/image")) violations.push(`image-route:${product.id}`);
@@ -196,6 +198,50 @@ describe("simulated listing helpers", () => {
 
 
 describe("catalog image reconciliation", () => {
+  it("accepts only narrowly scoped official catalog media and rejects deceptive origins", () => {
+    const official = "https://amazon-berkeley-objects.s3.amazonaws.com/images/original/24/24087ba4.jpg";
+    const smaller = "https://amazon-berkeley-objects.s3.amazonaws.com/images/small/24/24087ba4.jpg";
+    expect(isCatalogSourceImageUrl({ source: "abo", imageUrl: official })).toBe(true);
+    expect(isCatalogSourceImageUrl({ source: "abo", imageUrl: smaller })).toBe(true);
+    expect(canonicalCatalogImageKey(official)).toBe(canonicalCatalogImageKey(smaller));
+    expect(isCatalogSourceImageUrl({ source: "abo", imageUrl: official + "?secret=1" })).toBe(false);
+    expect(isCatalogSourceImageUrl({ source: "abo", imageUrl: official.replace("amazonaws.com", "amazonaws.com.evil.test") })).toBe(false);
+    expect(isCatalogSourceImageUrl({ source: "dummyjson", imageUrl: official })).toBe(false);
+    expect(isCatalogSourceImageUrl({ source: "abo", imageUrl: "https://example.com/product.jpg" })).toBe(false);
+    expect(isCatalogSourceImageUrl({ source: "abo", imageUrl: "https://m.media-amazon.com:443/images/I/1.jpg" })).toBe(false);
+    expect(isCatalogSourceImageUrl({ source: "abo", imageUrl: "https://m.media-amazon.com/images/extra/%2e%2e/I/1.jpg" })).toBe(false);
+  });
+
+  it("binds the full 2,000-image evidence to current product identities and exact storefront URLs", () => {
+    type MediaEvidence = {
+      id: string; source: string; sourceId: string; url: string; result: string; http: number;
+      sha256: string; pixelSha256: string; bytes: number; width: number; height: number;
+      officialImagePath?: string; listingImageField: string;
+    };
+    const evidence = JSON.parse(readFileSync(path.join(process.cwd(), "data/catalog/image-verification-v2.json"), "utf8")) as {
+      imageManifestSha256: string; records: MediaEvidence[];
+    };
+    const manifest = dataset.products.map((product) => [product.id, product.imageUrl]).sort((a, b) => a[0]!.localeCompare(b[0]!));
+    expect(createHash("sha256").update(JSON.stringify(manifest)).digest("hex")).toBe(evidence.imageManifestSha256);
+    expect(evidence.records).toHaveLength(2000);
+    const byId = new Map(evidence.records.map((r) => [r.id, r]));
+    expect(byId.size).toBe(2000);
+    for (const product of dataset.products) {
+      const row = byId.get(product.id)!;
+      expect(row).toMatchObject({ source: product.source, sourceId: product.sourceId, url: product.imageUrl, result: "decoded", http: 200 });
+      expect(row.sha256).toMatch(/^[0-9a-f]{64}$/);
+      expect(row.pixelSha256).toMatch(/^[0-9a-f]{64}$/);
+      expect(row.bytes).toBeGreaterThan(0);
+      expect(row.width).toBeGreaterThanOrEqual(32);
+      expect(row.height).toBeGreaterThanOrEqual(32);
+      expect(row.listingImageField).toBeTruthy();
+      if (product.source === "abo") expect(row.officialImagePath).toMatch(/^[0-9a-f]{2}\/[0-9a-f]{8}\.jpg$/);
+    }
+    expect(new Set(evidence.records.map((r) => r.sha256)).size).toBe(2000);
+    expect(new Set(evidence.records.map((r) => r.pixelSha256)).size).toBe(2000);
+    expect(new Set(evidence.records.filter((r) => r.source === "abo").map((r) => r.officialImagePath)).size).toBe(1895);
+  });
+
   it("has unique canonical photo keys even across CDN size and encoding variations", () => {
     expect(new Set(dataset.products.map((product) => canonicalCatalogImageKey(product.imageUrl))).size).toBe(2000);
     expect(canonicalCatalogImageKey("https://m.media-amazon.com/images/I/71qLXdVo%2BGL._AC_UL640_QL65_.jpg"))
@@ -204,7 +250,7 @@ describe("catalog image reconciliation", () => {
 
   it("retains complete retired source identities separately from fresh same-category replacements", () => {
     const active = new Map(dataset.products.map((product) => [product.id, product]));
-    expect(dataset.retiredProducts).toHaveLength(37);
+    expect(dataset.retiredProducts).toHaveLength(39);
     for (const row of dataset.retiredProducts ?? []) {
       expect(active.has(row.product.id)).toBe(false);
       expect(active.get(row.replacementProductId)).toMatchObject({ categoryPath: row.product.categoryPath, sourceCategory: row.product.sourceCategory });
@@ -214,9 +260,9 @@ describe("catalog image reconciliation", () => {
   });
 
   it("archives only explicit retired DEMO records, without deleting history or rewriting category and variant identity", async () => {
-    const updateMany = vi.fn().mockResolvedValue({ count: 37 });
+    const updateMany = vi.fn().mockResolvedValue({ count: 39 });
     const client = { product: { updateMany } } as unknown as PrismaClient;
-    await expect(archiveRetiredCatalogProducts(client, dataset)).resolves.toBe(37);
+    await expect(archiveRetiredCatalogProducts(client, dataset)).resolves.toBe(39);
     expect(updateMany).toHaveBeenCalledOnce();
     expect(updateMany).toHaveBeenCalledWith({
       where: { id: { in: dataset.retiredProducts?.map((r) => r.product.id) }, catalogSource: "DEMO", status: { not: "ARCHIVED" } },
@@ -237,12 +283,29 @@ describe("comparable price provenance", () => {
       expect(prices).toContain(estimate.amountMinor);
       expect(simulateListing(product)).toMatchObject({ priceMinor: estimate.amountMinor, compareAtPriceMinor: null, discountPercent: null });
     }
-    expect(estimated.length + dataset.products.filter((product) => !product.priceEstimate).length).toBe(2000);
+    const unverified = dataset.products.filter((product) => !product.priceEstimate).length;
+    expect(estimated.length + unverified).toBe(2000);
+    expect(dataset.attribution.marketPricing).toMatchObject({ coverage: estimated.length, unverifiedCount: unverified });
+    expect(new Set(estimated.map((product) => product.priceEstimate!.referenceId))).toEqual(new Set(refs.keys()));
   });
 
   it("rejects ungrounded prices or references outside the product category", () => {
     const product = dataset.products.find((p) => p.priceEstimate)!;
     const invalid = { ...dataset, products: dataset.products.map((p) => p.id === product.id ? { ...p, priceEstimate: { ...p.priceEstimate!, amountMinor: Number.MAX_SAFE_INTEGER } } : p) };
+    expect(validateDemoCatalog(invalid)).toContain(`product ${product.id} has unsupported market price estimate`);
+  });
+
+  it("rejects interpolated prices that are not recorded comparable samples", () => {
+    const reference = dataset.marketPricing!.references.find((r) => {
+      const prices = r.samples.map((sample) => sample.priceMinor);
+      return Math.min(...prices) + 1 < Math.max(...prices) && !prices.includes(Math.min(...prices) + 1);
+    })!;
+    const product = dataset.products.find((p) => p.priceEstimate?.referenceId === reference.id)!;
+    const prices = reference.samples.map((sample) => sample.priceMinor);
+    const between = Math.min(...prices) + 1;
+    expect(between).toBeLessThan(Math.max(...prices));
+    expect(prices).not.toContain(between);
+    const invalid = { ...dataset, products: dataset.products.map((p) => p.id === product.id ? { ...p, priceEstimate: { ...p.priceEstimate!, amountMinor: between } } : p) };
     expect(validateDemoCatalog(invalid)).toContain(`product ${product.id} has unsupported market price estimate`);
   });
 });
