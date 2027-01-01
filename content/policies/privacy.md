@@ -2,7 +2,7 @@
 title: Privacy Policy
 slug: privacy
 summary: What personal data ShopGrade collects, why we use it, who we share it with, and your privacy rights.
-updatedAt: 2026-12-30
+updatedAt: 2027-01-01
 order: 7
 category: Account & Security
 aliases:
@@ -60,7 +60,7 @@ Processors act on our instructions under appropriate safeguards. We do not share
 
 ## Artificial intelligence and the shopping assistant
 
-Grade, the ShopGrade Concierge, answers using tools over ShopGrade's catalog, shipping rules, policy documents and — when you are signed in — your own orders. Product search, shipping and policy questions work without any AI model. If the store operator configures a local Ollama endpoint, your message and search query may be sent to that local model to plan tool calls and generate embeddings for similarity search; your name, email, delivery address and order history are not sent to any external AI provider. If an external reply-rewriting provider (`AI_BASE_URL`) is configured, only catalog or policy context is sent for policy/product replies, never order intents. Order details are read server-side only to answer your own questions and are filtered so you only see your own orders.
+Grade, the ShopGrade Concierge, answers using tools over ShopGrade's catalog, shipping rules, policy documents and, when you are signed in, your own orders. Product search, shipping and policy questions work without a chat model. If the operator enables a chat planning provider, Grade sends only canonical public catalog filters such as category, product type, colour, size and budget; raw conversation messages, prior turns and private order results are not sent to that planner. Catalog semantic search may send a search query to the configured Ollama embedding endpoint. The Grade policy reply path is deterministic and does not call a reply-rewriting provider. Orders are looked up server-side for the signed-in account only. The bounded server-side chat cache expires after 30 minutes; see the Cookie Policy for browser storage. Demo checkout does not collect real money or ship a parcel.
 
 Do not type payment credentials, OTPs, passwords or other sensitive personal data into the assistant.
 

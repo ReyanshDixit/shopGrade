@@ -2,6 +2,7 @@ import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { getAuthSecret } from "@/lib/env";
 import { forbidden } from "@/lib/errors";
 import { cacheGet, cacheSet } from "@/lib/cache";
+import { containsSensitiveCredentials } from "./protocol";
 
 /** HttpOnly visitor cookie that lets guests keep a stable, unguessable identity. */
 export const VISITOR_COOKIE = "sg_vid";
@@ -184,7 +185,7 @@ export function sanitizeHistoryForStorage(
         Boolean(entry) &&
         (entry.role === "user" || entry.role === "assistant") &&
         typeof entry.content === "string" &&
-        entry.content.trim().length > 0,
+        entry.content.trim().length > 0 && !containsSensitiveCredentials(entry.content),
     )
     .map((entry) => ({ role: entry.role, content: entry.content.trim().slice(0, 2000) }))
     .slice(-MAX_CONVERSATION_HISTORY);
@@ -196,7 +197,7 @@ interface StoredConversation {
 }
 
 function historyCacheKey(conversationKey: string): string {
-  return `agent:conv:v1:${conversationKey}`;
+  return `agent:conv:v2:${conversationKey}`;
 }
 
 /**

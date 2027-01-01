@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { randomBytes } from "node:crypto";
 import { PrismaClient } from "@prisma/client";
 import { hashPassword } from "../src/lib/auth/password";
 import { assertSafeSeedTarget } from "../src/lib/catalog/seed-safety";
@@ -10,8 +11,8 @@ import { syncSearchIndex } from "./lib/search-sync";
 const prisma = new PrismaClient();
 
 async function seedUsers() {
-  const adminPassword = process.env.SEED_ADMIN_PASSWORD || "ShopGrade#2026";
-  const demoPassword = process.env.SEED_DEMO_PASSWORD || "ShopGrade#2026";
+  const adminPassword = process.env.SEED_ADMIN_PASSWORD || randomBytes(24).toString("hex");
+  const demoPassword = process.env.SEED_DEMO_PASSWORD || randomBytes(24).toString("hex");
   const [adminHash, demoHash] = await Promise.all([
     hashPassword(adminPassword),
     hashPassword(demoPassword),
@@ -79,7 +80,8 @@ async function seedUsers() {
   for (const user of users) {
     await prisma.user.upsert({
       where: { email: user.email },
-      update: { name: user.name, role: user.role, passwordHash: user.passwordHash, isActive: true },
+      update: { name: user.name, role: user.role, isActive: true,
+        ...((user.role === "ADMIN" ? process.env.SEED_ADMIN_PASSWORD : process.env.SEED_DEMO_PASSWORD) ? { passwordHash: user.passwordHash } : {}) },
       create: { ...user, emailVerifiedAt: new Date("2026-01-15T09:00:00.000Z") },
     });
   }
@@ -103,7 +105,7 @@ async function seedUsers() {
     },
   });
 
-  return { adminPassword, demoPassword };
+
 }
 
 async function main(): Promise<void> {
@@ -111,7 +113,7 @@ async function main(): Promise<void> {
   const startedAt = Date.now();
   console.log("Seeding ShopGrade…");
 
-  const credentials = await seedUsers();
+  await seedUsers();
   const summary = await importCatalog(prisma, {
     datasetPath: process.env.SEED_DATASET_PATH || undefined,
     refresh: process.env.SEED_REFRESH !== "false",
@@ -149,9 +151,8 @@ async function main(): Promise<void> {
     `Search index: ${search ? `${search.synced.toLocaleString("en-IN")} active products synced` : "skipped"}`,
   );
   console.log("Local demo accounts:");
-  console.log(`  Admin    admin@shopgrade.local    / ${credentials.adminPassword}`);
-  console.log(`  Seller   seller@shopgrade.local   / ${credentials.demoPassword}`);
-  console.log(`  Customer customer@shopgrade.local / ${credentials.demoPassword}`);
+  console.log("  admin@shopgrade.local, seller@shopgrade.local, customer@shopgrade.local");
+  console.log("Set explicit private SEED_ADMIN_PASSWORD and SEED_DEMO_PASSWORD before seeding to use those accounts. Passwords are not printed.");
   console.log(`Done in ${((Date.now() - startedAt) / 1000).toFixed(1)}s.`);
 }
 

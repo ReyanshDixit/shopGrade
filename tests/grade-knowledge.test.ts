@@ -260,7 +260,8 @@ describe("policy knowledge ingestion contract", () => {
     const context = buildKnowledgeContextFromResult(result, "How long does a refund take?");
     expect(context.abstained).toBe(false);
     expect(context.citations).toEqual(result.hits);
-    expect(context.context).toContain("v2026");
+    expect(context.context).toContain(`v${result.hits[0]!.chunk.version}`);
+    expect(result.hits[0]!.chunk.version).toBe("2027-01-01");
     expect(context.context).toContain("(citation: /policies/refund#refund-timelines");
     expect(context.context).toContain("hash:");
     expect(context.context).toContain("5–7 business days");

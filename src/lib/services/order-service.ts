@@ -23,11 +23,14 @@ import { enqueueOutbox } from "@/lib/services/outbox";
 import { writeAuditLog } from "@/lib/services/audit-service";
 import type { AddressInput, PaymentMethod } from "@/lib/validation/schemas";
 import type { AppRole } from "@/lib/auth/types";
+import { readDemoDeliveryWindow, type DemoDeliveryWindow } from "@/lib/domain/demo-order";
+import type { DemoDeliveryEstimate } from "@/lib/services/shipping-service";
 
 const PAYMENT_METHOD_PROVIDERS: Record<PaymentMethod, string> = {
   card: "stripe",
   upi: "razorpay",
   cod: "cod",
+  demo: "demo",
 };
 
 export function paymentProviderForMethod(method: PaymentMethod): string {
@@ -213,6 +216,39 @@ export async function confirmCodOrder(
   });
 }
 
+export async function confirmDemoOrder(
+  tx: Prisma.TransactionClient,
+  input: { orderId: string; estimate: DemoDeliveryEstimate | null },
+): Promise<void> {
+  const claimed = await tx.order.updateMany({
+    where: { id: input.orderId, status: "PAYMENT_PENDING", paidAt: null },
+    data: { status: "DEMO_PLACED" },
+  });
+  if (claimed.count !== 1) throw conflict("Order can no longer be confirmed");
+  const receipt = await tx.payment.updateMany({
+    where: { orderId: input.orderId, provider: "demo", status: "PENDING" },
+    data: {
+      status: "SUCCEEDED",
+      amount: minorToDecimal(0),
+      rawPayload: { simulated: true, chargedMinor: 0 },
+    },
+  });
+  if (receipt.count !== 1) throw conflict("Demo payment receipt is unavailable");
+  await consumeReservations(tx, input.orderId);
+  await tx.orderEvent.create({
+    data: {
+      orderId: input.orderId,
+      type: "demo.order_placed",
+      message: "Demo payment completed. No money was collected and no shipment will be created.",
+      metadata: {
+        simulated: true,
+        chargedMinor: 0,
+        ...(input.estimate ?? {}),
+      },
+    },
+  });
+}
+
 export type MarkPaidOutcome =
   | { applied: true; orderId: string; orderNumber: string }
   | {
@@ -262,11 +298,13 @@ export async function markOrderPaid(
     }
 
     const provider = details.provider?.trim().toLowerCase();
+    if (provider === "demo") return { applied: false, reason: "payment_mismatch", orderId };
     const payment = await tx.payment.findFirst({
       where: provider
         ? { orderId, provider }
         : {
             orderId,
+            provider: { not: "demo" },
             status: { in: ["PENDING", "REQUIRES_ACTION", "PROCESSING"] },
           },
       orderBy: { createdAt: "desc" },
@@ -481,6 +519,12 @@ export async function listOrdersForUser(userId: string, limit = 50) {
           },
         },
       },
+      events: {
+        where: { type: "demo.order_placed" },
+        orderBy: { createdAt: "desc" },
+        take: 1,
+        select: { type: true, metadata: true },
+      },
     },
   });
   return orders.map((order) => ({
@@ -495,6 +539,7 @@ export async function listOrdersForUser(userId: string, limit = 50) {
     createdAt: order.createdAt.toISOString(),
     paidAt: order.paidAt?.toISOString() ?? null,
     itemCount: order.items.reduce((sum, item) => sum + item.quantity, 0),
+    demoDeliveryWindow: order.status === "DEMO_PLACED" ? readDemoDeliveryWindow(order.events) : null,
     items: order.items.map(mapItem),
     shippingAddress: order.shippingAddress as AddressInput,
   }));
@@ -530,6 +575,7 @@ export async function getOrderForUser(userId: string, orderId: string) {
     createdAt: order.createdAt.toISOString(),
     paidAt: order.paidAt?.toISOString() ?? null,
     email: order.email,
+    demoDeliveryWindow: order.status === "DEMO_PLACED" ? readDemoDeliveryWindow(order.events) : null,
     items: order.items.map(mapItem),
     shippingAddress: order.shippingAddress as AddressInput,
     events: order.events.map((event) => ({
@@ -562,6 +608,7 @@ export interface OrderConfirmationSummary {
   }[];
   paymentMethod: string | null;
   paymentStatus: string | null;
+  demoDeliveryWindow: DemoDeliveryWindow | null;
 }
 
 /**
@@ -592,6 +639,12 @@ export async function getOrderConfirmation(input: {
         take: 1,
         select: { provider: true, status: true },
       },
+      events: {
+        where: { type: "demo.order_placed" },
+        orderBy: { createdAt: "desc" },
+        take: 1,
+        select: { type: true, metadata: true },
+      },
     },
   });
   if (!order) throw notFound("Order not found");
@@ -599,6 +652,7 @@ export async function getOrderConfirmation(input: {
   const tokenHash = input.access ? sha256Hex(input.access) : null;
   const guestMatches = Boolean(
     tokenHash &&
+      order.userId === null &&
       order.guestAccessTokenHash &&
       safeCompare(tokenHash, order.guestAccessTokenHash),
   );
@@ -631,7 +685,8 @@ export async function getOrderConfirmation(input: {
       totalMinor: decimalToMinor(item.total),
     })),
     paymentMethod: payment?.provider ?? null,
-    paymentStatus: payment?.status ?? null,
+    paymentStatus: payment?.provider === "demo" ? "SIMULATED" : payment?.status ?? null,
+    demoDeliveryWindow: order.status === "DEMO_PLACED" ? readDemoDeliveryWindow(order.events) : null,
   };
 }
 
@@ -666,7 +721,7 @@ export async function listOrdersForAdmin(options: {
       customerEmail: order.email,
       customerName: order.user?.name ?? "Guest",
       itemCount: order.items.reduce((sum, item) => sum + item.quantity, 0),
-      paymentStatus: order.payments[0]?.status ?? "PENDING",
+      paymentStatus: order.status === "DEMO_PLACED" ? "SIMULATED" : order.payments[0]?.status ?? "PENDING",
     })),
     total,
     page: options.page,

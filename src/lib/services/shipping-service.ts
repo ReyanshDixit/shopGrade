@@ -121,6 +121,38 @@ export async function getShippingRule(zone: ShippingZone): Promise<ShippingRuleR
   return DEFAULT_SHIPPING_RULES.find((rule) => rule.zone === zone) ?? DEFAULT_SHIPPING_RULES[1]!;
 }
 
+export interface DemoDeliveryEstimate {
+  zone: ShippingZone;
+  minDays: number;
+  maxDays: number;
+  etaFrom: string;
+  etaTo: string;
+}
+
+export async function estimateDemoDelivery(
+  destination: ShippingDestination,
+  now = new Date(),
+): Promise<DemoDeliveryEstimate | null> {
+  const zone = zoneForDestination(destination);
+  const rule = await getShippingRule(zone);
+  if (
+    !Number.isInteger(rule.minDays) ||
+    !Number.isInteger(rule.maxDays) ||
+    rule.minDays < 0 ||
+    rule.maxDays < rule.minDays ||
+    rule.maxDays > 365
+  ) return null;
+  const addDays = (days: number) =>
+    new Date(now.getTime() + days * 86_400_000).toISOString().slice(0, 10);
+  return {
+    zone,
+    minDays: rule.minDays,
+    maxDays: rule.maxDays,
+    etaFrom: addDays(rule.minDays),
+    etaTo: addDays(rule.maxDays),
+  };
+}
+
 export interface ShippingEstimate {
   productId: string;
   productName: string;

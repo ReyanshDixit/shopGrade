@@ -41,8 +41,7 @@ export function Footer() {
             </span>
           </div>
           <p className="mt-4 text-sm leading-6 text-muted">
-            Fashion for Men, Women, Boys and Girls, with a concierge named Grade
-            who finds products and places demo orders.
+            Find your favourites across fashion, home, electronics and everyday essentials.
           </p>
         </div>
         <div>
@@ -78,15 +77,7 @@ export function Footer() {
             About ShopGrade
           </h2>
           <p className="mt-4 text-sm leading-6 text-muted">
-            A 2,000-product catalog across fashion, electronics, grocery,
-            furniture, home, beauty, fitness and more, plus Grade, the
-            ShopGrade Concierge. Grade searches the live catalog, estimates
-            delivery from shipping rules and can place a real demo order with
-            status demo_placed. No payment is collected for demo orders.
-          </p>
-          <p className="mt-3 text-xs leading-5 text-muted/80">
-            Payments run through Stripe or Razorpay test mode when configured,
-            plus Cash on Delivery.
+            Shop across 13 departments, ask Grade for product recommendations and delivery estimates, or check your account orders.
           </p>
         </div>
       </div>

@@ -6,6 +6,8 @@ import {
   hasActiveFilters,
   maxPageFor,
   parseProductSearchParams,
+  productListingBaseParams,
+  productListingHref,
 } from "@/lib/search/query";
 import { productSearchSchema } from "@/lib/validation/schemas";
 
@@ -115,5 +117,23 @@ describe("query helpers", () => {
     expect(maxPageFor(12, 12)).toBe(1);
     expect(maxPageFor(13, 12)).toBe(2);
     expect(maxPageFor(12000, 24)).toBe(500);
+  });
+});
+
+
+describe("category pagination links", () => {
+  it("keeps category, query filters, sort and page size on successive navigation", () => {
+    const input = parseProductSearchParams({ category: "women-dresses", q: "dress", brand: "Klyra", minPrice: "499", sort: "price_asc", limit: "24" });
+    const base = productListingBaseParams(input);
+    const href = productListingHref(base, { page: "2" });
+    const next = parseProductSearchParams(Object.fromEntries(new URL(href, "https://shopgrade.local").searchParams));
+    expect(next).toEqual({ ...input, page: 2 });
+    expect(productListingHref(base, { page: "3" })).toContain("page=3");
+    expect(productListingHref(base, { page: "1" })).not.toContain("page=");
+  });
+
+  it("resets the current page when a filter changes", () => {
+    const href = productListingHref({ category: "fashion", page: "7", limit: "24" }, { category: "men-tops" });
+    expect(href).toBe("/products?category=men-tops&limit=24");
   });
 });

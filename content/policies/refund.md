@@ -2,7 +2,7 @@
 title: Refund Policy
 slug: refund
 summary: When refunds are issued, how amounts are calculated, and how long each payment method takes.
-updatedAt: 2026-12-30
+updatedAt: 2027-01-01
 order: 1
 category: Orders & Payments
 aliases:
@@ -11,7 +11,13 @@ aliases:
   - refund status
 ---
 
+**Simulation scope:** ShopGrade is an educational commerce prototype. This document describes illustrative policy rules, not a real commercial offer or live operations commitment. Demo orders do not collect real money or send physical parcels. Grade can explain the policy but cannot approve or execute a refund, cancellation, return, exchange or real payment.
+
 We want every refund to be clear before you need one. This policy explains when ShopGrade issues a refund, how the amount is calculated, and how long it takes to reach you. It should be read together with our [Cancellation Policy](/policies/cancellation) and [Returns & Exchange Policy](/policies/returns).
+
+## Demo refund review and high-value threshold
+
+In this learning simulation, orders with no money collected cannot receive a monetary refund. For an example prepaid return, require a signed-in owning customer, verified payment, category eligibility, the return/reporting window and evidence or inspection as applicable. Requested refund amounts must never exceed the remaining paid amount. An illustrative requested refund above ₹1,000 requires human administrator review; ₹1,000 or less can only be eligible for review, not automatically approved. These are decision-support examples, never an active payment or payout workflow.
 
 ## When you are eligible for a refund
 
@@ -19,7 +25,7 @@ We want every refund to be clear before you need one. This policy explains when 
 - **Return after delivery:** You receive a refund of the item price actually paid (after any discount or coupon) once the returned item passes quality inspection at our warehouse.
 - **Damaged, defective or wrong item:** If the item arrives damaged, does not work on arrival, or is not what you ordered, you receive a full refund or free replacement. The original delivery fee is also refunded if you choose a refund and no other item is being kept from the order.
 - **Partial return:** If you return only some items from an order, only the price paid for those items is refunded. Delivery fees are handled as described below.
-- **Failed or duplicate payment:** If money was captured more than once, or a payment succeeded without creating an order, the excess is reversed automatically. Contact support with your payment reference if it is not reflected within 7 business days.
+- **Failed or duplicate payment:** If money was captured more than once, or a payment succeeded without creating an order, the example protocol routes the excess to finance reconciliation and human review. No automatic reversal is implemented in this simulation.
 
 ## When a refund is not available
 
@@ -49,7 +55,7 @@ We start the refund after the returned item is picked up and passes inspection, 
 | Prepaid order cancelled before dispatch | Within 1 business day of cancellation | 5–7 business days after initiation |
 | Prepaid return after inspection | Within 1–2 business days after the item passes inspection | 5–7 business days after initiation |
 | Cash on Delivery return | Within 1–2 business days after inspection | 5–7 business days after we receive your UPI ID or bank details |
-| Failed or duplicate payment | Automatically after reconciliation | 5–7 business days, depending on your bank |
+| Failed or duplicate payment | Example: after human-reviewed reconciliation | 5–7 business days, depending on your bank |
 | Damaged/wrong item refund | Within 1 business day of claim approval | 5–7 business days after initiation |
 
 Inspection normally happens within 2 business days of the returned item reaching our warehouse. Bank settlement times are controlled by your bank or card issuer; in rare cases a refund can take up to 10 business days after we initiate it.

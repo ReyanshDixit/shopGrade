@@ -36,12 +36,14 @@ interface ConfirmationOrder {
   }[];
   paymentMethod: string | null;
   paymentStatus: string | null;
+  demoDeliveryWindow: { etaFrom: string; etaTo: string } | null;
 }
 
 const PAYMENT_METHOD_LABELS: Record<string, string> = {
   stripe: "Card (Stripe)",
   razorpay: "UPI (Razorpay)",
   cod: "Cash on Delivery",
+  demo: "Demo payment",
 };
 
 const PAYMENT_STATUS_LABELS: Record<string, string> = {
@@ -52,6 +54,7 @@ const PAYMENT_STATUS_LABELS: Record<string, string> = {
   FAILED: "Failed",
   CANCELLED: "Cancelled",
   REFUNDED: "Refunded",
+  SIMULATED: "Simulated (no charge)",
 };
 
 function confirmationMessage(order: ConfirmationOrder): string {
@@ -78,7 +81,7 @@ function confirmationMessage(order: ConfirmationOrder): string {
     case "REFUNDED":
       return "This order has been refunded.";
     case "DEMO_PLACED":
-      return "Order placed. No payment was collected; shipping and ETA were confirmed by Grade.";
+      return "Demo order placed. No real payment was collected and no shipment will be created.";
     default:
       return "Your order has been received.";
   }
@@ -95,15 +98,17 @@ function StatusIcon({ status }: { status: string }) {
 }
 
 export function CheckoutConfirmation({
+  accountId,
   orderId,
   accessToken,
 }: {
+  accountId: string | null;
   orderId: string | null;
   accessToken: string | null;
 }) {
   const enabled = Boolean(orderId && orderId.trim());
   const query = useQuery<{ order: ConfirmationOrder }>({
-    queryKey: ["order-confirmation", orderId, accessToken],
+    queryKey: ["order-confirmation", accountId, orderId, accessToken],
     queryFn: () => {
       const params = new URLSearchParams({ orderId: orderId ?? "" });
       if (accessToken) params.set("access", accessToken);
@@ -358,9 +363,14 @@ export function CheckoutConfirmation({
             </dd>
           </div>
         </dl>
-        <p className="mt-4 rounded-xl bg-cream px-3.5 py-2.5 text-[11px] leading-4 text-muted">
-          No payment collected: no real payment was collected for catalog items.
-        </p>
+        {order.status === "DEMO_PLACED" ? (
+          <p className="mt-4 rounded-xl bg-cream px-3.5 py-2.5 text-[11px] leading-4 text-muted">
+            No real payment or shipment.
+            {order.demoDeliveryWindow
+              ? ` Simulated delivery estimate: ${order.demoDeliveryWindow.etaFrom} to ${order.demoDeliveryWindow.etaTo}.`
+              : " No delivery estimate was recorded."}
+          </p>
+        ) : null}
       </section>
 
       {policyLinks}

@@ -1,0 +1,1903 @@
+{
+  "schemaVersion": 1,
+  "dataset": "https://amazon-berkeley-objects.s3.amazonaws.com/index.html",
+  "license": "https://creativecommons.org/licenses/by/4.0/",
+  "listingsArchive": "https://amazon-berkeley-objects.s3.amazonaws.com/archives/abo-listings.tar",
+  "imageMetadata": "https://amazon-berkeley-objects.s3.amazonaws.com/images/metadata/images.csv.gz",
+  "before": {
+    "products": 2000,
+    "distinctCanonicalImageUrls": 1896,
+    "duplicateGroups": 53,
+    "duplicateAffectedProducts": 157
+  },
+  "after": {
+    "products": 2000,
+    "aboSourceMatches": 1895,
+    "dummyjsonExisting": 105,
+    "retainedOriginalAboListings": 1858,
+    "retiredAboListings": 37,
+    "newDistinctAboListings": 37,
+    "aboImageChangedOrReplaced": 107,
+    "distinctAboImagePaths": 1895
+  },
+  "replacements": [
+    {
+      "oldProductId": "sgcf62300129a4f",
+      "oldSourceId": "B08895PGPS",
+      "oldName": "AmazonBasics USB-C to Lightning Cable, MFi Certified Apple Charger for iPhone 11 Pro/11 Pro Max - Midnight Green, 6-Foot",
+      "newProductId": "sgcee7838c2749a",
+      "newSourceId": "B07XS5CTRJ",
+      "newName": "AmazonBasics USB-C to Lightning Cable, MFi Certified Apple Charger for iPhone 11 Pro/11 Pro Max - White, 6-Foot",
+      "categoryPath": "electronics",
+      "sourceCategory": "WIRELESS_ACCESSORY",
+      "newSourceUrl": "https://www.amazon.com/dp/B07XS5CTRJ",
+      "imageId": "61ymkzjfFAL",
+      "imagePath": "7f/7f415c5a.jpg"
+    },
+    {
+      "oldProductId": "sgc7ada78151eb5",
+      "oldSourceId": "B07JY176L8",
+      "oldName": "AmazonBasics Lightning to USB A Cable, 4-Inch",
+      "newProductId": "sgcfa920a2eb31b",
+      "newSourceId": "B010U3XJNG",
+      "newName": "AmazonBasics Lightning to USB A Cable - Apple MFi Certified - White - 4 Inches/10 Centimeters",
+      "categoryPath": "electronics",
+      "sourceCategory": "WIRELESS_ACCESSORY",
+      "newSourceUrl": "https://www.amazon.com/dp/B010U3XJNG",
+      "imageId": "71Ydjgub8-L",
+      "imagePath": "96/96b74834.jpg"
+    },
+    {
+      "oldProductId": "sgc617ca76fc207",
+      "oldSourceId": "B07JNXSHYC",
+      "oldName": "AmazonBasics Lightning to USB A Cable, 3-Foot",
+      "newProductId": "sgca8bbfe597251",
+      "newSourceId": "B082T6GVG9",
+      "newName": "AmazonBasics Lightning to USB Cable - MFi Certified Apple iPhone Charger, White, 3-Foot",
+      "categoryPath": "electronics",
+      "sourceCategory": "WIRELESS_ACCESSORY",
+      "newSourceUrl": "https://www.amazon.com/dp/B082T6GVG9",
+      "imageId": "61uKUV2cQPL",
+      "imagePath": "18/181057b5.jpg"
+    },
+    {
+      "oldProductId": "sgcb7d3625f2be8",
+      "oldSourceId": "B08919ZX9C",
+      "oldName": "AmazonBasics 20\" Abs Luggage",
+      "newProductId": "sgcc7ab5c43b98e",
+      "newSourceId": "B07R7G6M7N",
+      "newName": "AmazonBasics 28\" ABS Hardside Spinner Luggage, Red",
+      "categoryPath": "fashion/women/accessories",
+      "sourceCategory": "SUITCASE",
+      "newSourceUrl": "https://www.amazon.com/dp/B07R7G6M7N",
+      "imageId": "91BNU4+ciCL",
+      "imagePath": "16/160fd8b4.jpg"
+    },
+    {
+      "oldProductId": "sgc2fa8ead9651f",
+      "oldSourceId": "B089LBB3QJ",
+      "oldName": "AmazonBasics Outdoor Wall Sconce with Integrated LED - 7.9 x 6.7 x 9.1 Inches, Downward Facing, Black",
+      "newProductId": "sgc9d852b41539f",
+      "newSourceId": "B07HK86WG8",
+      "newName": "Amazon Brand – Stone & Beam Rustic Cone Indoor Outdoor Wall Sconce Fixture With Integrated LED Light - 7 x 9.13 x 10.25 Inches, Black",
+      "categoryPath": "home-decor",
+      "sourceCategory": "LIGHT_FIXTURE",
+      "newSourceUrl": "https://www.amazon.com/dp/B07HK86WG8",
+      "imageId": "81pQhSWf3gL",
+      "imagePath": "fe/feec373f.jpg"
+    },
+    {
+      "oldProductId": "sgcf2ef7d941630",
+      "oldSourceId": "B085GP7MFS",
+      "oldName": "AmazonBasics 4-Bag Chrome Laundry Hamper Sorter Basket, Beige",
+      "newProductId": "sgc75afd27badf8",
+      "newSourceId": "B084Q5H2R6",
+      "newName": "(Renewed) AmazonBasics Triple Laundry Basket Hamper, Dark Grey",
+      "categoryPath": "home-kitchen",
+      "sourceCategory": "HOME",
+      "newSourceUrl": "https://www.amazon.in/dp/B084Q5H2R6",
+      "imageId": "61mUKNTHDoL",
+      "imagePath": "bb/bb3fda30.jpg"
+    },
+    {
+      "oldProductId": "sgce0c0ee844a83",
+      "oldSourceId": "B07GB1JP1N",
+      "oldName": "AmazonBasics Silicone, Non-Stick, Food Safe Baking Mat",
+      "newProductId": "sgc1c6516fbec24",
+      "newSourceId": "B07DZVRJBZ",
+      "newName": "AmazonBasics Silicone, Non-Stick, Food Safe Baking Mat - Pack of 4",
+      "categoryPath": "home-kitchen",
+      "sourceCategory": "KITCHEN",
+      "newSourceUrl": "https://www.amazon.com/dp/B07DZVRJBZ",
+      "imageId": "91UagT1V+TL",
+      "imagePath": "96/96f02b31.jpg"
+    },
+    {
+      "oldProductId": "sgcc85dbb7bda96",
+      "oldSourceId": "B08FXYF7BK",
+      "oldName": "Fresh Prepared, Apple Butter, Danish",
+      "newProductId": "sgcfba3733a3c53",
+      "newSourceId": "B01LTI1S9I",
+      "newName": "Fresh Prepared Curry Chicken Salad",
+      "categoryPath": "grocery",
+      "sourceCategory": "GROCERY",
+      "newSourceUrl": "https://www.amazon.com/dp/B01LTI1S9I",
+      "imageId": "815+Nl-8f0L",
+      "imagePath": "b2/b2b61c57.jpg"
+    },
+    {
+      "oldProductId": "sgc3251b28f2e88",
+      "oldSourceId": "B084TS7TJK",
+      "oldName": "Supreme Pizza Slice",
+      "newProductId": "sgc5727b8c83cf7",
+      "newSourceId": "B088S5N2V1",
+      "newName": "Pizza Slice (Cheese), 8.25oz",
+      "categoryPath": "grocery",
+      "sourceCategory": "GROCERY",
+      "newSourceUrl": "https://www.amazon.com/dp/B088S5N2V1",
+      "imageId": "61r0GfMmfNL",
+      "imagePath": "0c/0cbdc2c3.jpg"
+    },
+    {
+      "oldProductId": "sgc94607532be32",
+      "oldSourceId": "B087FNFQJP",
+      "oldName": "AmazonBasics Tabletop Billiards Pool Table with Accessories",
+      "newProductId": "sgc7e1582721695",
+      "newSourceId": "B07XF3Q12S",
+      "newName": "UMI Folding Pool Table Steady Modern Space Saving Billiard Table",
+      "categoryPath": "sports-fitness",
+      "sourceCategory": "SPORTING_GOODS",
+      "newSourceUrl": "https://www.amazon.co.uk/dp/B07XF3Q12S",
+      "imageId": "61IrL2BLZDL",
+      "imagePath": "9b/9b589dc3.jpg"
+    },
+    {
+      "oldProductId": "sgc8c66f53b2ccb",
+      "oldSourceId": "B088ZBB15X",
+      "oldName": "AmazonBasics Soft-Sided Pet Travel Carrier - Black, Extra Large",
+      "newProductId": "sgc02a50408fa17",
+      "newSourceId": "B07PN3CNKY",
+      "newName": "AmazonBasics Soft-Sided Pet Travel Carrier - Grey, Medium",
+      "categoryPath": "pet-supplies",
+      "sourceCategory": "PET_SUPPLIES",
+      "newSourceUrl": "https://www.amazon.in/dp/B07PN3CNKY",
+      "imageId": "A1K+v-ZI2hL",
+      "imagePath": "38/381e89e6.jpg"
+    },
+    {
+      "oldProductId": "sgc76123218dd04",
+      "oldSourceId": "B07J25YPFY",
+      "oldName": "AmazonBasics Multi-Level Cat Tree",
+      "newProductId": "sgc9f863a2a0b48",
+      "newSourceId": "B07G38F2N9",
+      "newName": "AmazonBasics Cat Tree, Beige A",
+      "categoryPath": "pet-supplies",
+      "sourceCategory": "PET_SUPPLIES",
+      "newSourceUrl": "https://www.amazon.in/dp/B07G38F2N9",
+      "imageId": "61m21-ypAEL",
+      "imagePath": "68/68e8012b.jpg"
+    },
+    {
+      "oldProductId": "sgce6bc4222079d",
+      "oldSourceId": "B088YKCR76",
+      "oldName": "AmazonBasics Soft-Sided Pet Travel Carrier - Purple, Small",
+      "newProductId": "sgc5b189f87bab0",
+      "newSourceId": "B07PN37H87",
+      "newName": "AmazonBasics Soft-Sided Pet Travel Carrier - Grey, Large",
+      "categoryPath": "pet-supplies",
+      "sourceCategory": "PET_SUPPLIES",
+      "newSourceUrl": "https://www.amazon.co.uk/dp/B07PN37H87",
+      "imageId": "A13fAL3o-ML",
+      "imagePath": "be/bec47122.jpg"
+    },
+    {
+      "oldProductId": "sgc66b17d4dbd3c",
+      "oldSourceId": "B085LJVY4G",
+      "oldName": "AmazonBasics Matte Frosted Clear Full Sheet Labels for Inkjet Printers, 8.5\" x 11\", 25 Labels",
+      "newProductId": "sgc933777ff5998",
+      "newSourceId": "B0869Q3K7T",
+      "newName": "AmazonBasics Kraft Bubble Mailer, 8.5\" x 12\" (Internal Size - 8.25\" x 11\"), 50-Pack",
+      "categoryPath": "books-stationery",
+      "sourceCategory": "OFFICE_PRODUCTS",
+      "newSourceUrl": "https://www.amazon.com/dp/B0869Q3K7T",
+      "imageId": "81295QZyX2L",
+      "imagePath": "90/903a0df7.jpg"
+    },
+    {
+      "oldProductId": "sgc261fdc651b4c",
+      "oldSourceId": "B07FM85F3K",
+      "oldName": "AmazonBasics Single-Sided Wooden Book Display",
+      "newProductId": "sgc6f0a3be34930",
+      "newSourceId": "B08FHV9VWG",
+      "newName": "AmazonBasics Scratch Off Poster of The World Map with Scratcher and Tracking Accessories, 24\" x 31.5\" (Renewed)",
+      "categoryPath": "books-stationery",
+      "sourceCategory": "TEACHING_EQUIPMENT",
+      "newSourceUrl": "https://www.amazon.com/dp/B08FHV9VWG",
+      "imageId": "91ZeAu140vL",
+      "imagePath": "2b/2b55a688.jpg"
+    },
+    {
+      "oldProductId": "sgc82ea2987af72",
+      "oldSourceId": "B07YB9SYMZ",
+      "oldName": "AmazonBasics Binding Cover, 50 Pack(Frost) 8mil",
+      "newProductId": "sgca3b21302b0a6",
+      "newSourceId": "B07QNTP2GP",
+      "newName": "AmazonBasics Clear Badge Holder - Horizontal (Pack of 50) (Renewed)",
+      "categoryPath": "books-stationery",
+      "sourceCategory": "OFFICE_PRODUCTS",
+      "newSourceUrl": "https://www.amazon.co.uk/dp/B07QNTP2GP",
+      "imageId": "71eIG6RwicL",
+      "imagePath": "75/75342962.jpg"
+    },
+    {
+      "oldProductId": "sgce8cb7961f896",
+      "oldSourceId": "B07YF2C8YB",
+      "oldName": "AmazonBasics Coil Binding Spine,8 mm, 100-pack,White",
+      "newProductId": "sgc8d19c34aee9f",
+      "newSourceId": "B07WRZYFVW",
+      "newName": "AmazonBasics Poly Bubble Mailer, 8.5\" x 12\", White,100-Pack",
+      "categoryPath": "books-stationery",
+      "sourceCategory": "OFFICE_PRODUCTS",
+      "newSourceUrl": "https://www.amazon.com/dp/B07WRZYFVW",
+      "imageId": "71uLg22OnBL",
+      "imagePath": "b1/b111a79a.jpg"
+    },
+    {
+      "oldProductId": "sgca16c1c57f2a1",
+      "oldSourceId": "B07YB8Z469",
+      "oldName": "AmazonBasics Binding Cover, 25 Pack (Clear) 5mil",
+      "newProductId": "sgc7c27f72c7e9b",
+      "newSourceId": "B07W93RNTR",
+      "newName": "AmazonBasics Letter Size Clear Front Poly Report Cover with Metal Prong - 25-Pack, Assorted Black and Navy",
+      "categoryPath": "books-stationery",
+      "sourceCategory": "OFFICE_PRODUCTS",
+      "newSourceUrl": "https://www.amazon.com/dp/B07W93RNTR",
+      "imageId": "71BS1mp9vSL",
+      "imagePath": "05/056fc3dd.jpg"
+    },
+    {
+      "oldProductId": "sgcb40d88667f4e",
+      "oldSourceId": "B07YB3FVCR",
+      "oldName": "AmazonBasics Coil Binding Spine,1/4 inch, 100-Pack,White",
+      "newProductId": "sgcc2d6edd1edc4",
+      "newSourceId": "B07QR634TX",
+      "newName": "AmazonBasics 3-Ring Binder, 1 Inch - 4-Pack (Black) (Renewed)",
+      "categoryPath": "books-stationery",
+      "sourceCategory": "OFFICE_PRODUCTS",
+      "newSourceUrl": "https://www.amazon.co.uk/dp/B07QR634TX",
+      "imageId": "71-JOgfMwML",
+      "imagePath": "27/27199813.jpg"
+    },
+    {
+      "oldProductId": "sgc39fce1bbb6e2",
+      "oldSourceId": "B07YBB73GY",
+      "oldName": "AmazonBasics Binding Cover, 25 Pack (Clear) 8mil",
+      "newProductId": "sgcb0b04da0100e",
+      "newSourceId": "B07W93RNV4",
+      "newName": "AmazonBasics Letter Size Clear Front Textured Poly Report Cover with Metal Prong - 25-Pack, Assorted Black, Navy and Red",
+      "categoryPath": "books-stationery",
+      "sourceCategory": "OFFICE_PRODUCTS",
+      "newSourceUrl": "https://www.amazon.co.uk/dp/B07W93RNV4",
+      "imageId": "71YN53iVK9L",
+      "imagePath": "34/348c1eb6.jpg"
+    },
+    {
+      "oldProductId": "sgc602805decb59",
+      "oldSourceId": "B07YB3FVCL",
+      "oldName": "AmazonBasics Coil Binding Spine,7/16 inch, 100-pack,Black",
+      "newProductId": "sgccff317257123",
+      "newSourceId": "B088CR22V9",
+      "newName": "AmazonBasics 7 inch Curve Blade scissors (Renewed)",
+      "categoryPath": "books-stationery",
+      "sourceCategory": "OFFICE_PRODUCTS",
+      "newSourceUrl": "https://www.amazon.com/dp/B088CR22V9",
+      "imageId": "61Go7S1OeZL",
+      "imagePath": "ef/efb3b388.jpg"
+    },
+    {
+      "oldProductId": "sgcb1f71a036a65",
+      "oldSourceId": "B07K2NK1MF",
+      "oldName": "AmazonBasics Conventional Motor Oil - 5W-20",
+      "newProductId": "sgc75e1a3df4716",
+      "newSourceId": "B0859S48F2",
+      "newName": "AmazonBasics Motor Engine Oil 5W-30 TypF, 4L",
+      "categoryPath": "automotive",
+      "sourceCategory": "AUTO_ACCESSORY",
+      "newSourceUrl": "https://www.amazon.co.uk/dp/B0859S48F2",
+      "imageId": "61kkUW2dU9L",
+      "imagePath": "ba/bad364a7.jpg"
+    },
+    {
+      "oldProductId": "sgc5ad9daec2e9f",
+      "oldSourceId": "B087QLXGDW",
+      "oldName": "AmazonBasics Soft Roll Up Tonneau Cover for 2009-2018 Dodge Ram 1500, Fleetside 5.8' Bed Without Ram Box",
+      "newProductId": "sgc7473112644f9",
+      "newSourceId": "B07WNBWPJX",
+      "newName": "AmazonBasics Trailer RV Cover, 18-20 Foot (Renewed)",
+      "categoryPath": "automotive",
+      "sourceCategory": "AUTO_ACCESSORY",
+      "newSourceUrl": "https://www.amazon.in/dp/B07WNBWPJX",
+      "imageId": "71LoK5omUAL",
+      "imagePath": "1e/1e7ba3e8.jpg"
+    },
+    {
+      "oldProductId": "sgc5b254054c2c7",
+      "oldSourceId": "B07FMYP3LB",
+      "oldName": "AmazonBasics High Mileage Motor Oil",
+      "newProductId": "sgcce9136940045",
+      "newSourceId": "B07SS5J5WQ",
+      "newName": "AmazonBasics High Mileage Motor Oil - Synthetic Blend - 5W-30 - 1 Quart-6 Pack (Renewed)",
+      "categoryPath": "automotive",
+      "sourceCategory": "AUTO_ACCESSORY",
+      "newSourceUrl": "https://www.amazon.com/dp/B07SS5J5WQ",
+      "imageId": "8186KbQIilL",
+      "imagePath": "1a/1afb7330.jpg"
+    },
+    {
+      "oldProductId": "sgc5b13e9b106af",
+      "oldSourceId": "B07K2P2WMV",
+      "oldName": "AmazonBasics Conventional Motor Oil - 10W-40",
+      "newProductId": "sgc3c97aa602c85",
+      "newSourceId": "B07TBQFT2K",
+      "newName": "AmazonBasics Conventional Motor Oil, 10W-40, 1 Quart, 6 Pack (Renewed)",
+      "categoryPath": "automotive",
+      "sourceCategory": "AUTO_ACCESSORY",
+      "newSourceUrl": "https://www.amazon.com/dp/B07TBQFT2K",
+      "imageId": "71odpaeXRyL",
+      "imagePath": "74/74592bb5.jpg"
+    },
+    {
+      "oldProductId": "sgcb48a525a38e6",
+      "oldSourceId": "B07K2P2V4F",
+      "oldName": "AmazonBasics Conventional Motor Oil - 20W-50",
+      "newProductId": "sgc5a688087a8d5",
+      "newSourceId": "B0859RQ56Q",
+      "newName": "AmazonBasics Motor Engine Oil 5W-30 TypGMBM, 5L",
+      "categoryPath": "automotive",
+      "sourceCategory": "AUTO_ACCESSORY",
+      "newSourceUrl": "https://www.amazon.co.uk/dp/B0859RQ56Q",
+      "imageId": "61MKeG5OBDL",
+      "imagePath": "f6/f6575523.jpg"
+    },
+    {
+      "oldProductId": "sgce0b6750c89d5",
+      "oldSourceId": "B089MY1NHW",
+      "oldName": "AmazonBasics All-Weather Custom Fit Floor Mat for Ford F150 - Front Seat, Black",
+      "newProductId": "sgc50b69e03d5c3",
+      "newSourceId": "B073J92G1J",
+      "newName": "AmazonBasics Emergency Seat Belt Cutter and Window Hammer",
+      "categoryPath": "automotive",
+      "sourceCategory": "AUTO_ACCESSORY",
+      "newSourceUrl": "https://www.amazon.in/dp/B073J92G1J",
+      "imageId": "81VtvcWmc6L",
+      "imagePath": "55/551934fc.jpg"
+    },
+    {
+      "oldProductId": "sgc8cf8abf7e25f",
+      "oldSourceId": "B089MXGYN7",
+      "oldName": "AmazonBasics Custom Fit All-Weather Floor Mat for Ford F150 - Front and Rear Seat, Black",
+      "newProductId": "sgc7e5e40138c6b",
+      "newSourceId": "B07QVC3SLK",
+      "newName": "AmazonBasics Pneumatic Shop Stool, Garage Seat with 300-Pound Capacity - Red",
+      "categoryPath": "automotive",
+      "sourceCategory": "AUTO_ACCESSORY",
+      "newSourceUrl": "https://www.amazon.com/dp/B07QVC3SLK",
+      "imageId": "71cIooqr27L",
+      "imagePath": "a6/a60f91d5.jpg"
+    },
+    {
+      "oldProductId": "sgca604b60dae6a",
+      "oldSourceId": "B087QNY1HQ",
+      "oldName": "AmazonBasics Soft Roll Up Tonneau Cover for 2015-2019 Ford F-150, Styleside 5.5' Bed",
+      "newProductId": "sgcdc385436e365",
+      "newSourceId": "B08GLHBZR9",
+      "newName": "Amazon Brand-Eono Paint Protection Film Kit for Ford Endeavour (12 Pieces)",
+      "categoryPath": "automotive",
+      "sourceCategory": "AUTO_ACCESSORY",
+      "newSourceUrl": "https://www.amazon.in/dp/B08GLHBZR9",
+      "imageId": "51Nh-IrMJ-L",
+      "imagePath": "f5/f50d3f56.jpg"
+    },
+    {
+      "oldProductId": "sgc55bf9a8f01aa",
+      "oldSourceId": "B081G9YPHC",
+      "oldName": "AmazonBasics Hinges",
+      "newProductId": "sgcb3c1d065c7af",
+      "newSourceId": "B07M959424",
+      "newName": "AmazonBasics 3.5\" x 3.5\" Door Hinges",
+      "categoryPath": "tools-hardware",
+      "sourceCategory": "HARDWARE",
+      "newSourceUrl": "https://www.amazon.com/dp/B07M959424",
+      "imageId": "51AIoNpB7oL",
+      "imagePath": "d3/d3eb8839.jpg"
+    },
+    {
+      "oldProductId": "sgcb274f2728b38",
+      "oldSourceId": "B07LGSWT17",
+      "oldName": "AmazonBasics Entry Knob",
+      "newProductId": "sgc2df716a43e8c",
+      "newSourceId": "B07D4ZTMM6",
+      "newName": "AmazonBasics Football Cabinet Knob",
+      "categoryPath": "tools-hardware",
+      "sourceCategory": "HARDWARE",
+      "newSourceUrl": "https://www.amazon.co.uk/dp/B07D4ZTMM6",
+      "imageId": "61w-rMVhprL",
+      "imagePath": "a1/a17c227b.jpg"
+    },
+    {
+      "oldProductId": "sgc03082383d9c6",
+      "oldSourceId": "B07GFF9K1N",
+      "oldName": "AmazonBasics Powder Free Disposable Nitrile Gloves, 3 mil, Blue, Size XS, 100 per Pack, 10-Pack",
+      "newProductId": "sgcca59fcf6f50b",
+      "newSourceId": "B07GF8MB73",
+      "newName": "AmazonBasics Powder Free Disposable Nitrile Gloves, 5 mil, Blue, Size S, 100 per Pack, 10-Pack",
+      "categoryPath": "tools-hardware",
+      "sourceCategory": "SAFETY_SUPPLY",
+      "newSourceUrl": "https://www.amazon.in/dp/B07GF8MB73",
+      "imageId": "5159tQTf1dL",
+      "imagePath": "f9/f97bd01f.jpg"
+    },
+    {
+      "oldProductId": "sgc666ab630e6f6",
+      "oldSourceId": "B07LH3RWZN",
+      "oldName": "AmazonBasics Standard Handle Set & Deadbolt",
+      "newProductId": "sgcd114bfe68f52",
+      "newSourceId": "B07VW8HZNZ",
+      "newName": "AmazonBasics Tapered Bow Pull Drawer Cabinet Pull Handle",
+      "categoryPath": "tools-hardware",
+      "sourceCategory": "HARDWARE",
+      "newSourceUrl": "https://www.amazon.com/dp/B07VW8HZNZ",
+      "imageId": "518d71weNpL",
+      "imagePath": "df/df152764.jpg"
+    },
+    {
+      "oldProductId": "sgc4d376406ba5e",
+      "oldSourceId": "B07LH153DT",
+      "oldName": "AmazonBasics Entry Lever",
+      "newProductId": "sgc5820c337e584",
+      "newSourceId": "B0756DDL4M",
+      "newName": "AmazonBasics Wire Cable Management Sleeve Cover - Velcro, 80-Inch, Black",
+      "categoryPath": "tools-hardware",
+      "sourceCategory": "HARDWARE",
+      "newSourceUrl": "https://www.amazon.com/dp/B0756DDL4M",
+      "imageId": "71CXbPy6I-L",
+      "imagePath": "91/91274f34.jpg"
+    },
+    {
+      "oldProductId": "sgc59490a457b76",
+      "oldSourceId": "B087MJ7QBX",
+      "oldName": "AmazonBasics Multi-Purpose Cable Ties - 12-Inch/300mm, 200-Piece, Black",
+      "newProductId": "sgca559c2feaa71",
+      "newSourceId": "B08GYYX5QK",
+      "newName": "(Renewed) AmazonBasics Cable Sleeve , 80-Inch, Black",
+      "categoryPath": "tools-hardware",
+      "sourceCategory": "HARDWARE",
+      "newSourceUrl": "https://www.amazon.in/dp/B08GYYX5QK",
+      "imageId": "61vfvzpIMqL",
+      "imagePath": "72/720d91a4.jpg"
+    },
+    {
+      "oldProductId": "sgccfe055649d79",
+      "oldSourceId": "B089L9ZJD9",
+      "oldName": "AmazonBasics Outdoor Wall Cylinder Wall Sconce - 4 x 4 x 15.8 Inches, Stainless Steel, 2-Pack",
+      "newProductId": "sgc5dcab0999b53",
+      "newSourceId": "B07HKFRV55",
+      "newName": "Amazon Brand – Rivet Modern Cylinder Outdoor Wall Sconce with LED Light Bulb - 4.73 x 4.32 x 9.73 Inches, Antique Bronze",
+      "categoryPath": "home-decor",
+      "sourceCategory": "LIGHT_FIXTURE",
+      "newSourceUrl": "https://www.amazon.com/dp/B07HKFRV55",
+      "imageId": "714+Z4JieiL",
+      "imagePath": "6f/6f597360.jpg"
+    },
+    {
+      "oldProductId": "sgcc2b34bbec5c8",
+      "oldSourceId": "B088ZC5N5N",
+      "oldName": "AmazonBasics Soft-Sided Pet Travel Carrier - Grey, Medium",
+      "newProductId": "sgcd05b93840c8d",
+      "newSourceId": "B07PM5B5D6",
+      "newName": "AmazonBasics Soft-Sided Pet Travel Carrier - Black, Extra Large",
+      "categoryPath": "pet-supplies",
+      "sourceCategory": "PET_SUPPLIES",
+      "newSourceUrl": "https://www.amazon.co.uk/dp/B07PM5B5D6",
+      "imageId": "A11FYfR8syL",
+      "imagePath": "01/0160aee2.jpg"
+    }
+  ],
+  "reconciledMedia": [
+    {
+      "productId": "sgc07f5f2d563d6",
+      "sourceId": "B010S9N6OO",
+      "sourceDomain": "amazon.com",
+      "imageId": "41cGMNX3hiL",
+      "imagePath": "2d/2d1143b8.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgc4a3d4ba4880c",
+      "sourceId": "B0134V29UA",
+      "sourceDomain": "fresh.amazon.com",
+      "imageId": "61Ex3ZyXoNL",
+      "imagePath": "be/be8de276.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgcee7838c2749a",
+      "sourceId": "B07XS5CTRJ",
+      "sourceDomain": "amazon.com",
+      "imageId": "61ymkzjfFAL",
+      "imagePath": "7f/7f415c5a.jpg",
+      "kind": "replacement-main",
+      "changed": true
+    },
+    {
+      "productId": "sgcfa920a2eb31b",
+      "sourceId": "B010U3XJNG",
+      "sourceDomain": "amazon.com",
+      "imageId": "71Ydjgub8-L",
+      "imagePath": "96/96b74834.jpg",
+      "kind": "replacement-main",
+      "changed": true
+    },
+    {
+      "productId": "sgc048c96d8be9e",
+      "sourceId": "B015OW3GJK",
+      "sourceDomain": "fresh.amazon.com",
+      "imageId": "61gqZKySoLL",
+      "imagePath": "88/880761b1.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgc03fb0d199bf7",
+      "sourceId": "B07PQ7KYLP",
+      "sourceDomain": "amazon.com",
+      "imageId": "61Hpwul8Z7L",
+      "imagePath": "f0/f02b55c0.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgca8bbfe597251",
+      "sourceId": "B082T6GVG9",
+      "sourceDomain": "amazon.com",
+      "imageId": "61uKUV2cQPL",
+      "imagePath": "18/181057b5.jpg",
+      "kind": "replacement-main",
+      "changed": true
+    },
+    {
+      "productId": "sgc1978d8145ad8",
+      "sourceId": "B0746MD13V",
+      "sourceDomain": "amazon.com",
+      "imageId": "71wn8K0bdsL",
+      "imagePath": "07/072e84dc.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgce1fff6d022fa",
+      "sourceId": "B0741JJ44W",
+      "sourceDomain": "amazon.com",
+      "imageId": "71B655EIQvL",
+      "imagePath": "4f/4f8e6df2.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgc90d4a6536365",
+      "sourceId": "B07712MBR5",
+      "sourceDomain": "amazon.com",
+      "imageId": "712Nrf-oEAL",
+      "imagePath": "8e/8ec11b83.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgc692c3afc2ca8",
+      "sourceId": "B072MFG81Z",
+      "sourceDomain": "amazon.com",
+      "imageId": "91+28H9r2iL",
+      "imagePath": "22/22367cef.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgc2761100e6306",
+      "sourceId": "B0748QF3B2",
+      "sourceDomain": "amazon.com",
+      "imageId": "81x1KkgwC8L",
+      "imagePath": "3b/3bd48990.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgc1ecb504c32f4",
+      "sourceId": "B0788LQY8K",
+      "sourceDomain": "amazon.com",
+      "imageId": "71cpIKds+GL",
+      "imagePath": "db/db009166.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgc90f38dfbd558",
+      "sourceId": "B0024FAQ12",
+      "sourceDomain": "amazon.com",
+      "imageId": "61DXGt23t+L",
+      "imagePath": "33/334a34c7.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgc034d10003351",
+      "sourceId": "B01MUG37J6",
+      "sourceDomain": "amazon.com",
+      "imageId": "71j7Zm+xWDL",
+      "imagePath": "68/6832e90b.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgc516fbc456f31",
+      "sourceId": "B0746MD894",
+      "sourceDomain": "amazon.com",
+      "imageId": "81xf3fzOIvL",
+      "imagePath": "12/12e57960.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgc9651d1f3457a",
+      "sourceId": "B076RH138B",
+      "sourceDomain": "amazon.com",
+      "imageId": "71RS5BAmn9L",
+      "imagePath": "86/866b2494.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgc996b8fb5ac9d",
+      "sourceId": "B01N5XRF98",
+      "sourceDomain": "amazon.com",
+      "imageId": "81geEDyfrcL",
+      "imagePath": "95/952c2d62.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgcd5173f08edd0",
+      "sourceId": "B01NB1GTMN",
+      "sourceDomain": "amazon.com",
+      "imageId": "810bNnGPmZL",
+      "imagePath": "19/190aa764.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgcc7ab5c43b98e",
+      "sourceId": "B07R7G6M7N",
+      "sourceDomain": "amazon.com",
+      "imageId": "91BNU4+ciCL",
+      "imagePath": "16/160fd8b4.jpg",
+      "kind": "replacement-main",
+      "changed": true
+    },
+    {
+      "productId": "sgc804e33aa954b",
+      "sourceId": "B01NC2W21T",
+      "sourceDomain": "amazon.com",
+      "imageId": "81pRzLZ7Z0L",
+      "imagePath": "c3/c37020e4.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgcdeb7c22e6099",
+      "sourceId": "B0746MJDBR",
+      "sourceDomain": "amazon.com",
+      "imageId": "71V9rEyDybL",
+      "imagePath": "6b/6ba2d44a.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgce60bf062697d",
+      "sourceId": "B072V7LYZC",
+      "sourceDomain": "amazon.com",
+      "imageId": "71K+SaL8gQL",
+      "imagePath": "42/42000ecd.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgc86d55857d3ad",
+      "sourceId": "B0746MR6W6",
+      "sourceDomain": "amazon.com",
+      "imageId": "710ekMnD+6L",
+      "imagePath": "20/204817c6.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgc133925399f99",
+      "sourceId": "B072V8BL3Y",
+      "sourceDomain": "amazon.com",
+      "imageId": "81qb1GUWdYL",
+      "imagePath": "7b/7babd225.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgc9cac978efca7",
+      "sourceId": "B07R67MSTD",
+      "sourceDomain": "amazon.com",
+      "imageId": "81IVXPkweoL",
+      "imagePath": "f5/f5f236f7.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgcf512ba29c3c1",
+      "sourceId": "B07Z5925YZ",
+      "sourceDomain": "amazon.com",
+      "imageId": "71ndinoI5dL",
+      "imagePath": "24/24087ba4.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgc2582afa0efea",
+      "sourceId": "B072V7N7T9",
+      "sourceDomain": "amazon.com",
+      "imageId": "91wDfeMsAHL",
+      "imagePath": "dc/dc97d3ab.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgcf11fe94451f0",
+      "sourceId": "B01N4RVEAU",
+      "sourceDomain": "amazon.com",
+      "imageId": "615QUaKUgzL",
+      "imagePath": "cd/cd8c3cc4.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgcf9b7e0375237",
+      "sourceId": "B0748NMLPG",
+      "sourceDomain": "amazon.com",
+      "imageId": "71RxSZWhJLL",
+      "imagePath": "6b/6bc742e4.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgcc96f7bb6d500",
+      "sourceId": "B07VRDDYJV",
+      "sourceDomain": "amazon.com",
+      "imageId": "81QBiPtMJlL",
+      "imagePath": "98/98e0b9ba.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgce2750d1987e7",
+      "sourceId": "B076ZZ4914",
+      "sourceDomain": "amazon.com",
+      "imageId": "811Nkb9HKqL",
+      "imagePath": "b6/b669eb53.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgc1fc0bb6ae2ad",
+      "sourceId": "B01ERB5S5E",
+      "sourceDomain": "amazon.com",
+      "imageId": "71ZSeQAbeGL",
+      "imagePath": "9e/9eb555dd.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgce5b6cc716d2e",
+      "sourceId": "B071G16W12",
+      "sourceDomain": "amazon.com",
+      "imageId": "71QUkZ+bHgL",
+      "imagePath": "2c/2c224528.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgc959130e410d5",
+      "sourceId": "B082PN1DYN",
+      "sourceDomain": "amazon.com",
+      "imageId": "61f8r6zU+5L",
+      "imagePath": "ec/ecfc672b.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgc687aa820b57b",
+      "sourceId": "B0748QF3D3",
+      "sourceDomain": "amazon.com",
+      "imageId": "71P8+Mby59L",
+      "imagePath": "b0/b00c1ec9.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgce8b07ac2acbc",
+      "sourceId": "B07VCHJYFX",
+      "sourceDomain": "amazon.com",
+      "imageId": "713r0BnI4kL",
+      "imagePath": "da/dac8aed4.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgcdd0d2bba111c",
+      "sourceId": "B075HWJ48Z",
+      "sourceDomain": "amazon.com",
+      "imageId": "91nd-gJW8eL",
+      "imagePath": "30/303eb073.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgc9d852b41539f",
+      "sourceId": "B07HK86WG8",
+      "sourceDomain": "amazon.com",
+      "imageId": "81pQhSWf3gL",
+      "imagePath": "fe/feec373f.jpg",
+      "kind": "replacement-main",
+      "changed": true
+    },
+    {
+      "productId": "sgc75afd27badf8",
+      "sourceId": "B084Q5H2R6",
+      "sourceDomain": "amazon.in",
+      "imageId": "61mUKNTHDoL",
+      "imagePath": "bb/bb3fda30.jpg",
+      "kind": "replacement-main",
+      "changed": true
+    },
+    {
+      "productId": "sgcd734bb13bd39",
+      "sourceId": "B073P19S7P",
+      "sourceDomain": "amazon.com",
+      "imageId": "81eg-Oc9mdL",
+      "imagePath": "52/52eaaf8e.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgc1c6516fbec24",
+      "sourceId": "B07DZVRJBZ",
+      "sourceDomain": "amazon.com",
+      "imageId": "91UagT1V+TL",
+      "imagePath": "96/96f02b31.jpg",
+      "kind": "replacement-main",
+      "changed": true
+    },
+    {
+      "productId": "sgc360974c81138",
+      "sourceId": "B084RCGN3D",
+      "sourceDomain": "amazon.com",
+      "imageId": "51prIaAz0-L",
+      "imagePath": "09/097a105b.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgcfba3733a3c53",
+      "sourceId": "B01LTI1S9I",
+      "sourceDomain": "amazon.com",
+      "imageId": "815+Nl-8f0L",
+      "imagePath": "b2/b2b61c57.jpg",
+      "kind": "replacement-main",
+      "changed": true
+    },
+    {
+      "productId": "sgcffa897852d04",
+      "sourceId": "B084JBNX91",
+      "sourceDomain": "amazon.com",
+      "imageId": "71LPW0rOWbL",
+      "imagePath": "22/22d80efb.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgc8f71de432fe9",
+      "sourceId": "B074H6GRH7",
+      "sourceDomain": "wholefoodsmarket.com",
+      "imageId": "712i0OW9YgL",
+      "imagePath": "9d/9dbafb39.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgcf9f9fb454f85",
+      "sourceId": "B07RGQT25P",
+      "sourceDomain": "amazon.com",
+      "imageId": "81FGLDNsw7L",
+      "imagePath": "e8/e8e73e9e.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgc5727b8c83cf7",
+      "sourceId": "B088S5N2V1",
+      "sourceDomain": "amazon.com",
+      "imageId": "61r0GfMmfNL",
+      "imagePath": "0c/0cbdc2c3.jpg",
+      "kind": "replacement-main",
+      "changed": true
+    },
+    {
+      "productId": "sgc9a45e87f585c",
+      "sourceId": "B074H73GNZ",
+      "sourceDomain": "wholefoodsmarket.com",
+      "imageId": "51+l4h-RxRL",
+      "imagePath": "fd/fd6a8fc3.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgce15db26c8fae",
+      "sourceId": "B074H8KMHK",
+      "sourceDomain": "amazon.com",
+      "imageId": "51YupmQISUL",
+      "imagePath": "bc/bc70d97c.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgc3d6747a53a53",
+      "sourceId": "B07845PB5V",
+      "sourceDomain": "amazon.com",
+      "imageId": "7156BVaujxL",
+      "imagePath": "5e/5eef4fac.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgc4620cf684165",
+      "sourceId": "B07NR6YHHZ",
+      "sourceDomain": "amazon.com",
+      "imageId": "71Q3nOvQR8L",
+      "imagePath": "62/62321814.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgc7e1582721695",
+      "sourceId": "B07XF3Q12S",
+      "sourceDomain": "amazon.co.uk",
+      "imageId": "61IrL2BLZDL",
+      "imagePath": "9b/9b589dc3.jpg",
+      "kind": "replacement-main",
+      "changed": true
+    },
+    {
+      "productId": "sgcfb1a5b9d82f0",
+      "sourceId": "B074MFRPQP",
+      "sourceDomain": "amazon.com",
+      "imageId": "81Yvq4IDSgL",
+      "imagePath": "72/721b4a5d.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgc02a50408fa17",
+      "sourceId": "B07PN3CNKY",
+      "sourceDomain": "amazon.in",
+      "imageId": "A1K+v-ZI2hL",
+      "imagePath": "38/381e89e6.jpg",
+      "kind": "replacement-main",
+      "changed": true
+    },
+    {
+      "productId": "sgc9f863a2a0b48",
+      "sourceId": "B07G38F2N9",
+      "sourceDomain": "amazon.in",
+      "imageId": "61m21-ypAEL",
+      "imagePath": "68/68e8012b.jpg",
+      "kind": "replacement-main",
+      "changed": true
+    },
+    {
+      "productId": "sgc5b189f87bab0",
+      "sourceId": "B07PN37H87",
+      "sourceDomain": "amazon.co.uk",
+      "imageId": "A13fAL3o-ML",
+      "imagePath": "be/bec47122.jpg",
+      "kind": "replacement-main",
+      "changed": true
+    },
+    {
+      "productId": "sgc933777ff5998",
+      "sourceId": "B0869Q3K7T",
+      "sourceDomain": "amazon.com",
+      "imageId": "81295QZyX2L",
+      "imagePath": "90/903a0df7.jpg",
+      "kind": "replacement-main",
+      "changed": true
+    },
+    {
+      "productId": "sgc6f0a3be34930",
+      "sourceId": "B08FHV9VWG",
+      "sourceDomain": "amazon.com",
+      "imageId": "91ZeAu140vL",
+      "imagePath": "2b/2b55a688.jpg",
+      "kind": "replacement-main",
+      "changed": true
+    },
+    {
+      "productId": "sgca3b21302b0a6",
+      "sourceId": "B07QNTP2GP",
+      "sourceDomain": "amazon.co.uk",
+      "imageId": "71eIG6RwicL",
+      "imagePath": "75/75342962.jpg",
+      "kind": "replacement-main",
+      "changed": true
+    },
+    {
+      "productId": "sgc8d19c34aee9f",
+      "sourceId": "B07WRZYFVW",
+      "sourceDomain": "amazon.com",
+      "imageId": "71uLg22OnBL",
+      "imagePath": "b1/b111a79a.jpg",
+      "kind": "replacement-main",
+      "changed": true
+    },
+    {
+      "productId": "sgc7c27f72c7e9b",
+      "sourceId": "B07W93RNTR",
+      "sourceDomain": "amazon.com",
+      "imageId": "71BS1mp9vSL",
+      "imagePath": "05/056fc3dd.jpg",
+      "kind": "replacement-main",
+      "changed": true
+    },
+    {
+      "productId": "sgcc2d6edd1edc4",
+      "sourceId": "B07QR634TX",
+      "sourceDomain": "amazon.co.uk",
+      "imageId": "71-JOgfMwML",
+      "imagePath": "27/27199813.jpg",
+      "kind": "replacement-main",
+      "changed": true
+    },
+    {
+      "productId": "sgcb0b04da0100e",
+      "sourceId": "B07W93RNV4",
+      "sourceDomain": "amazon.co.uk",
+      "imageId": "71YN53iVK9L",
+      "imagePath": "34/348c1eb6.jpg",
+      "kind": "replacement-main",
+      "changed": true
+    },
+    {
+      "productId": "sgccff317257123",
+      "sourceId": "B088CR22V9",
+      "sourceDomain": "amazon.com",
+      "imageId": "61Go7S1OeZL",
+      "imagePath": "ef/efb3b388.jpg",
+      "kind": "replacement-main",
+      "changed": true
+    },
+    {
+      "productId": "sgc75e1a3df4716",
+      "sourceId": "B0859S48F2",
+      "sourceDomain": "amazon.co.uk",
+      "imageId": "61kkUW2dU9L",
+      "imagePath": "ba/bad364a7.jpg",
+      "kind": "replacement-main",
+      "changed": true
+    },
+    {
+      "productId": "sgc7473112644f9",
+      "sourceId": "B07WNBWPJX",
+      "sourceDomain": "amazon.in",
+      "imageId": "71LoK5omUAL",
+      "imagePath": "1e/1e7ba3e8.jpg",
+      "kind": "replacement-main",
+      "changed": true
+    },
+    {
+      "productId": "sgcce9136940045",
+      "sourceId": "B07SS5J5WQ",
+      "sourceDomain": "amazon.com",
+      "imageId": "8186KbQIilL",
+      "imagePath": "1a/1afb7330.jpg",
+      "kind": "replacement-main",
+      "changed": true
+    },
+    {
+      "productId": "sgc3c97aa602c85",
+      "sourceId": "B07TBQFT2K",
+      "sourceDomain": "amazon.com",
+      "imageId": "71odpaeXRyL",
+      "imagePath": "74/74592bb5.jpg",
+      "kind": "replacement-main",
+      "changed": true
+    },
+    {
+      "productId": "sgc5a688087a8d5",
+      "sourceId": "B0859RQ56Q",
+      "sourceDomain": "amazon.co.uk",
+      "imageId": "61MKeG5OBDL",
+      "imagePath": "f6/f6575523.jpg",
+      "kind": "replacement-main",
+      "changed": true
+    },
+    {
+      "productId": "sgca64d2eb4c2ad",
+      "sourceId": "B07W3J95RL",
+      "sourceDomain": "amazon.com",
+      "imageId": "71yi1t5braL",
+      "imagePath": "d0/d02e4bad.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgc50b69e03d5c3",
+      "sourceId": "B073J92G1J",
+      "sourceDomain": "amazon.in",
+      "imageId": "81VtvcWmc6L",
+      "imagePath": "55/551934fc.jpg",
+      "kind": "replacement-main",
+      "changed": true
+    },
+    {
+      "productId": "sgc7e5e40138c6b",
+      "sourceId": "B07QVC3SLK",
+      "sourceDomain": "amazon.com",
+      "imageId": "71cIooqr27L",
+      "imagePath": "a6/a60f91d5.jpg",
+      "kind": "replacement-main",
+      "changed": true
+    },
+    {
+      "productId": "sgcdc385436e365",
+      "sourceId": "B08GLHBZR9",
+      "sourceDomain": "amazon.in",
+      "imageId": "51Nh-IrMJ-L",
+      "imagePath": "f5/f50d3f56.jpg",
+      "kind": "replacement-main",
+      "changed": true
+    },
+    {
+      "productId": "sgcb3c1d065c7af",
+      "sourceId": "B07M959424",
+      "sourceDomain": "amazon.com",
+      "imageId": "51AIoNpB7oL",
+      "imagePath": "d3/d3eb8839.jpg",
+      "kind": "replacement-main",
+      "changed": true
+    },
+    {
+      "productId": "sgc2df716a43e8c",
+      "sourceId": "B07D4ZTMM6",
+      "sourceDomain": "amazon.co.uk",
+      "imageId": "61w-rMVhprL",
+      "imagePath": "a1/a17c227b.jpg",
+      "kind": "replacement-main",
+      "changed": true
+    },
+    {
+      "productId": "sgcca59fcf6f50b",
+      "sourceId": "B07GF8MB73",
+      "sourceDomain": "amazon.in",
+      "imageId": "5159tQTf1dL",
+      "imagePath": "f9/f97bd01f.jpg",
+      "kind": "replacement-main",
+      "changed": true
+    },
+    {
+      "productId": "sgcd114bfe68f52",
+      "sourceId": "B07VW8HZNZ",
+      "sourceDomain": "amazon.com",
+      "imageId": "518d71weNpL",
+      "imagePath": "df/df152764.jpg",
+      "kind": "replacement-main",
+      "changed": true
+    },
+    {
+      "productId": "sgc5820c337e584",
+      "sourceId": "B0756DDL4M",
+      "sourceDomain": "amazon.com",
+      "imageId": "71CXbPy6I-L",
+      "imagePath": "91/91274f34.jpg",
+      "kind": "replacement-main",
+      "changed": true
+    },
+    {
+      "productId": "sgca559c2feaa71",
+      "sourceId": "B08GYYX5QK",
+      "sourceDomain": "amazon.in",
+      "imageId": "61vfvzpIMqL",
+      "imagePath": "72/720d91a4.jpg",
+      "kind": "replacement-main",
+      "changed": true
+    },
+    {
+      "productId": "sgcbba07ef162a1",
+      "sourceId": "B072V7XK6W",
+      "sourceDomain": "amazon.com",
+      "imageId": "71Cl1qrJphL",
+      "imagePath": "fa/faca5fba.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgcc3778cf87f09",
+      "sourceId": "B01MTEIB7U",
+      "sourceDomain": "amazon.com",
+      "imageId": "71uzarYo6zL",
+      "imagePath": "16/16bbd0c7.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgcd42141745b84",
+      "sourceId": "B082PMXL4K",
+      "sourceDomain": "amazon.com",
+      "imageId": "61BKY1rBZrL",
+      "imagePath": "25/25db4033.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgc207afe78d010",
+      "sourceId": "B082PN4DBR",
+      "sourceDomain": "amazon.com",
+      "imageId": "71E67OvnDdL",
+      "imagePath": "8c/8cb25278.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgc940f3e463e97",
+      "sourceId": "B0746MHV7Q",
+      "sourceDomain": "amazon.com",
+      "imageId": "71wo1qqwLOL",
+      "imagePath": "1b/1b0c7755.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgc7f8f9b8a184c",
+      "sourceId": "B0746MWPCD",
+      "sourceDomain": "amazon.com",
+      "imageId": "71oMJHWVngL",
+      "imagePath": "14/14189f21.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgc64c91c1470bd",
+      "sourceId": "B07VBC679V",
+      "sourceDomain": "amazon.com",
+      "imageId": "81FCTr9E3qL",
+      "imagePath": "f3/f34865a8.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgc378fae9190e9",
+      "sourceId": "B0748NST5R",
+      "sourceDomain": "amazon.com",
+      "imageId": "81CTCp+99WL",
+      "imagePath": "f6/f6f4b214.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgc238d10d076f5",
+      "sourceId": "B0748PWDQY",
+      "sourceDomain": "amazon.com",
+      "imageId": "81G5O7EcmZL",
+      "imagePath": "24/24233b10.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgc04b27d2315b8",
+      "sourceId": "B07L4J771J",
+      "sourceDomain": "amazon.com",
+      "imageId": "7163oeqfrnL",
+      "imagePath": "37/37451dca.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgc9e443f50c0d3",
+      "sourceId": "B071G1766W",
+      "sourceDomain": "amazon.com",
+      "imageId": "81j7An+nenL",
+      "imagePath": "c1/c1930fd6.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgc6d01749129bf",
+      "sourceId": "B071JM2QLT",
+      "sourceDomain": "amazon.com",
+      "imageId": "81g2ZtVFpIL",
+      "imagePath": "bf/bfd96996.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgc810be126bded",
+      "sourceId": "B0721SDK4W",
+      "sourceDomain": "amazon.com",
+      "imageId": "81Ss+9KGOPL",
+      "imagePath": "f2/f2a98ea4.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgc95ab69428451",
+      "sourceId": "B071XC8HFB",
+      "sourceDomain": "amazon.com",
+      "imageId": "71lmU1SwrpL",
+      "imagePath": "44/440afe22.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgc1628682fe02c",
+      "sourceId": "B071XC8J2C",
+      "sourceDomain": "amazon.com",
+      "imageId": "71zSydqFQEL",
+      "imagePath": "8b/8b4d2d80.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgc0e22a8a02381",
+      "sourceId": "B071G1766T",
+      "sourceDomain": "amazon.com",
+      "imageId": "81n8VB92EDL",
+      "imagePath": "4b/4b1b82c0.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgca6194ec88ade",
+      "sourceId": "B0721SDJT9",
+      "sourceDomain": "amazon.com",
+      "imageId": "91MDuHjRBTL",
+      "imagePath": "67/6790cc9d.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgcd42af32afbb2",
+      "sourceId": "B0721SDK59",
+      "sourceDomain": "amazon.com",
+      "imageId": "81HL8xSxOeL",
+      "imagePath": "df/dfd37657.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgca1be6f60650c",
+      "sourceId": "B07FFVVWWV",
+      "sourceDomain": "amazon.com",
+      "imageId": "61AQVu-taQL",
+      "imagePath": "6d/6dc4876e.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgc2e41fcc8a8ba",
+      "sourceId": "B07FFTYN7M",
+      "sourceDomain": "amazon.com",
+      "imageId": "71MKjU2CuaL",
+      "imagePath": "ab/abcb055f.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgc78cb6d43fee1",
+      "sourceId": "B07FFTYN8D",
+      "sourceDomain": "amazon.com",
+      "imageId": "71JSGzvDDVL",
+      "imagePath": "c1/c1257096.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgcb7fe9f19930d",
+      "sourceId": "B07FZ3RTJ6",
+      "sourceDomain": "amazon.com",
+      "imageId": "91ytfAXSzML",
+      "imagePath": "b4/b4417803.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgc385204ba8998",
+      "sourceId": "B07D45W48N",
+      "sourceDomain": "amazon.com",
+      "imageId": "71WhjE8Xn2L",
+      "imagePath": "11/11e38199.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgcc1670df9d0ca",
+      "sourceId": "B015OW3M1W",
+      "sourceDomain": "fresh.amazon.com",
+      "imageId": "61Ln8OYfecL",
+      "imagePath": "ee/ee4475aa.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgc8351ca7036f3",
+      "sourceId": "B075QFCHLB",
+      "sourceDomain": "amazon.com",
+      "imageId": "91tBBNeDOlL",
+      "imagePath": "00/0006a3e6.jpg",
+      "kind": "alternate",
+      "changed": true
+    },
+    {
+      "productId": "sgc5dcab0999b53",
+      "sourceId": "B07HKFRV55",
+      "sourceDomain": "amazon.com",
+      "imageId": "714+Z4JieiL",
+      "imagePath": "6f/6f597360.jpg",
+      "kind": "replacement-main",
+      "changed": true
+    },
+    {
+      "productId": "sgcd05b93840c8d",
+      "sourceId": "B07PM5B5D6",
+      "sourceDomain": "amazon.co.uk",
+      "imageId": "A11FYfR8syL",
+      "imagePath": "01/0160aee2.jpg",
+      "kind": "replacement-main",
+      "changed": true
+    }
+  ],
+  "categoryCorrections": [
+    {
+      "productId": "sgc94f41a59ccec",
+      "from": "furniture",
+      "to": "home-decor",
+      "sourceCategory": "HOME_FURNITURE_AND_DECOR"
+    },
+    {
+      "productId": "sgce77cefde5d40",
+      "from": "furniture",
+      "to": "home-decor",
+      "sourceCategory": "HOME_FURNITURE_AND_DECOR"
+    },
+    {
+      "productId": "sgced77d324ad19",
+      "from": "furniture",
+      "to": "home-decor",
+      "sourceCategory": "HOME_FURNITURE_AND_DECOR"
+    },
+    {
+      "productId": "sgc2ffc40000a22",
+      "from": "furniture",
+      "to": "home-decor",
+      "sourceCategory": "HOME_FURNITURE_AND_DECOR"
+    },
+    {
+      "productId": "sgc6d912cf4f1d5",
+      "from": "home-kitchen",
+      "to": "home-decor",
+      "sourceCategory": "HOME"
+    },
+    {
+      "productId": "sgc01608ccbae68",
+      "from": "home-kitchen",
+      "to": "home-decor",
+      "sourceCategory": "HOME"
+    },
+    {
+      "productId": "sgc6dcd19dfc996",
+      "from": "home-kitchen",
+      "to": "home-decor",
+      "sourceCategory": "HOME"
+    },
+    {
+      "productId": "sgcd734bb13bd39",
+      "from": "home-kitchen",
+      "to": "home-decor",
+      "sourceCategory": "HOME"
+    },
+    {
+      "productId": "sgc03f75e0ab113",
+      "from": "home-kitchen",
+      "to": "home-decor",
+      "sourceCategory": "HOME"
+    },
+    {
+      "productId": "sgc17f0dbacfa49",
+      "from": "home-kitchen",
+      "to": "home-decor",
+      "sourceCategory": "HOME"
+    },
+    {
+      "productId": "sgca7a4ec1c86c6",
+      "from": "home-kitchen",
+      "to": "home-decor",
+      "sourceCategory": "HOME"
+    },
+    {
+      "productId": "sgc3169d56e322b",
+      "from": "home-kitchen",
+      "to": "home-decor",
+      "sourceCategory": "HOME"
+    },
+    {
+      "productId": "sgceba1bbcdc174",
+      "from": "home-kitchen",
+      "to": "home-decor",
+      "sourceCategory": "HOME"
+    },
+    {
+      "productId": "sgcf10253ed7c27",
+      "from": "home-kitchen",
+      "to": "home-decor",
+      "sourceCategory": "HOME"
+    },
+    {
+      "productId": "sgc9f2d4cf3b292",
+      "from": "home-kitchen",
+      "to": "home-decor",
+      "sourceCategory": "HOME"
+    },
+    {
+      "productId": "sgcae9d495cdf2c",
+      "from": "health-wellness",
+      "to": "beauty-personal-care",
+      "sourceCategory": "HEALTH_PERSONAL_CARE"
+    },
+    {
+      "productId": "sgc8edd2364eeef",
+      "from": "health-wellness",
+      "to": "home-kitchen",
+      "sourceCategory": "HEALTH_PERSONAL_CARE"
+    },
+    {
+      "productId": "sgc505fe20fae9a",
+      "from": "health-wellness",
+      "to": "home-kitchen",
+      "sourceCategory": "HEALTH_PERSONAL_CARE"
+    },
+    {
+      "productId": "sgceac603fa8464",
+      "from": "health-wellness",
+      "to": "beauty-personal-care",
+      "sourceCategory": "HEALTH_PERSONAL_CARE"
+    },
+    {
+      "productId": "sgc70eaaa411d7e",
+      "from": "health-wellness",
+      "to": "home-kitchen",
+      "sourceCategory": "HEALTH_PERSONAL_CARE"
+    },
+    {
+      "productId": "sgcbb09983bfc9c",
+      "from": "health-wellness",
+      "to": "home-kitchen",
+      "sourceCategory": "HEALTH_PERSONAL_CARE"
+    },
+    {
+      "productId": "sgc1eeddc630686",
+      "from": "health-wellness",
+      "to": "home-kitchen",
+      "sourceCategory": "HEALTH_PERSONAL_CARE"
+    },
+    {
+      "productId": "sgc3c8fbb83e6bb",
+      "from": "health-wellness",
+      "to": "home-kitchen",
+      "sourceCategory": "HEALTH_PERSONAL_CARE"
+    },
+    {
+      "productId": "sgc35512ef4fdeb",
+      "from": "health-wellness",
+      "to": "home-kitchen",
+      "sourceCategory": "HEALTH_PERSONAL_CARE"
+    },
+    {
+      "productId": "sgc00cdfb8e9700",
+      "from": "sports-fitness",
+      "to": "tools-hardware",
+      "sourceCategory": "OUTDOOR_LIVING"
+    },
+    {
+      "productId": "sgc2c8ad13576ec",
+      "from": "sports-fitness",
+      "to": "tools-hardware",
+      "sourceCategory": "OUTDOOR_LIVING"
+    },
+    {
+      "productId": "sgc122acf590bf6",
+      "from": "sports-fitness",
+      "to": "furniture",
+      "sourceCategory": "OUTDOOR_LIVING"
+    },
+    {
+      "productId": "sgc22f861ba9d4b",
+      "from": "sports-fitness",
+      "to": "home-decor",
+      "sourceCategory": "OUTDOOR_LIVING"
+    },
+    {
+      "productId": "sgcdd0ae8928deb",
+      "from": "sports-fitness",
+      "to": "furniture",
+      "sourceCategory": "OUTDOOR_LIVING"
+    },
+    {
+      "productId": "sgcd61649df0fd5",
+      "from": "sports-fitness",
+      "to": "furniture",
+      "sourceCategory": "OUTDOOR_LIVING"
+    },
+    {
+      "productId": "sgc4aac329f7b6c",
+      "from": "sports-fitness",
+      "to": "tools-hardware",
+      "sourceCategory": "OUTDOOR_LIVING"
+    },
+    {
+      "productId": "sgc39ecbd5e23c3",
+      "from": "sports-fitness",
+      "to": "home-decor",
+      "sourceCategory": "OUTDOOR_LIVING"
+    },
+    {
+      "productId": "sgc587b39f600aa",
+      "from": "sports-fitness",
+      "to": "home-kitchen",
+      "sourceCategory": "OUTDOOR_LIVING"
+    },
+    {
+      "productId": "sgcd0bd1cb8efe9",
+      "from": "sports-fitness",
+      "to": "home-kitchen",
+      "sourceCategory": "OUTDOOR_LIVING"
+    },
+    {
+      "productId": "sgcdff6ab4931c0",
+      "from": "sports-fitness",
+      "to": "tools-hardware",
+      "sourceCategory": "OUTDOOR_LIVING"
+    },
+    {
+      "productId": "sgc8b3d75cc9e0a",
+      "from": "sports-fitness",
+      "to": "furniture",
+      "sourceCategory": "OUTDOOR_LIVING"
+    },
+    {
+      "productId": "sgca9b5dfd7a8be",
+      "from": "sports-fitness",
+      "to": "furniture",
+      "sourceCategory": "OUTDOOR_LIVING"
+    },
+    {
+      "productId": "sgc32974dbca5f6",
+      "from": "sports-fitness",
+      "to": "furniture",
+      "sourceCategory": "OUTDOOR_LIVING"
+    },
+    {
+      "productId": "sgc42cf29804f87",
+      "from": "sports-fitness",
+      "to": "tools-hardware",
+      "sourceCategory": "OUTDOOR_LIVING"
+    },
+    {
+      "productId": "sgcdcf1087e6378",
+      "from": "sports-fitness",
+      "to": "home-decor",
+      "sourceCategory": "OUTDOOR_LIVING"
+    },
+    {
+      "productId": "sgc1f7f32003396",
+      "from": "sports-fitness",
+      "to": "home-decor",
+      "sourceCategory": "OUTDOOR_LIVING"
+    },
+    {
+      "productId": "sgce07bcea962dc",
+      "from": "sports-fitness",
+      "to": "home-kitchen",
+      "sourceCategory": "OUTDOOR_LIVING"
+    },
+    {
+      "productId": "sgcb813eef90ffe",
+      "from": "sports-fitness",
+      "to": "furniture",
+      "sourceCategory": "OUTDOOR_LIVING"
+    },
+    {
+      "productId": "sgcf6730a5d0785",
+      "from": "sports-fitness",
+      "to": "home-decor",
+      "sourceCategory": "OUTDOOR_LIVING"
+    },
+    {
+      "productId": "sgc214828e26a8a",
+      "from": "sports-fitness",
+      "to": "home-decor",
+      "sourceCategory": "OUTDOOR_LIVING"
+    },
+    {
+      "productId": "sgc10f1cecb0d51",
+      "from": "sports-fitness",
+      "to": "furniture",
+      "sourceCategory": "OUTDOOR_LIVING"
+    },
+    {
+      "productId": "sgcf62914cb2f53",
+      "from": "sports-fitness",
+      "to": "furniture",
+      "sourceCategory": "OUTDOOR_LIVING"
+    },
+    {
+      "productId": "sgc3956cec5f987",
+      "from": "sports-fitness",
+      "to": "tools-hardware",
+      "sourceCategory": "OUTDOOR_LIVING"
+    },
+    {
+      "productId": "sgca394d29e1f77",
+      "from": "sports-fitness",
+      "to": "furniture",
+      "sourceCategory": "OUTDOOR_LIVING"
+    },
+    {
+      "productId": "sgc93cb9ba04f72",
+      "from": "sports-fitness",
+      "to": "furniture",
+      "sourceCategory": "OUTDOOR_LIVING"
+    },
+    {
+      "productId": "sgce1e57710417e",
+      "from": "sports-fitness",
+      "to": "furniture",
+      "sourceCategory": "OUTDOOR_LIVING"
+    },
+    {
+      "productId": "sgcc0cdcef9c06e",
+      "from": "sports-fitness",
+      "to": "furniture",
+      "sourceCategory": "OUTDOOR_LIVING"
+    },
+    {
+      "productId": "sgc3791831a58a0",
+      "from": "sports-fitness",
+      "to": "home-decor",
+      "sourceCategory": "OUTDOOR_LIVING"
+    },
+    {
+      "productId": "sgcbfaeed248567",
+      "from": "sports-fitness",
+      "to": "home-decor",
+      "sourceCategory": "OUTDOOR_LIVING"
+    },
+    {
+      "productId": "sgcd9ba5b282556",
+      "from": "sports-fitness",
+      "to": "home-decor",
+      "sourceCategory": "OUTDOOR_LIVING"
+    },
+    {
+      "productId": "sgc6c8c36c26613",
+      "from": "sports-fitness",
+      "to": "furniture",
+      "sourceCategory": "OUTDOOR_LIVING"
+    },
+    {
+      "productId": "sgca243fb2f3ad8",
+      "from": "sports-fitness",
+      "to": "furniture",
+      "sourceCategory": "OUTDOOR_LIVING"
+    },
+    {
+      "productId": "sgc0efa581a3af8",
+      "from": "sports-fitness",
+      "to": "tools-hardware",
+      "sourceCategory": "OUTDOOR_LIVING"
+    },
+    {
+      "productId": "sgcc926b353e92a",
+      "from": "sports-fitness",
+      "to": "home-decor",
+      "sourceCategory": "OUTDOOR_LIVING"
+    },
+    {
+      "productId": "sgc12841c0bf07b",
+      "from": "sports-fitness",
+      "to": "furniture",
+      "sourceCategory": "OUTDOOR_LIVING"
+    },
+    {
+      "productId": "sgcaa5c10163e83",
+      "from": "sports-fitness",
+      "to": "tools-hardware",
+      "sourceCategory": "OUTDOOR_LIVING"
+    },
+    {
+      "productId": "sgcbc32375f7070",
+      "from": "sports-fitness",
+      "to": "furniture",
+      "sourceCategory": "OUTDOOR_LIVING"
+    },
+    {
+      "productId": "sgcd823ad806f6d",
+      "from": "sports-fitness",
+      "to": "home-kitchen",
+      "sourceCategory": "OUTDOOR_LIVING"
+    },
+    {
+      "productId": "sgc6a81a00601a3",
+      "from": "sports-fitness",
+      "to": "furniture",
+      "sourceCategory": "OUTDOOR_LIVING"
+    },
+    {
+      "productId": "sgca9ddcbb126c1",
+      "from": "sports-fitness",
+      "to": "furniture",
+      "sourceCategory": "OUTDOOR_LIVING"
+    },
+    {
+      "productId": "sgcd96de9cfa8d6",
+      "from": "sports-fitness",
+      "to": "furniture",
+      "sourceCategory": "OUTDOOR_LIVING"
+    },
+    {
+      "productId": "sgca7b4c64d2c0b",
+      "from": "sports-fitness",
+      "to": "furniture",
+      "sourceCategory": "OUTDOOR_LIVING"
+    },
+    {
+      "productId": "sgc9928d011812d",
+      "from": "home-kitchen",
+      "to": "home-decor",
+      "sourceCategory": "HOME"
+    }
+  ],
+  "customerDescriptionFallbacksCleaned": 80,
+  "excludedCrossAisleImageIds": [
+    "61OnkGVhMWL",
+    "61w4fs2ESyL",
+    "81Qndxt8KPL"
+  ],
+  "visuallyConfirmedGenericImageIds": [
+    "61OnkGVhMWL",
+    "61w4fs2ESyL"
+  ],
+  "boundedByteVerification": {
+    "source": "ABO official small image paths; original DummyJSON CDN URLs",
+    "attempted": 439,
+    "decoded": 334,
+    "uniqueFileHashes": 334,
+    "uniquePixelHashes": 334,
+    "pixelDuplicateGroups": 0,
+    "changedOrReplacementDecoded": 107,
+    "dummyjsonUnverifiedResponses": 105,
+    "remainingNotChecked": 1561,
+    "limitations": "Bounded scan; all changed/replacement ABO source thumbnails decoded. DummyJSON batch responses not decoded; one separate sample GET returned 200 image/webp. No all-2000 storefront CDN byte or visual match claim."
+  }
+}

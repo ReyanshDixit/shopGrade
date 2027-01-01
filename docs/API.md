@@ -76,13 +76,7 @@ Tools executed server-side: `search_products`, `get_product_details`, `place_dem
 
 ### `POST /api/assistant` (legacy)
 
-Similar request body; deterministic product/policy/cart/checkout/greeting/help endpoint kept for compatibility and reused by Grade for policy, cart and checkout branches. Returns `{ reply, intent, grounded, aiGenerated, products, policies, orders, actions, suggestions, filters, conversationId, relaxed? }` with `Cache-Control: no-store`. Policy answers use the same approved-only knowledge layer, may include the same optional citation metadata on `policies[]` entries, and abstain rather than guess when no approved section matches. Rate limit 30/min/IP.
-
-Typeahead; returns `{ results: [{ id, slug, name, brand, priceMinor, currency, catalogSource, image }] }` up to 5 items. Rate limit 90/min/IP.
-
-## Cart
-
-Cart responses wrap a `cart` object: `{ id, itemCount, subtotalMinor, discountMinor, shippingMinor, taxMinor, totalMinor, currency, freeShippingRemainingMinor, freeShippingThresholdMinor, items: [{ id, variantId, productId, slug, name, variantName, image, imageAlt, catalogSource, unitPriceMinor, compareAtPriceMinor, quantity, available, maxQuantity, lineTotalMinor, purchasable }] }`. An item's `purchasable` is true for `DEMO` and `SUPPLIER` listings (with available stock); `UNVERIFIED` listings cannot be added to a cart or checked out. Guest carts get the `sg_cart` httpOnly cookie on first request.
+Compatibility alias for `POST /api/agent`, with the same Grade scope, signed conversation ownership, approved policy citations, provider isolation and shared 20/min/IP rate-limit bucket. Existing response fields remain available. The internal policy/cart assistant engine is not exposed as an alternate public route.
 
 ### `GET /api/cart`
 
@@ -313,7 +307,7 @@ Prometheus text exposition. Requires `Authorization: Bearer <METRICS_TOKEN>` whe
 | `POST /api/auth/verify-email` / resend | 20/15 min/IP / 3 emails per 15 min per user |
 | `POST /api/checkout` | 10/min/user or guest identity |
 | `POST /api/agent` | 20/min/IP; 5 demo orders per 5 min per account |
-| `POST /api/assistant` | 30/min/IP |
+| `POST /api/assistant` | Shared Grade bucket (20/min/IP) |
 | `GET /api/orders/confirmation` | 60/min/IP |
 | Account updates / deletion | 30/min / 10 per 15 min |
 | Account addresses | 120 read, 30 create, 60 update/delete per min |

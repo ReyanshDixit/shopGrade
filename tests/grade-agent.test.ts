@@ -191,6 +191,22 @@ describe("Grade conversation session isolation", () => {
     ).toThrowError(/different session/);
   });
 
+  it("promotes a guest conversation to an account-bound token before account responses", async () => {
+    const visitor = principalForVisitor("visitor-a");
+    const guest = createConversationToken(visitor);
+    const user = { id: "alice", email: "alice@example.test", name: "Alice", role: "CUSTOMER" as const };
+    const promoted = await runGradeAgent({
+      message: "Hello",
+      user,
+      conversationId: guest.conversationId,
+      conversationStorage: false,
+      sessionPrincipals: [principalForUser(user.id), visitor],
+    });
+    expect(promoted.conversationId).not.toBe(guest.conversationId);
+    expect(() => verifyConversationToken(promoted.conversationId, [visitor])).toThrowError(/different session/);
+    expect(verifyConversationToken(promoted.conversationId, [principalForUser(user.id)]).principal).toBe(principalForUser(user.id));
+  });
+
   it("rejects another user's conversation in runGradeAgent before any tool runs", async () => {
     const first = await runGradeAgent({
       message: "Hello",
@@ -229,6 +245,14 @@ describe("Grade conversation session isolation", () => {
         sessionPrincipals: [principalForVisitor("visitor-a")],
       }),
     ).rejects.toMatchObject({ status: 403 });
+  });
+
+  it("does not retain or echo obvious payment credentials", async () => {
+    expect(sanitizeHistoryForStorage([{ role: "user", content: "my OTP is 123456" }])).toEqual([]);
+    const response = await runGradeAgent({ message: "my OTP is 123456", user: null, conversationStorage: false });
+    expect(response.reply).not.toContain("123456");
+    expect(response.toolCalls).toEqual([]);
+    expect(response.filters).toBeNull();
   });
 
   it("bounds and sanitizes client history before using it as context", () => {

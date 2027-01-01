@@ -3,7 +3,7 @@
 import { Banknote, CreditCard, Smartphone, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export const PAYMENT_METHOD_VALUES = ["card", "upi", "cod"] as const;
+export const PAYMENT_METHOD_VALUES = ["card", "upi", "cod", "demo"] as const;
 export type PaymentMethodValue = (typeof PAYMENT_METHOD_VALUES)[number];
 
 const PAYMENT_OPTIONS: {
@@ -12,6 +12,12 @@ const PAYMENT_OPTIONS: {
   description: string;
   Icon: LucideIcon;
 }[] = [
+  {
+    value: "demo",
+    title: "Demo payment",
+    description: "Complete a simulated transaction without entering financial details. No money will be collected.",
+    Icon: CreditCard,
+  },
   {
     value: "card",
     title: "Card",
@@ -38,10 +44,12 @@ export function PaymentMethodSelector({
   value,
   onChange,
   disabled = false,
+  demoMode = true,
 }: {
   value: PaymentMethodValue;
   onChange: (value: PaymentMethodValue) => void;
   disabled?: boolean;
+  demoMode?: boolean;
 }) {
   return (
     <fieldset disabled={disabled}>
@@ -59,7 +67,7 @@ export function PaymentMethodSelector({
         aria-labelledby="payment-method-legend"
         className="mt-5 grid gap-3"
       >
-        {PAYMENT_OPTIONS.map(({ value: optionValue, title, description, Icon }) => {
+        {PAYMENT_OPTIONS.filter((option) => demoMode ? option.value === "demo" : option.value !== "demo").map(({ value: optionValue, title, description, Icon }) => {
           const selected = value === optionValue;
           const inputId = `payment-method-${optionValue}`;
           return (

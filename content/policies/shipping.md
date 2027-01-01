@@ -2,7 +2,7 @@
 title: Shipping & Delivery Policy
 slug: shipping
 summary: Delivery timelines across India, shipping fees, tracking, serviceability and undelivered parcels.
-updatedAt: 2026-12-30
+updatedAt: 2027-01-01
 order: 4
 category: Shipping & Orders
 aliases:
@@ -13,6 +13,8 @@ aliases:
   - courier
   - pincode
 ---
+
+**Simulation scope:** ShopGrade is an educational commerce prototype. This document describes illustrative policy rules, not a real commercial offer or live operations commitment. Demo orders do not collect real money or send physical parcels. Grade can explain the policy but cannot approve or execute a refund, cancellation, return, exchange or real payment.
 
 ## Where we deliver
 
@@ -65,4 +67,4 @@ If your order contains items from different warehouses, they may arrive in more 
 
 ## Demo storefront note
 
-This ShopGrade deployment uses the ShopGrade demo fashion catalog. Shipping timelines, zones and fees described here are calculated by the shipping rules configured on the server (metro, rest of India and remote zones); live courier tracking integration must be configured by the store operator before a commercial launch. Demo orders placed through Grade collect no payment and follow the same shipping estimates.
+This educational deployment uses the ShopGrade demo catalog. Checkout and Grade charge only the same illustrative flat ₹79 delivery fee below ₹999 after discounts, or free at ₹999 and above, and add the separate 18% estimated tax. Zone rules supply simulated date ranges (default metro 1–2, other cities 3–5, remote 5–8 calendar days); the commercial dispatch examples above are not the demo tracking schedule. Demo orders collect no real payment and send no parcel. No live courier tracking integration is configured.

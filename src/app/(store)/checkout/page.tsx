@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CheckoutView } from "@/components/store/checkout-view";
 import { getSessionUser } from "@/lib/auth/session";
+import { getEnv } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Checkout",
-  description: "Enter delivery details and choose card, UPI or Cash on Delivery.",
+  description: "Enter delivery details and choose an available payment method.",
 };
 
 export default async function CheckoutPage() {
@@ -32,7 +33,7 @@ export default async function CheckoutPage() {
         </p>
       )}
       <div className="mt-6">
-        <CheckoutView userEmail={user?.email ?? null} />
+        <CheckoutView userEmail={user?.email ?? null} demoMode={getEnv().PAYMENTS_DEMO_MODE !== false} />
       </div>
     </div>
   );

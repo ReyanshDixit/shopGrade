@@ -98,7 +98,7 @@ export default async function AccountPage({
               Invoices, statuses and delivery updates for every order you place.
             </p>
             <div className="mt-5">
-              <AccountOrders highlightOrderId={params.order} />
+              <AccountOrders key={session.id} accountId={session.id} highlightOrderId={params.order} />
             </div>
           </section>
 

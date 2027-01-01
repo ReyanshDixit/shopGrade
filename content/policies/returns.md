@@ -2,7 +2,7 @@
 title: Returns & Exchange Policy
 slug: returns
 summary: The 7-day return window, non-returnable items, exchanges, pickup fees and inspection rules.
-updatedAt: 2026-12-30
+updatedAt: 2027-01-01
 order: 3
 category: Orders & Payments
 aliases:
@@ -12,6 +12,8 @@ aliases:
   - replace
   - replacement
 ---
+
+**Simulation scope:** ShopGrade is an educational commerce prototype. This document describes illustrative policy rules, not a real commercial offer or live operations commitment. Demo orders do not collect real money or send physical parcels. Grade can explain the policy but cannot approve or execute a refund, cancellation, return, exchange or real payment.
 
 ## Return and exchange window
 

@@ -23,7 +23,7 @@ import type { CartDto, CartItemDto } from "@/lib/services/cart-service";
 
 const REMOVED_UNDO_MS = 6000;
 
-export function CartView({ cancelled = false }: { cancelled?: boolean }) {
+export function CartView({ cancelled = false, demoMode = true }: { cancelled?: boolean; demoMode?: boolean }) {
   const router = useRouter();
   const queryClient = useQueryClient();
 
@@ -136,7 +136,7 @@ export function CartView({ cancelled = false }: { cancelled?: boolean }) {
   const updatingItemId = updateMutation.isPending ? updateMutation.variables?.itemId : null;
   const removingItemId = removeMutation.isPending ? removeMutation.variables?.id : null;
   const canCheckout = cart.items.every((item) => item.purchasable);
-  const hasNoPaymentItems = cart.items.some((item) => item.catalogSource === "DEMO");
+
   const hasUnverifiedItems = cart.items.some((item) => !item.purchasable);
   const freeShippingUnlocked = cart.freeShippingRemainingMinor === 0;
   const progress = Math.min(
@@ -155,7 +155,7 @@ export function CartView({ cancelled = false }: { cancelled?: boolean }) {
             Payment was cancelled. Your bag is still here — ready when you are.
           </div>
         ) : null}
-        {hasNoPaymentItems ? (
+        {demoMode ? (
           <p className="rounded-xl bg-cream px-4 py-3 text-xs leading-5 text-muted">
             <span className="font-semibold text-ink">No payment collected</span> for these catalog items. Orders are stored on your account and you can track them there.
           </p>
@@ -265,8 +265,7 @@ export function CartView({ cancelled = false }: { cancelled?: boolean }) {
           <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </Button>
         <p className="mt-3 text-center text-xs leading-5 text-muted">
-          Prices and stock are re-verified on the server at checkout. Card, UPI and Cash
-          on Delivery options are shown at checkout.
+          Prices and stock are re-verified on the server at checkout.
         </p>
       </aside>
     </div>

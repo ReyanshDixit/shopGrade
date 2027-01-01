@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonStyles } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
 import { apiFetch } from "@/lib/api-client";
+import { resetGradeClientSession } from "@/lib/grade-client-session";
 
 function passwordPolicyError(password: string): string | null {
   if (
@@ -39,6 +40,7 @@ function ChangePasswordCard() {
       }),
     onSuccess: () => {
       toast.success("Password updated. Please sign in again.");
+      resetGradeClientSession();
       queryClient.clear();
       router.push("/login?reset=1");
       router.refresh();
@@ -144,6 +146,7 @@ function DeleteAccountCard({ hasPassword }: { hasPassword: boolean }) {
       }),
     onSuccess: () => {
       toast.success("Your account has been deleted");
+      resetGradeClientSession();
       queryClient.clear();
       router.push("/");
       router.refresh();

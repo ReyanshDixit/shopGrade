@@ -1,3 +1,4 @@
+import { explicitProductNameConstraint, matchesProductNameConstraint } from "@/lib/search/product-intent";
 import type { CatalogProduct } from "@/lib/catalog/catalog";
 import { parseCatalogQuery } from "@/lib/search/fashion-query";
 
@@ -110,8 +111,9 @@ export function retrieveCatalogProducts(
   const intent = parseCatalogQuery(query);
   const tokens = intent.tokens;
   const scored: EvaluatedCatalogHit[] = [];
+  const nameConstraint = explicitProductNameConstraint(query);
   for (const product of products) {
-    if (!inScope(product, intent.categorySlugs)) continue;
+    if (!inScope(product, intent.categorySlugs) || !matchesProductNameConstraint(product.name, nameConstraint)) continue;
     if (options.maxPriceMinor !== undefined) {
       // Products in the committed catalog do not carry simulated prices; tests
       // that need price filtering use the live DB path instead.

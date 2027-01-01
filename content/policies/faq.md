@@ -2,7 +2,7 @@
 title: Frequently Asked Questions
 slug: faq
 summary: Quick answers about ordering, delivery, payments, returns, accounts, the shopping assistant and demo catalog.
-updatedAt: 2026-12-30
+updatedAt: 2027-01-01
 order: 11
 category: Help
 aliases:
@@ -11,6 +11,8 @@ aliases:
   - questions
   - support
 ---
+
+**Simulation scope:** ShopGrade is an educational commerce prototype. This document describes illustrative policy rules, not a real commercial offer or live operations commitment. Demo orders do not collect real money or send physical parcels. Grade can explain the policy but cannot approve or execute a refund, cancellation, return, exchange or real payment.
 
 ## Shopping and ordering
 

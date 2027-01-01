@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { getEnv } from "@/lib/env";
 import { logger } from "@/lib/logger";
+import { explicitProductNameConstraint } from "@/lib/search/product-intent";
 import { decimalToMinor } from "@/lib/money";
 import {
   cardInclude,
@@ -73,6 +74,14 @@ function buildWhere(
     };
   }
   if (ids) where.id = { in: ids };
+  const constraint = explicitProductNameConstraint(input.query);
+  if (constraint) {
+    where.AND = [
+      ...constraint.allOf.map((part) => ({ name: { contains: part, mode: "insensitive" as const } })),
+      ...(constraint.anyOf.length ? [{ OR: constraint.anyOf.map((part) => ({ name: { contains: part, mode: "insensitive" as const } })) }] : []),
+      ...constraint.noneOf.map((part) => ({ NOT: { name: { contains: part, mode: "insensitive" as const } } })),
+    ];
+  }
   return where;
 }
 
@@ -134,6 +143,12 @@ async function hybridRank(input: HybridSearchInput, intent: FashionQueryIntent):
     if (input.tag) filters.push(Prisma.sql`${input.tag} = ANY(p."tags")`);
     if (input.minPriceMinor !== undefined) filters.push(Prisma.sql`p."basePrice" >= ${input.minPriceMinor / 100}`);
     if (input.maxPriceMinor !== undefined) filters.push(Prisma.sql`p."basePrice" <= ${input.maxPriceMinor / 100}`);
+    const constraint = explicitProductNameConstraint(input.query);
+    if (constraint) {
+      for (const part of constraint.allOf) filters.push(Prisma.sql`p."name" ILIKE ${`%${part}%`}`);
+      if (constraint.anyOf.length) filters.push(Prisma.sql`(${Prisma.join(constraint.anyOf.map((part) => Prisma.sql`p."name" ILIKE ${`%${part}%`}`), " OR ")})`);
+      for (const part of constraint.noneOf) filters.push(Prisma.sql`p."name" NOT ILIKE ${`%${part}%`}`);
+    }
     try {
       const rows = await db().$queryRaw<
         { id: string; text_score: number | null; vector_score: number | null }[]
@@ -168,7 +183,7 @@ async function hybridRank(input: HybridSearchInput, intent: FashionQueryIntent):
             websearch_to_tsquery('english', ${queryText || input.query.trim() || "products"})
           ), 0), 0) * 4.0
           + 0.55 * COALESCE(CASE WHEN e."embedding" IS NOT NULL THEN 1 - (e."embedding" <=> ${literal}::vector) ELSE 0 END, 0)
-        ) DESC, p."rating" DESC, p."reviewCount" DESC
+        ) DESC, p."rating" DESC, p."reviewCount" DESC, p."id" ASC
         LIMIT ${limit + offset}
       `);
       const maxText = Math.max(0.001, ...rows.map((row) => Number(row.text_score ?? 0)));
@@ -182,7 +197,7 @@ async function hybridRank(input: HybridSearchInput, intent: FashionQueryIntent):
           score: 0.45 * textScore + 0.55 * vectorScore,
         };
       });
-      ranked.sort((a, b) => b.score - a.score);
+      ranked.sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
       return { rows: ranked.slice(offset, offset + limit), embeddingUsed: true };
     } catch (error) {
       logger.warn(
@@ -195,7 +210,7 @@ async function hybridRank(input: HybridSearchInput, intent: FashionQueryIntent):
   // Lexical fallback: fetch candidates scoped by hierarchy/filters and score in JS.
   const candidates = await db().product.findMany({
     where: buildWhere(input, intent),
-    orderBy: [{ rating: "desc" }, { reviewCount: "desc" }],
+    orderBy: [{ rating: "desc" }, { reviewCount: "desc" }, { id: "asc" }],
     take: 500,
     select: {
       id: true,
@@ -218,7 +233,7 @@ async function hybridRank(input: HybridSearchInput, intent: FashionQueryIntent):
     // than returning an unhelpful empty list (semantic intent is still useful).
     if (matching.length > 0) scored = matching;
   }
-  scored.sort((a, b) => b.score - a.score);
+  scored.sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
   return { rows: scored.slice(offset, offset + limit), embeddingUsed: false };
 }
 
@@ -230,7 +245,7 @@ export async function hybridSearchProducts(input: HybridSearchInput): Promise<Hy
   const { rows, embeddingUsed } = await hybridRank({ ...input, limit, offset }, intent);
   const ids = rows.map((row) => row.id);
   const products = ids.length
-    ? await db().product.findMany({ where: { id: { in: ids }, status: "ACTIVE" }, include: cardInclude })
+    ? await db().product.findMany({ where: buildWhere(input, intent, ids), include: cardInclude })
     : [];
   const byId = new Map(products.map((product) => [product.id, product]));
   const hits: HybridHit[] = [];

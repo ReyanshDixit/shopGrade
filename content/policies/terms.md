@@ -2,7 +2,7 @@
 title: Terms of Service
 slug: terms
 summary: The terms that apply when you browse ShopGrade, create an account or place an order.
-updatedAt: 2026-12-30
+updatedAt: 2027-01-01
 order: 8
 category: Legal
 aliases:
@@ -11,6 +11,8 @@ aliases:
   - conditions
   - agreement
 ---
+
+**Simulation scope:** ShopGrade is an educational commerce prototype. This document describes illustrative policy rules, not a real commercial offer or live operations commitment. Demo orders do not collect real money or send physical parcels. Grade can explain the policy but cannot approve or execute a refund, cancellation, return, exchange or real payment.
 
 ## 1. About these terms
 
@@ -26,7 +28,7 @@ You must be at least 18 years old, or have permission from a parent or guardian,
 
 This ShopGrade deployment ships the **ShopGrade demo fashion catalog** (Men, Women, Boys and Girls). Product records, prices, stock and orders live in the ShopGrade database; ratings, review counts, badges and delivery estimates are demo fields and are not supplier-authoritative. Product source labels (`DEMO`, `SUPPLIER` or `UNVERIFIED`) are shown where applicable; `UNVERIFIED` listings cannot be purchased.
 
-All prices are shown in Indian Rupees (INR) and include the tax estimate shown at checkout. We try to display accurate information, but errors can occur. If a listing or price is clearly incorrect, we may cancel the affected order and refund the amount paid under the [Cancellation Policy](/policies/cancellation).
+All prices are shown in Indian Rupees (INR) and exclude the separate illustrative tax estimate added at checkout. We try to display accurate information, but errors can occur. If a listing or price is clearly incorrect, we may cancel the affected order and refund the amount paid under the [Cancellation Policy](/policies/cancellation).
 
 ## 4. Accounts and security
 

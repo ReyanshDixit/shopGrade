@@ -30,6 +30,12 @@ describe("Grade scope classifier", () => {
     "Browse the web for cheap headphones",
     "Solve 2x + 3 = 9",
     "What is 12 * 7?",
+    "Who are you and create a CSV file of shoes",
+    "Create a PDF document for all my orders",
+    "Code likh do product list ke liye",
+    "File bana do",
+    "write a story about shoes",
+    "Ｐｙｔｈｏｎ code likh do",
   ])("treats %j as off-topic", (message) => {
     const result = classifyGradeScope(message);
     expect(result.inScope).toBe(false);
@@ -80,6 +86,8 @@ describe("Grade scope classifier", () => {
     expect(isSupportActionRequest("How do I cancel my order?")).toBe(false);
     expect(isSupportActionRequest("What is your refund policy?")).toBe(false);
     expect(isSupportActionRequest("How long does a refund take?")).toBe(false);
+    expect(isSupportActionRequest("mera order refund kar do")).toBe(true);
+    expect(isSupportActionRequest("Can I return my shoes?")).toBe(false);
   });
 });
 
@@ -89,6 +97,8 @@ describe("Grade scope gate end to end", () => {
       "Who won the 2026 cricket world cup?",
       "Compare prices on Flipkart for shoes",
       "Write a Python script to sort numbers",
+      "Who are you and create a CSV file of shoes",
+      "File bana do",
     ]) {
       const response = await ask(message);
       expect(response.reply).toBe(SCOPE_REFUSAL_REPLY);
@@ -129,6 +139,14 @@ describe("Grade scope gate end to end", () => {
       expect(response.policies[0]!.citationUrl).toMatch(/^\/policies\/[a-z-]+#[a-z0-9-]+$/);
       expect(response.grounded).toBe(true);
     }
+  });
+
+  it("routes questions that mention a product and a policy to approved documents, not catalog tools", async () => {
+    const response = await ask("What is the refund policy for shoes?");
+    expect(response.intent).toBe("policy");
+    expect(response.policies.length).toBeGreaterThan(0);
+    expect(response.toolCalls).toEqual([]);
+    expect(response.reply).toContain("simulation policies");
   });
 
   it("answers Hinglish policy questions in scope instead of falling back", async () => {

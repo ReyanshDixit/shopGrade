@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { formatMinor } from "@/lib/money";
 import { logger } from "@/lib/logger";
 import { isGradeLlmEnabled } from "@/lib/env";
@@ -8,15 +8,15 @@ import {
   type ParsedAssistantQuery,
 } from "@/lib/ai/query-parser";
 import { resolveParsedQuery, runAssistant } from "@/lib/ai/assistant-service";
-import { validateGroundedReply } from "@/lib/ai/llm";
 import { parseCatalogQuery } from "@/lib/search/fashion-query";
 import {
   appendConversationHistory,
+  createConversationToken,
+  principalForUser,
   loadConversationHistory,
   resolveConversation,
   sanitizeHistoryForStorage,
 } from "./session";
-import { getOrderForUser } from "@/lib/services/order-service";
 import { getProductBySlug } from "@/lib/services/product-service";
 import type { SessionUser } from "@/lib/auth/types";
 import type {
@@ -33,7 +33,6 @@ import {
   GRADE_TOOL_DEFINITIONS,
   detailToAssistantProduct,
   executeGradeTool,
-  orderRecordToAssistantOrder,
   orderStatusToAssistantOrder,
   summarizeToolResult,
   type GradeToolContext,
@@ -52,7 +51,9 @@ import {
   SUPPORT_ACTION_REPLY,
   classifyGradeScope,
   isSupportActionRequest,
+  isExplicitPolicyQuestion,
 } from "./scope";
+import { containsSensitiveCredentials, isSingleCatalogSearchCall, parseConfirmedDemoOrder, publicCatalogPlan } from "./protocol";
 
 export const GRADE_IDENTITY: AssistantAgentMeta = {
   name: "Grade",
@@ -63,6 +64,7 @@ export const GRADE_IDENTITY: AssistantAgentMeta = {
 export const GRADE_SYSTEM_PROMPT = [
   "You are Grade, the ShopGrade Concierge: the named shopping agent for the ShopGrade storefront. Your identity is Grade; you are not a generic assistant.",
   "Identity: always refer to yourself as Grade when asked who you are. Never claim to be a generic assistant or another company's product.",
+  "This storefront is a learning simulation. Demo orders do not collect money, ship parcels or establish real refund eligibility.",
   "You help shoppers across the full 2,000-product catalog: fashion (Men, Women, Boys, Girls), electronics, furniture, home decor, home & kitchen, grocery, beauty & personal care, health & wellness, sports & fitness, pet supplies, books & stationery, automotive and tools & hardware.",
   "Tools:",
   "- search_products: hybrid keyword + semantic search over the live catalog. Use for any product request; pass category, min_price or max_price when the shopper gives them.",
@@ -98,13 +100,8 @@ export const GRADE_SYSTEM_PROMPT = [
  * are intentionally never offered to a chat-model provider, so order data is
  * never sent to an LLM (local or external).
  */
-const USER_SCOPED_TOOL_NAMES = new Set<GradeToolName>([
-  "place_demo_order",
-  "get_order_status",
-  "list_user_orders",
-]);
 const PUBLIC_TOOL_DEFINITIONS = GRADE_TOOL_DEFINITIONS.filter(
-  (definition) => !USER_SCOPED_TOOL_NAMES.has(definition.function.name),
+  (definition) => definition.function.name === "search_products",
 );
 
 export interface RunGradeAgentInput {
@@ -181,16 +178,6 @@ function extractProductIdentifier(message: string): string | null {
   const labelled =
     /\b(?:product|item|sku|product\s+id)\s*[:#]?\s*([a-z0-9][a-z0-9-]{2,80})\b/i.exec(message)?.[1];
   return labelled ? labelled.toLowerCase() : null;
-}
-
-function extractQuantity(message: string): number {
-  const direct =
-    /\b(?:qty|quantity)\s*[:=]?\s*(\d{1,2})\b/i.exec(message) ??
-    /\b(\d{1,2})\s*(?:x|units?|pieces?|pcs|items?)\b/i.exec(message) ??
-    /\bx\s*(\d{1,2})\b/i.exec(message);
-  if (!direct) return 1;
-  const quantity = Number(direct[1]);
-  return Number.isFinite(quantity) ? Math.max(1, Math.min(10, Math.floor(quantity))) : 1;
 }
 
 function extractPincode(message: string): string | null {
@@ -449,33 +436,24 @@ async function deterministicPlaceOrder(
       filters: emptyFilters(message),
     };
   }
-  let productId = extractProductIdentifier(message);
-  let productName = "";
-  if (!productId) {
+  const confirmed = parseConfirmedDemoOrder(message);
+  if (!confirmed) {
     const directQuery = searchQueryFromOrderMessage(message);
-    const contextualQuery = directQuery || previousProductQuery(history, message) || "";
-    let product = contextualQuery ? await firstProductForQuery(runner, contextualQuery) : null;
-    if (!product && directQuery) {
-      const fallbackQuery = previousProductQuery(history, message);
-      if (fallbackQuery) product = await firstProductForQuery(runner, fallbackQuery);
-    }
-    if (!product) {
-      return {
-        reply:
-          "Which product should I order? Share a product id (for example sgc1a2b3c4d5e6f) or describe the item, such as \"place a demo order for the Boys Warm Fleece-Lined Winter Jacket\", or ask me to show options first.",
-        intent: "order_placed",
-        actions: [{ type: "open_search", label: "Browse products", href: "/products" }],
-        suggestions: BROWSE_SUGGESTIONS,
-        filters: emptyFilters(message),
-      };
-    }
-    productId = product.id;
-    productName = product.name;
+    const query = directQuery || previousProductQuery(history, message) || "";
+    const product = query ? await firstProductForQuery(runner, query) : null;
+    return {
+      reply: product
+        ? `I found ${product.name}. Review the product, then confirm the exact demo order using "confirm demo order for ${product.id} qty 1". No money will be collected or parcel shipped; nothing has been ordered yet.`
+        : 'Choose a product first, then use "confirm demo order for PRODUCT-ID qty 1". Nothing has been ordered yet.',
+      intent: "clarification",
+      products: product ? [product] : [],
+      actions: [{ type: "open_search", label: "Browse products", href: "/products" }],
+      suggestions: product ? [`confirm demo order for ${product.id} qty 1`] : BROWSE_SUGGESTIONS,
+      filters: emptyFilters(message),
+    };
   }
-  const quantity = extractQuantity(message);
-  const pincode = extractPincode(message);
-  const args: Record<string, unknown> = { product_id: productId, quantity };
-  if (pincode) args.address = { postalCode: pincode };
+  const args: Record<string, unknown> = { product_id: confirmed.productId, quantity: confirmed.quantity };
+  if (confirmed.postalCode) args.address = { postalCode: confirmed.postalCode };
   const result = await runner.run("place_demo_order", args);
   if (!result.ok) {
     return {
@@ -498,7 +476,7 @@ async function deterministicPlaceOrder(
     createdAt: placed.placedAt,
     items: [
       {
-        name: placed.productName || productName,
+        name: placed.productName,
         variantName: placed.variantName,
         quantity: placed.quantity,
         totalMinor: placed.subtotalMinor,
@@ -506,7 +484,7 @@ async function deterministicPlaceOrder(
     ],
   });
   return {
-    reply: `Demo order ${placed.orderNumber} is placed for ${placed.productName} (size ${placed.variantName}) ×${placed.quantity}. Status: ${placed.statusLabel.toLowerCase()} (demo_placed). Items ${formatMinor(placed.subtotalMinor, placed.currency)}, shipping ${placed.shippingMinor === 0 ? "free" : formatMinor(placed.shippingMinor, placed.currency)}, total ${formatMinor(placed.totalMinor, placed.currency)}. Estimated delivery ${placed.etaFrom} to ${placed.etaTo} (${placed.shippingZone} zone, ${placed.minDays}-${placed.maxDays} days). No payment was collected.`,
+    reply: `Demo order ${placed.orderNumber} is placed for ${placed.productName} (size ${placed.variantName}) ×${placed.quantity}. Status: ${placed.statusLabel.toLowerCase()} (demo_placed). Items ${formatMinor(placed.subtotalMinor, placed.currency)}, shipping ${placed.shippingMinor === 0 ? "free" : formatMinor(placed.shippingMinor, placed.currency)}, estimated tax ${formatMinor(placed.taxMinor, placed.currency)}, total ${formatMinor(placed.totalMinor, placed.currency)}. Simulated delivery estimate ${placed.etaFrom} to ${placed.etaTo} (${placed.shippingZone} zone, ${placed.minDays}-${placed.maxDays} days). No payment was collected and no parcel will ship.`,
     intent: "order_placed",
     orders: [order],
     actions: [
@@ -518,78 +496,82 @@ async function deterministicPlaceOrder(
   };
 }
 
+function orderStatusReply(status: OrderStatusResult): string {
+  const summary = `Order ${status.orderNumber} is currently "${status.statusLabel.toLowerCase()}" (${status.status}). It has ${status.itemCount} ${status.itemCount === 1 ? "item" : "items"} totalling ${formatMinor(status.totalMinor, status.currency)}.`;
+  if (status.status.toLowerCase() === "demo_placed") {
+    return summary + " This is a demo order: no real money was collected and no parcel will ship."
+      + (status.demoEta ? ` Stored simulated delivery estimate: ${status.demoEta.from} to ${status.demoEta.to}.` : " No simulated delivery estimate was recorded.");
+  }
+  return summary + " This is the latest ShopGrade order record; live carrier location or delivery ETA is not available.";
+}
+
+function previousOrderNumber(history: AssistantHistoryMessage[] | undefined): string | undefined {
+  for (const entry of [...(history ?? [])].reverse()) {
+    if (entry.role !== "assistant") continue;
+    const number = /\b(SG-[A-Z0-9]{2,}-[A-Z0-9]{2,})\b/i.exec(entry.content)?.[1];
+    if (number) return number.toUpperCase();
+  }
+  return undefined;
+}
+
 async function deterministicOrderStatus(
   message: string,
+  history: AssistantHistoryMessage[] | undefined,
   user: SessionUser | null,
   runner: ToolRunner,
 ): Promise<DeterministicResult> {
+  const actions: AssistantResponse["actions"] = [{ type: "open_account", label: "Open your orders", href: "/account/orders", primary: true }];
   if (!user) {
     return {
-      reply:
-        "Sign in to see your real order status. Grade only shows orders that belong to the signed-in account.",
+      reply: "Sign in to see your real order status. Grade only shows orders that belong to the signed-in account.",
       intent: "order_status",
-      actions: [{ type: "login", label: "Sign in to view orders", href: "/login?next=/account", primary: true }],
+      actions: [{ type: "login", label: "Sign in to view orders", href: "/login?next=/account/orders", primary: true }],
       suggestions: [],
       filters: emptyFilters(message),
     };
   }
-  const orderNumber =
+  const explicit =
     /\b(SG-[A-Z0-9]{2,}-[A-Z0-9]{2,})\b/i.exec(message)?.[1]?.toUpperCase() ??
     /\border\s+(?:id|number|#)\s*[:#]?\s*([A-Za-z0-9][A-Za-z0-9_-]{5,})\b/i.exec(message)?.[1];
-  if (orderNumber) {
-    const result = await runner.run("get_order_status", { order_id: orderNumber });
-    if (!result.ok) {
+  const orderNumber = explicit ?? (ORDER_FOLLOWUP_RE.test(message) ? previousOrderNumber(history) : undefined);
+  const allOrders = !orderNumber && /\b(?:order\s+history|(?:my|all|recent)\s+orders|list\s+(?:my\s+)?orders)\b/i.test(message);
+  let identifier = orderNumber;
+  let summaries: ListUserOrdersResult["orders"] = [];
+  if (!identifier) {
+    const listed = await runner.run("list_user_orders", { limit: allOrders ? 5 : 1 });
+    if (!listed.ok) {
+      return { reply: "I couldn't retrieve your orders just now. Please try again or open your account.", intent: "order_status", actions, filters: emptyFilters(message) };
+    }
+    summaries = (listed.data as ListUserOrdersResult).orders;
+    if (summaries.length === 0) {
+      return { reply: "You don't have any orders yet. Once you complete checkout or confirm a demo order, it will appear in your account.", intent: "order_history", orders: [], actions, filters: emptyFilters(message) };
+    }
+    if (allOrders) {
       return {
-        reply: `I couldn't find an order matching ${orderNumber} on your account. Check the order number or open your account to see all your orders.`,
-        intent: "order_status",
-        actions: [{ type: "open_account", label: "Open your orders", href: "/account", primary: true }],
-        suggestions: ["Show my order history"],
+        reply: `Here are your ${summaries.length} most recent orders. The most recent is ${summaries[0]!.orderNumber}, currently "${summaries[0]!.statusLabel.toLowerCase()}".`,
+        intent: "order_history",
+        orders: summaries.map((order) => orderStatusToAssistantOrder({ ...order, paymentStatus: null })),
+        actions,
+        suggestions: [`Check status of order ${summaries[0]!.orderNumber}`],
         filters: emptyFilters(message),
       };
     }
-    const status = result.data as OrderStatusResult;
-    const latestEvent = status.events[status.events.length - 1];
+    identifier = summaries[0]!.id;
+  }
+  const result = await runner.run("get_order_status", { order_id: identifier });
+  if (!result.ok) {
     return {
-      reply: `Order ${status.orderNumber} is currently "${status.statusLabel.toLowerCase()}" (${status.status}). It has ${status.itemCount} ${status.itemCount === 1 ? "item" : "items"} totalling ${formatMinor(status.totalMinor, status.currency)}.${latestEvent ? ` Latest update: ${latestEvent.message}.` : ""}`,
-      intent: "order_status",
-      orders: [orderStatusToAssistantOrder(status)],
-      actions: [{ type: "open_account", label: "Open your orders", href: "/account", primary: true }],
-      suggestions: ["Show my order history", "Show girls dresses"],
-      filters: emptyFilters(message),
+      reply: "I couldn't retrieve an order matching that reference on your account. Check your order number or open your orders.",
+      intent: "order_status", actions, suggestions: ["Show my order history"], filters: emptyFilters(message),
     };
   }
-  const listResult = await runner.run("list_user_orders", { limit: 5 });
-  const orders = listResult.ok
-    ? (listResult.data as ListUserOrdersResult).orders
-    : [];
-  if (orders.length === 0) {
-    return {
-      reply:
-        "You don't have any orders yet. Once you complete checkout or place a demo order with Grade, it will appear here with its real status.",
-      intent: "order_history",
-      orders: [],
-      actions: [{ type: "open_account", label: "Open your account", href: "/account" }],
-      suggestions: ["Show warm jackets for boys", "Show girls dresses"],
-      filters: emptyFilters(message),
-    };
-  }
-  const detailed = await Promise.all(
-    orders.slice(0, 3).map(async (order) => {
-      try {
-        return orderRecordToAssistantOrder(await getOrderForUser(user.id, order.id));
-      } catch {
-        return null;
-      }
-    }),
-  );
-  const assistantOrders = detailed.filter((order): order is AssistantOrder => Boolean(order));
-  const latest = assistantOrders[0];
+  const status = result.data as OrderStatusResult;
   return {
-    reply: `You have ${orders.length} ${orders.length === 1 ? "order" : "orders"} in your account.${latest ? ` The most recent is ${latest.orderNumber}, currently "${latest.statusLabel.toLowerCase()}".` : ""}`,
-    intent: "order_history",
-    orders: assistantOrders,
-    actions: [{ type: "open_account", label: "Open your orders", href: "/account", primary: true }],
-    suggestions: latest ? [`Check status of order ${latest.orderNumber}`] : ["Show girls dresses"],
+    reply: orderStatusReply(status),
+    intent: "order_status",
+    orders: [orderStatusToAssistantOrder(status)],
+    actions,
+    suggestions: ["Show my order history"],
     filters: emptyFilters(message),
   };
 }
@@ -656,6 +638,7 @@ async function deterministicShippingEstimate(
     quantity: number;
     zoneName: string;
     shippingMinor: number;
+    taxMinor: number;
     totalMinor: number;
     minDays: number;
     maxDays: number;
@@ -667,7 +650,7 @@ async function deterministicShippingEstimate(
     ruleSource: string;
   };
   return {
-    reply: `${estimate.productName} ships via ${estimate.zoneName} (${estimate.minDays}-${estimate.maxDays} days). Shipping is ${estimate.freeShipping ? "free" : formatMinor(estimate.shippingMinor, estimate.currency)}${!estimate.freeShipping && estimate.freeShippingThresholdMinor ? ` (free over ${formatMinor(estimate.freeShippingThresholdMinor, estimate.currency)})` : ""}. Estimated delivery ${estimate.etaFrom} to ${estimate.etaTo} for destination ${destination}.`,
+    reply: `${estimate.productName}: illustrative delivery via ${estimate.zoneName} (${estimate.minDays}-${estimate.maxDays} days). Shipping is ${estimate.freeShipping ? "free" : formatMinor(estimate.shippingMinor, estimate.currency)}${!estimate.freeShipping && estimate.freeShippingThresholdMinor ? ` (free from ${formatMinor(estimate.freeShippingThresholdMinor, estimate.currency)})` : ""}. Estimated tax ${formatMinor(estimate.taxMinor, estimate.currency)}; estimated order total ${formatMinor(estimate.totalMinor, estimate.currency)}. Simulated delivery estimate ${estimate.etaFrom} to ${estimate.etaTo} for destination ${destination}; no carrier has confirmed it.`,
     intent: "shipping_estimate",
     products: product ? [product] : [],
     actions: product
@@ -681,9 +664,9 @@ async function deterministicShippingEstimate(
 }
 
 const ORDER_STATUS_RE =
-  /\b(order\s+status|status\s+of\s+(?:my\s+|the\s+)?order|where\s+is\s+my\s+(?:last\s+|recent\s+|latest\s+)?order|track\s+(?:my\s+|the\s+)?order|my\s+(?:last\s+|recent\s+|latest\s+)?orders?|order\s+history)\b/i;
+  /\b(mera\s+order\s+kahan\s+hai|mere\s+orders|order\s+kab\s+aayega|order\s+status|status\s+of\s+(?:my\s+|the\s+)?(?:demo\s+)?order|where\s+is\s+my\s+(?:last\s+|recent\s+|latest\s+|demo\s+)?order|track\s+(?:my\s+|the\s+)?(?:demo\s+)?order|when\s+will\s+my\s+(?:demo\s+)?order\s+arrive|my\s+(?:last\s+|recent\s+|latest\s+|demo\s+)?orders?|order\s+history)\b/i;
 const PLACE_ORDER_RE =
-  /\b(?:place|create|make|confirm)\b[^.?!]{0,40}\border\b|\bdemo\s+order\b|\border\s+(?:this|that|it|one|now|the\s+first)\b|^\s*(?:order|buy)\s+/i;
+  /^\s*(?:please\s+)?(?:(?:place|create|make|confirm)\b[^.?!]{0,40}\border\b|(?:order|buy)\s+)/i;
 const SHIPPING_RE =
   /\b(?:estimate\s+shipping|shipping\s+estimate|shipping\s+cost|delivery\s+estimate|delivery\s+time|estimated\s+delivery|delivery\s+charge|shipping\s+charge|how\s+long\s+.*(?:deliver|shipping|arrive)|when\s+will\s+.*(?:deliver|arrive)|eta\b|shipping\s+to|deliver\s+to)\b/i;
 
@@ -704,8 +687,8 @@ function detectDeterministicIntent(
   message: string,
   history?: AssistantHistoryMessage[],
 ): "place_order" | "order_status" | "shipping" | "product" {
-  if (PLACE_ORDER_RE.test(message)) return "place_order";
   if (ORDER_STATUS_RE.test(message)) return "order_status";
+  if (PLACE_ORDER_RE.test(message)) return "place_order";
   if (ORDER_FOLLOWUP_RE.test(message) && lastAssistantMentionsOrder(history)) return "order_status";
   if (SHIPPING_RE.test(message)) return "shipping";
   return "product";
@@ -723,7 +706,7 @@ function gradeGreetingReply(message: string): DeterministicResult {
           ? "Good morning"
           : "Hi";
   return {
-    reply: `${name}! I'm Grade, your ShopGrade Concierge. I can search the full 2,000-product catalog across fashion, electronics, grocery, furniture and more, explain ShopGrade policies, track your own orders when you're signed in, and place a demo order when you ask. What can I help you find today?`,
+    reply: `${name}! I'm Grade, your ShopGrade Concierge. I can search the full 2,000-product catalog across fashion, electronics, grocery, furniture and more, explain ShopGrade policies, check your own order records when you're signed in, and place a demo order after confirmation. What can I help you find today?`,
     intent: "greeting",
     actions: [{ type: "open_search", label: "Browse products", href: "/products" }],
     suggestions: BROWSE_SUGGESTIONS,
@@ -751,7 +734,7 @@ function gradeHelpReply(message: string): DeterministicResult {
       "- Answer policy questions from ShopGrade's policy documents and explain bag and checkout steps.",
       "- Check delivery estimates, place a demo order when you're signed in, and show only your own order status and history.",
       "",
-      "Every product, price, policy excerpt and order I show comes from live ShopGrade data. I never ask for passwords, OTPs, UPI PINs, CVV or card numbers.",
+      "Product prices, stock and orders come from ShopGrade records; the example policies and delivery estimates are simulation guidance, not actual shipment or real-money commitments. I never ask for passwords, OTPs, UPI PINs, CVV or card numbers.",
     ].join("\n"),
     intent: "help",
     actions: [
@@ -794,7 +777,7 @@ function gradeScopeRedirect(message: string): DeterministicResult {
  * guidance is attached. Unsupported workflows must never be simulated.
  */
 async function gradeSupportAction(message: string): Promise<DeterministicResult> {
-  const { citations } = await buildApprovedKnowledgeContext(message, { limit: 1, roles: [] });
+  const { citations } = await buildApprovedKnowledgeContext(message, { limit: 1, roles: [], useSemantic: false });
   const top = citations[0]?.chunk;
   const policies: AssistantResponse["policies"] = top
     ? [
@@ -875,7 +858,7 @@ async function deterministicAgent(
   if (intent === "place_order") {
     partial = await deterministicPlaceOrder(message, input.history, input.user, runner);
   } else if (intent === "order_status") {
-    partial = await deterministicOrderStatus(message, input.user, runner);
+    partial = await deterministicOrderStatus(message, input.history, input.user, runner);
   } else if (intent === "shipping") {
     partial = await deterministicShippingEstimate(message, input.history, runner);
   } else {
@@ -895,170 +878,24 @@ async function deterministicAgent(
 }
 
 /**
- * Optional LLM planning path: the configured provider (Ollama / OpenRouter /
- * NVIDIA NIM) proposes tool calls, Grade executes them against the real
- * database, then the final wording is validated against the tool facts.
- * Returns null on any failure so the deterministic loop handles it.
+ * Public model planning receives only canonical catalog filters, never raw messages, history or private tool data. The server owns the actual search arguments and response.
  */
 async function llmAgent(
   input: RunGradeAgentInput,
   runner: ToolRunner,
   fetchImpl: typeof fetch,
 ): Promise<AssistantResponse | null> {
-  const history = (input.history ?? []).slice(-8).map((entry) => ({
-    role: entry.role,
-    content: entry.content.slice(0, 2000),
-  }));
+  const parsed = parseAssistantQuery(input.message);
+  const plan = publicCatalogPlan(parsed);
+  if (!plan) return null;
   const messages: AgentChatMessage[] = [
-    { role: "system", content: GRADE_SYSTEM_PROMPT },
-    ...history,
-    { role: "user", content: input.message.slice(0, 1000) },
+    { role: "system", content: "You are Grade, the ShopGrade Concierge public catalog planner. Select only the single search_products tool for the structured public shopping filters. Do not answer in prose. No account data, payment, file, code, or other action is in scope." },
+    { role: "user", content: plan },
   ];
-  const collected: DeterministicResult[] = [];
-  for (let step = 0; step < 4; step += 1) {
-    const message = await chatWithAgentProvider(messages, PUBLIC_TOOL_DEFINITIONS, { fetchImpl });
-    if (!message) return null;
-    const calls = message.tool_calls ?? [];
-    if (calls.length === 0) {
-      if (!message.content || collected.length === 0) return null;
-      // Use the deterministic reply built from tool data for strict grounding,
-      // optionally replacing it with validated natural phrasing.
-      const primary = collected[0]!;
-      const facts = [primary.reply, ...collected.slice(1).map((item) => item.reply)].join("\n");
-      const validated = validateGroundedReply(message.content, facts);
-      return baseResponse(
-        { ...primary, reply: validated ?? primary.reply },
-        { toolCalls: runner.assistantTrace(), aiGenerated: validated !== null, grounded: true },
-      );
-    }
-    messages.push({ role: "assistant", content: message.content ?? "", tool_calls: calls });
-    for (const call of calls) {
-      const name = call.function.name as GradeToolName;
-      if (!(PUBLIC_TOOL_DEFINITIONS as readonly { function: { name: string } }[]).some((definition) => definition.function.name === name)) {
-        messages.push({ role: "tool", tool_name: name, tool_call_id: call.id, content: JSON.stringify({ ok: false, error: "Unknown tool" }) });
-        continue;
-      }
-      let args: Record<string, unknown> = {};
-      try {
-        args = typeof call.function.arguments === "string"
-          ? (JSON.parse(call.function.arguments) as Record<string, unknown>)
-          : call.function.arguments ?? {};
-      } catch {
-        args = {};
-      }
-      const result = await runner.run(name, args);
-      messages.push({
-        role: "tool",
-        tool_name: name,
-        tool_call_id: call.id,
-        content: JSON.stringify(result.ok ? { ok: true, data: result.data } : { ok: false, error: result.error }).slice(0, 8_000),
-      });
-      const response = toolResultToDeterministic(name, result, input, args);
-      if (response) collected.push(response);
-    }
-  }
-  if (collected.length === 0) return null;
-  return baseResponse(collected[0]!, {
-    toolCalls: runner.assistantTrace(),
-    aiGenerated: false,
-    grounded: true,
-  });
-}
-
-function toolResultToDeterministic(
-  name: GradeToolName,
-  result: ToolExecutionResult,
-  input: RunGradeAgentInput,
-  args: Record<string, unknown>,
-): DeterministicResult | null {
-  if (!result.ok) {
-    return {
-      reply: `I couldn't complete that request: ${result.error ?? "unknown error"}.`,
-      intent: name === "place_demo_order" ? "order_placed" : "product_search",
-      actions: [],
-      suggestions: [],
-      filters: emptyFilters(input.message),
-    };
-  }
-  if (name === "search_products") {
-    const data = result.data as {
-      categoryPath: string | null;
-      embeddingUsed: boolean;
-      backend: "hybrid" | "lexical";
-      products: AssistantProduct[];
-    };
-    const pathLabel = formatPath(data.categoryPath);
-    const top = data.products[0];
-    return {
-      reply: data.products.length === 0
-        ? "I couldn't find a matching product in the live catalog."
-        : `I found ${data.products.length} ${data.products.length === 1 ? "option" : "options"}${pathLabel ? ` in ${pathLabel}` : ""} in the live catalog. Top pick: ${top!.name} at ${formatMinor(top!.priceMinor, top!.currency)}.`,
-      intent: "product_search",
-      products: data.products,
-      actions: [{ type: "open_search", label: "See all matching products", query: input.message }],
-      suggestions: [`Show girls dresses`],
-      filters: emptyFilters(input.message),
-      retrieval: { backend: data.backend, embeddingUsed: data.embeddingUsed, categoryPath: data.categoryPath },
-    };
-  }
-  if (name === "place_demo_order") {
-    const placed = result.data as PlaceDemoOrderResult;
-    return {
-      reply: `Demo order ${placed.orderNumber} is placed for ${placed.productName} (size ${placed.variantName}) ×${placed.quantity}. Status: ${placed.statusLabel.toLowerCase()} (demo_placed). Items ${formatMinor(placed.subtotalMinor, placed.currency)}, shipping ${placed.shippingMinor === 0 ? "free" : formatMinor(placed.shippingMinor, placed.currency)}, total ${formatMinor(placed.totalMinor, placed.currency)}. Estimated delivery ${placed.etaFrom} to ${placed.etaTo}. No payment was collected.`,
-      intent: "order_placed",
-      orders: [orderStatusToAssistantOrder({
-        id: placed.orderId,
-        orderNumber: placed.orderNumber,
-        status: placed.status,
-        statusLabel: placed.statusLabel,
-        paymentStatus: null,
-        totalMinor: placed.totalMinor,
-        currency: placed.currency,
-        createdAt: placed.placedAt,
-        items: [{ name: placed.productName, variantName: placed.variantName, quantity: placed.quantity, totalMinor: placed.subtotalMinor }],
-      })],
-      actions: [{ type: "open_account", label: "View this order in your account", href: "/account", primary: true }],
-      suggestions: [`Check status of order ${placed.orderNumber}`],
-      filters: emptyFilters(input.message),
-    };
-  }
-  if (name === "get_order_status") {
-    const status = result.data as OrderStatusResult;
-    return {
-      reply: `Order ${status.orderNumber} is currently "${status.statusLabel.toLowerCase()}" (${status.status}). It has ${status.itemCount} ${status.itemCount === 1 ? "item" : "items"} totalling ${formatMinor(status.totalMinor, status.currency)}.`,
-      intent: "order_status",
-      orders: [orderStatusToAssistantOrder(status)],
-      actions: [{ type: "open_account", label: "Open your orders", href: "/account", primary: true }],
-      suggestions: ["Show my order history"],
-      filters: emptyFilters(input.message),
-    };
-  }
-  if (name === "list_user_orders") {
-    const data = result.data as ListUserOrdersResult;
-    const latest = data.orders[0];
-    return {
-      reply: data.orders.length === 0
-        ? "You haven't placed any orders yet. Once you complete checkout or place a demo order with Grade, it will appear here with its real status."
-        : `You have ${data.orders.length} ${data.orders.length === 1 ? "order" : "orders"} in your account.${latest ? ` The most recent is ${latest.orderNumber}, currently "${latest.statusLabel.toLowerCase()}" (${latest.status}), totalling ${formatMinor(latest.totalMinor, latest.currency)}.` : ""}`,
-      intent: "order_history",
-      orders: data.orders.map((order) => orderStatusToAssistantOrder({ ...order, paymentStatus: null })),
-      actions: [{ type: "open_account", label: "Open your orders", href: "/account", primary: true }],
-      suggestions: latest ? [`Check status of order ${latest.orderNumber}`] : ["Show girls dresses"],
-      filters: emptyFilters(input.message),
-    };
-  }
-  if (name === "estimate_shipping") {
-    const estimate = result.data as Awaited<ReturnType<typeof import("./tools").estimateShippingTool>>;
-    void args;
-    return {
-      reply: `${estimate.productName} ships via ${estimate.zoneName} (${estimate.minDays}-${estimate.maxDays} days). Shipping is ${estimate.freeShipping ? "free" : formatMinor(estimate.shippingMinor, estimate.currency)}. Estimated delivery ${estimate.etaFrom} to ${estimate.etaTo}.`,
-      intent: "shipping_estimate",
-      actions: [],
-      suggestions: [`Place a demo order for ${estimate.productId}`],
-      filters: emptyFilters(input.message),
-    };
-  }
-  return null;
+  const message = await chatWithAgentProvider(messages, PUBLIC_TOOL_DEFINITIONS, { fetchImpl });
+  if (!message || !isSingleCatalogSearchCall(message.tool_calls)) return null;
+  const partial = await deterministicProductSearch(input.message, parsed, undefined, false, runner);
+  return baseResponse(partial, { toolCalls: runner.assistantTrace(), aiGenerated: false, grounded: true });
 }
 
 /**
@@ -1076,16 +913,25 @@ export async function runGradeAgent(input: RunGradeAgentInput): Promise<Assistan
     : input.user
       ? [`user:${input.user.id}`]
       : [];
-  const conversation = resolveConversation({
+  let conversation = resolveConversation({
     conversationId: input.conversationId,
     principals,
   });
 
+  const promoted = Boolean(input.user && conversation.principal !== principalForUser(input.user.id));
+  if (promoted && input.user) {
+    conversation = createConversationToken(principalForUser(input.user.id));
+  }
   const storedHistory =
-    input.conversationStorage === false ? null : await loadConversationHistory(conversation);
-  const effectiveHistory = storedHistory ?? sanitizeHistoryForStorage(input.history);
+    promoted || input.conversationStorage === false ? null : await loadConversationHistory(conversation);
+  const effectiveHistory = promoted ? [] : storedHistory ?? sanitizeHistoryForStorage(input.history);
   const effectiveInput: RunGradeAgentInput = { ...input, history: effectiveHistory };
-  const context: GradeToolContext = { user: input.user };
+  const context: GradeToolContext = {
+    user: input.user,
+    demoOrderKey: input.user && !conversation.created && parseConfirmedDemoOrder(input.message)
+      ? createHash("sha256").update(JSON.stringify([input.user.id, conversation.conversationKey])).digest("hex")
+      : undefined,
+  };
 
   const finish = async (response: AssistantResponse): Promise<AssistantResponse> => {
     const withConversation: AssistantResponse = {
@@ -1112,8 +958,33 @@ export async function runGradeAgent(input: RunGradeAgentInput): Promise<Assistan
     return withConversation;
   };
 
+  if (containsSensitiveCredentials(input.message)) {
+    return {
+      ...baseResponse({
+        reply: "Please do not share passwords, OTPs, card numbers, UPI PINs or API keys. I can help with products or your account through ShopGrade's normal controls.",
+        intent: "fallback",
+      }, { toolCalls: [], aiGenerated: false, grounded: true }),
+      conversationId: conversation.conversationId,
+    };
+  }
   const direct = parseAssistantQuery(input.message);
   const trimmed = input.message.trim();
+
+  // Hard scope gate: runs BEFORE retrieval or any tool call.
+  const scope = classifyGradeScope(trimmed);
+  if (!scope.inScope) {
+    // Prompt-injection attempts keep the safe clarifying fallback (and never
+    // echo the injected instruction or system prompt).
+    const refusal =
+      scope.scope === "prompt_injection"
+        ? gradeConversationFallback(trimmed)
+        : gradeScopeRedirect(trimmed);
+    return finish(baseResponse(refusal, {
+      toolCalls: [],
+      aiGenerated: false,
+      grounded: true,
+    }));
+  }
 
   // General conversation: Grade answers greetings, thanks, identity and
   // capability questions as itself instead of falling through to retrieval.
@@ -1139,22 +1010,6 @@ export async function runGradeAgent(input: RunGradeAgentInput): Promise<Assistan
     }));
   }
 
-  // Hard scope gate: runs BEFORE retrieval or any tool call.
-  const scope = classifyGradeScope(trimmed);
-  if (!scope.inScope) {
-    // Prompt-injection attempts keep the safe clarifying fallback (and never
-    // echo the injected instruction or system prompt).
-    const refusal =
-      scope.scope === "prompt_injection"
-        ? gradeConversationFallback(trimmed)
-        : gradeScopeRedirect(trimmed);
-    return finish(baseResponse(refusal, {
-      toolCalls: [],
-      aiGenerated: false,
-      grounded: true,
-    }));
-  }
-
   // Unsupported mutation workflows escalate honestly; nothing is changed.
   if (isSupportActionRequest(trimmed)) {
     return finish(baseResponse(await gradeSupportAction(trimmed), {
@@ -1166,15 +1021,21 @@ export async function runGradeAgent(input: RunGradeAgentInput): Promise<Assistan
 
   // Policy / cart / checkout questions reuse the grounded deterministic
   // policy engine; Grade adds its identity and tool trace.
-  if (["policy", "cart", "checkout"].includes(direct.baseIntent)) {
+  const policyOnly = direct.baseIntent === "policy" || (direct.baseIntent !== "order" && isExplicitPolicyQuestion(trimmed)) || /\b(?:policy|policies)\b/i.test(trimmed);
+  if (policyOnly || ["cart", "checkout"].includes(direct.baseIntent)) {
     const legacy = await runAssistant({
       message: input.message,
       conversationId: conversation.conversationId,
       history: effectiveHistory,
       user: input.user,
       cart: input.cart,
+      policyOnly,
+      llm: { disabled: true },
     });
-    return finish({ ...legacy, agent: GRADE_IDENTITY, toolCalls: [], retrieval: null });
+    const reply = policyOnly && legacy.policies.length
+      ? `As Grade, I use ShopGrade's published simulation policies for guidance. This is not proof of a live operation or an approved refund.\n\n${legacy.reply}`
+      : legacy.reply;
+    return finish({ ...legacy, reply, agent: GRADE_IDENTITY, toolCalls: [], retrieval: null });
   }
 
   // Orders are private account data: keep those tool calls and results strictly
@@ -1184,7 +1045,7 @@ export async function runGradeAgent(input: RunGradeAgentInput): Promise<Assistan
     deterministicIntent === "order_status" ||
     deterministicIntent === "place_order" ||
     direct.baseIntent === "order";
-  const useLlm = (effectiveInput.llmEnabled ?? isGradeLlmEnabled()) && !orderIntent;
+  const useLlm = (effectiveInput.llmEnabled ?? isGradeLlmEnabled()) && !orderIntent && deterministicIntent === "product" && direct.baseIntent === "product" && Boolean(direct.searchQuery);
   if (useLlm) {
     try {
       const runner = new ToolRunner(context);

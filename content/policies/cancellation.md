@@ -2,7 +2,7 @@
 title: Cancellation Policy
 slug: cancellation
 summary: How to cancel an order before or after dispatch and what happens to your payment.
-updatedAt: 2026-12-30
+updatedAt: 2027-01-01
 order: 2
 category: Orders & Payments
 aliases:
@@ -10,6 +10,8 @@ aliases:
   - cancellation
   - cancel order
 ---
+
+**Simulation scope:** ShopGrade is an educational commerce prototype. This document describes illustrative policy rules, not a real commercial offer or live operations commitment. Demo orders do not collect real money or send physical parcels. Grade can explain the policy but cannot approve or execute a refund, cancellation, return, exchange or real payment.
 
 ## Cancelling an order
 

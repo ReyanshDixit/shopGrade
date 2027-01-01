@@ -46,6 +46,7 @@ function newIdempotencyKey(): string {
 }
 
 function paymentNote(method: PaymentMethodValue): string {
+  if (method === "demo") return "No real payment or shipment will be made. Your demo order and payment receipt will be saved to ShopGrade.";
   if (method === "cod") {
     return "No payment is needed now. Pay in cash when your order arrives, and we will confirm and reserve your items immediately.";
   }
@@ -57,9 +58,10 @@ function paymentNote(method: PaymentMethodValue): string {
 
 export function CheckoutView({
   userEmail: initialUserEmail,
-}: { userEmail?: string | null } = {}) {
+  demoMode = true,
+}: { userEmail?: string | null; demoMode?: boolean } = {}) {
   const [idempotencyKey] = useState(newIdempotencyKey);
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodValue>("card");
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodValue>(demoMode ? "demo" : "card");
   const [form, setForm] = useState({
     fullName: "",
     phone: "",
@@ -146,13 +148,14 @@ export function CheckoutView({
 
   const cart = cartQuery.data;
   const hasUnverifiedItems = cart?.items.some((item) => !item.purchasable) ?? false;
-  const hasNoPaymentItems = cart?.items.some((item) => item.catalogSource === "DEMO") ?? false;
   const unavailableMessage =
     mutation.error?.status === 503
       ? mutation.error.message
       : null;
 
-  const submitLabel = mutation.isPending
+  const submitLabel = paymentMethod === "demo"
+    ? mutation.isPending ? "Placing your demo order..." : "Place order (demo payment)"
+    : mutation.isPending
     ? paymentMethod === "cod"
       ? "Placing your order..."
       : paymentMethod === "upi"
@@ -325,7 +328,7 @@ export function CheckoutView({
         </section>
 
         <section className="rounded-2xl border border-[#e6e1d6] bg-white p-5 sm:p-7">
-          <PaymentMethodSelector value={paymentMethod} onChange={setPaymentMethod} />
+          <PaymentMethodSelector value={paymentMethod} onChange={setPaymentMethod} disabled={mutation.isPending} demoMode={demoMode} />
           <div className="mt-6 flex items-start gap-3 rounded-xl bg-cream p-4 text-xs leading-5 text-muted">
             {paymentMethod === "cod" ? (
               <Banknote className="mt-0.5 h-4 w-4 shrink-0 text-moss" aria-hidden="true" />
@@ -339,8 +342,9 @@ export function CheckoutView({
           <div className="mt-4 flex items-start gap-3 rounded-xl bg-cream p-4 text-xs leading-5 text-muted">
             <LockKeyhole className="mt-0.5 h-4 w-4 shrink-0 text-moss" aria-hidden="true" />
             <p>
-              Card and UPI payments are processed by Stripe or Razorpay. Cash on Delivery
-              orders are confirmed immediately without an online payment.
+              {demoMode
+                ? "No card details, UPI credentials or cash payment are required."
+                : "Card and UPI payments use Stripe or Razorpay. Cash on Delivery is confirmed without an online payment."}
             </p>
           </div>
         </section>
@@ -408,9 +412,9 @@ export function CheckoutView({
                 </dd>
               </div>
             </dl>
-            {hasNoPaymentItems ? (
+            {demoMode ? (
               <p className="mt-4 rounded-xl bg-cream px-3.5 py-2.5 text-[11px] leading-4 text-muted">
-                No payment is collected for catalog items.
+                No charge will be made for this demo order.
               </p>
             ) : null}
           </>

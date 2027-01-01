@@ -72,6 +72,25 @@ export interface CatalogCategory {
   parent: string | null;
 }
 
+export interface CatalogPriceEstimate {
+  referenceId: string;
+  amountMinor: number;
+  basis: "comparable_market_sample";
+}
+
+export interface CatalogPriceReference {
+  id: string;
+  category: string;
+  urls: string[];
+  samples: { label: string; priceMinor: number }[];
+}
+
+export interface CatalogMarketPricing {
+  retrievedOn: string;
+  basis: "comparable_market_sample";
+  references: CatalogPriceReference[];
+}
+
 export interface CatalogProduct {
   source: CatalogSource;
   sourceId: string;
@@ -91,6 +110,13 @@ export interface CatalogProduct {
   categoryPath: string;
   /** Descriptive search tags generated at build time. */
   tags: string[];
+  priceEstimate?: CatalogPriceEstimate;
+}
+
+export interface RetiredCatalogProduct {
+  product: CatalogProduct;
+  reason: "no_distinct_source_listed_media";
+  replacementProductId: string;
 }
 
 export interface CatalogFile {
@@ -99,6 +125,8 @@ export interface CatalogFile {
   attribution: Record<string, unknown>;
   categories: CatalogCategory[];
   products: CatalogProduct[];
+  retiredProducts?: RetiredCatalogProduct[];
+  marketPricing?: CatalogMarketPricing;
 }
 
 /** @deprecated use CatalogFile */
@@ -218,7 +246,7 @@ function toPsychologicalRupees(raw: number, min: number): number {
 
 /** Simulates commercial fields for one product, deterministically. */
 export function simulateListing(
-  product: Pick<CatalogProduct, "source" | "sourceId" | "category">,
+  product: Pick<CatalogProduct, "source" | "sourceId" | "category" | "priceEstimate">,
   sourceCategory?: string,
 ): SimulatedListing {
   const rng = mulberry32(fnv1a(`${product.source}:${product.sourceId}`));
@@ -227,7 +255,7 @@ export function simulateListing(
 
   const pricePosition = Math.pow(rng(), 2.1);
   const priceRupees = toPsychologicalRupees(min + (max - min) * pricePosition, min);
-  const priceMinor = priceRupees * 100;
+  const priceMinor = product.priceEstimate?.amountMinor ?? priceRupees * 100;
 
   const hasDiscount = rng() < 0.46;
   let compareAtPriceMinor: number | null = null;
@@ -239,6 +267,11 @@ export function simulateListing(
       compareAtPriceMinor = rawCompare * 100;
       discountPercent = Math.round(((rawCompare - priceRupees) / rawCompare) * 100);
     }
+  }
+
+  if (product.priceEstimate) {
+    compareAtPriceMinor = null;
+    discountPercent = null;
   }
 
   const reviewCount = 6 + Math.floor(Math.pow(rng(), 2.2) * 4600);
@@ -311,6 +344,11 @@ const productSchema = z.object({
   description: z.string().min(10),
   categoryPath: z.string().min(1),
   tags: z.array(z.string().min(1)).min(1),
+  priceEstimate: z.object({
+    referenceId: z.string().min(1),
+    amountMinor: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+    basis: z.literal("comparable_market_sample"),
+  }).optional(),
 });
 
 const catalogSchema = z.object({
@@ -319,7 +357,32 @@ const catalogSchema = z.object({
   attribution: z.record(z.unknown()),
   categories: z.array(categorySchema).min(ROOT_CATEGORY_SLUGS.length),
   products: z.array(productSchema),
+  marketPricing: z.object({
+    retrievedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    basis: z.literal("comparable_market_sample"),
+    references: z.array(z.object({
+      id: z.string().min(1),
+      category: z.string().min(1),
+      urls: z.array(z.string().url().startsWith("https://")).min(1),
+      samples: z.array(z.object({ label: z.string().min(1), priceMinor: z.number().int().positive().max(Number.MAX_SAFE_INTEGER) })).min(1),
+    })).min(1),
+  }).optional(),
+  retiredProducts: z.array(z.object({
+    product: productSchema,
+    reason: z.literal("no_distinct_source_listed_media"),
+    replacementProductId: z.string().regex(/^sgc[0-9a-f]{12}$/),
+  })).optional(),
 });
+
+export function canonicalCatalogImageKey(value: string): string {
+  const url = new URL(value);
+  const path = decodeURIComponent(url.pathname);
+  if (url.hostname === "m.media-amazon.com") {
+    const match = path.match(/^\/images\/I\/([^/]+?)(?:\._[^/]+)?\.(?:jpe?g|png|webp)$/i);
+    if (match) return `${url.hostname}:${match[1]}`;
+  }
+  return `${url.hostname}${path}`;
+}
 
 /** Validates structural integrity of the committed dataset file. */
 export function validateDemoCatalog(input: unknown): string[] {
@@ -363,6 +426,12 @@ export function validateDemoCatalog(input: unknown): string[] {
   const ids = new Set<string>();
   const slugs = new Set<string>();
   const sourceKeys = new Set<string>();
+  const imageKeys = new Set<string>();
+  const priceRefs = new Map<string, CatalogPriceReference>();
+  for (const ref of dataset.marketPricing?.references ?? []) {
+    if (priceRefs.has(ref.id)) errors.push(`duplicate market price reference ${ref.id}`);
+    priceRefs.set(ref.id, ref);
+  }
   for (const product of dataset.products) {
     if (ids.has(product.id)) errors.push(`duplicate product id ${product.id}`);
     ids.add(product.id);
@@ -377,6 +446,20 @@ export function validateDemoCatalog(input: unknown): string[] {
     }
     if (!product.imageUrl.startsWith("https://")) {
       errors.push(`product ${product.id} has non-https image URL`);
+    }
+    try {
+      const key = canonicalCatalogImageKey(product.imageUrl);
+      if (imageKeys.has(key)) errors.push(`duplicate catalog image ${product.id}`);
+      imageKeys.add(key);
+    } catch {
+      errors.push(`product ${product.id} has malformed image URL`);
+    }
+    if (product.priceEstimate) {
+      const ref = priceRefs.get(product.priceEstimate.referenceId);
+      const prices = ref?.samples.map((sample) => sample.priceMinor) ?? [];
+      if (!ref || ref.category !== product.category || product.priceEstimate.amountMinor < Math.min(...prices) || product.priceEstimate.amountMinor > Math.max(...prices)) {
+        errors.push(`product ${product.id} has unsupported market price estimate`);
+      }
     }
     if (!product.name.trim() || !product.brand.trim() || !product.description.trim()) {
       errors.push(`product ${product.id} is missing required text`);
@@ -400,6 +483,24 @@ export function validateDemoCatalog(input: unknown): string[] {
     } else if (product.categoryPath !== product.category) {
       errors.push(`product ${product.id} categoryPath must match category ${product.category}`);
     }
+  }
+  const retiredIds = new Set<string>();
+  const retiredSourceKeys = new Set<string>();
+  const replacements = new Set<string>();
+  const activeById = new Map(dataset.products.map((product) => [product.id, product]));
+  for (const retired of dataset.retiredProducts ?? []) {
+    const old = retired.product;
+    const key = `${old.source}:${old.sourceId}`;
+    if (ids.has(old.id) || sourceKeys.has(key) || retiredIds.has(old.id) || retiredSourceKeys.has(key)) {
+      errors.push(`retired catalog identity overlaps active or retired listing ${old.id}`);
+    }
+    retiredIds.add(old.id);
+    retiredSourceKeys.add(key);
+    const replacement = activeById.get(retired.replacementProductId);
+    if (replacements.has(retired.replacementProductId) || !replacement || replacement.categoryPath !== old.categoryPath || replacement.sourceCategory !== old.sourceCategory) {
+      errors.push(`retired product ${old.id} has invalid replacement`);
+    }
+    replacements.add(retired.replacementProductId);
   }
   return errors;
 }

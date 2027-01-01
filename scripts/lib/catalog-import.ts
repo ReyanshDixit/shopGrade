@@ -80,7 +80,6 @@ function productSpecs(dataset: CatalogFile, product: CatalogProduct, apparel: bo
   }
   if (apparel) {
     specs.Sizes = APPAREL_SIZES.join(", ");
-    specs.Fit = "Regular (simulated size variants)";
   }
   return specs;
 }
@@ -340,6 +339,16 @@ export interface ImportCatalogOptions {
   skipCachePurge?: boolean;
 }
 
+export async function archiveRetiredCatalogProducts(prisma: PrismaClient, dataset: CatalogFile): Promise<number> {
+  const ids = (dataset.retiredProducts ?? []).map((row) => row.product.id);
+  if (ids.length === 0) return 0;
+  const archived = await prisma.product.updateMany({
+    where: { id: { in: ids }, catalogSource: "DEMO", status: { not: "ARCHIVED" } },
+    data: { status: "ARCHIVED" },
+  });
+  return archived.count;
+}
+
 export async function importCatalog(
   prisma: PrismaClient,
   options: ImportCatalogOptions = {},
@@ -351,16 +360,18 @@ export async function importCatalog(
   const categoryIds = await upsertCategoryTree(prisma, dataset.categories);
 
   const datasetIds = dataset.products.map((product) => product.id);
+  const knownIds = [...datasetIds, ...(dataset.retiredProducts ?? []).map((row) => row.product.id)];
+  const retiredArchived = await archiveRetiredCatalogProducts(prisma, dataset);
   const stalePrefixFilter = CATALOG_PRODUCT_PREFIXES.map((prefix) => ({ id: { startsWith: prefix } }));
 
   // Catalog rows that are no longer in the committed dataset.
   const staleRows = await prisma.product.findMany({
-    where: { NOT: { id: { in: datasetIds } }, OR: stalePrefixFilter },
+    where: { NOT: { id: { in: knownIds } }, OR: stalePrefixFilter },
     select: { id: true },
   });
   const allStaleIds = staleRows.map((row) => row.id);
   let staleRemoved = 0;
-  let staleArchived = 0;
+  let staleArchived = retiredArchived;
   if (cleanupLegacy && allStaleIds.length > 0) {
     const staleReferenced = await prisma.orderItem.findMany({
       where: { productId: { in: allStaleIds } },
@@ -374,7 +385,7 @@ export async function importCatalog(
         where: { id: { in: referencedIds }, status: { not: "ARCHIVED" } },
         data: { status: "ARCHIVED", categoryId: archiveCategoryId },
       });
-      staleArchived = archived.count;
+      staleArchived += archived.count;
       await prisma.cartItem.deleteMany({ where: { productId: { in: referencedIds } } });
     }
     const removed = await prisma.product.deleteMany({
