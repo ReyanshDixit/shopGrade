@@ -1,12 +1,10 @@
 """ShopGrade frontend-only GitHub preview, standard-library Python 3."""
-import getpass
 import hashlib
 import http.server
 import json
 import mimetypes
 import os
 import re
-import shutil
 import tempfile
 import threading
 import time
@@ -23,9 +21,9 @@ PORT = 8765
 MAX_DOWNLOAD = 280 * 1024 * 1024
 MAX_UNPACKED = 1000 * 1024 * 1024
 MAX_ENTRY = 32 * 1024 * 1024
-API = "https://api.github.com"
-ARTIFACT = "shopgrade-frontend-preview"
-CACHE = Path.home() / ".shopgrade-frontend-preview"
+REFS = f"https://github.com/{REPO}.git/info/refs?service=git-upload-pack"
+RELEASE = f"https://github.com/{REPO}/releases/download/frontend-preview"
+CACHE = None
 LOCK = threading.RLock()
 ACTIVE = None
 STATUS = "Waiting for GitHub preview"
@@ -45,58 +43,107 @@ def normalize(path):
     return p.path + ("?" + urllib.parse.urlencode(sorted(q)) if q else "")
 
 
-class NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return None
+def writable_cache():
+    candidates = []
+    if os.environ.get("TMPDIR"):
+        candidates.append(Path(os.environ["TMPDIR"]))
+    try:
+        candidates.append(Path(tempfile.gettempdir()))
+    except (OSError, FileNotFoundError):
+        pass
+    candidates.append(Path.cwd())
+    if "__file__" in globals():
+        candidates.append(Path(__file__).resolve().parent)
+    for base in candidates:
+        try:
+            if base.resolve() == Path("/"):
+                continue
+            selected = base / "shopgrade-frontend-cache"
+            selected.mkdir(mode=0o700, parents=True, exist_ok=True)
+            with tempfile.NamedTemporaryFile(dir=selected):
+                pass
+            return selected
+        except OSError:
+            continue
+    raise RuntimeError("Python IDE has no writable cache folder. Save this file in your app Documents folder.")
 
 
-def github(path, token, etag=None):
-    headers = {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28",
-               "User-Agent": "ShopGrade-iOS-Frontend", "Authorization": "Bearer " + token}
+def parse_main_ref(data):
+    i = 0
+    while i < len(data):
+        if i + 4 > len(data):
+            raise ValueError("Truncated Git response.")
+        length = int(data[i:i+4], 16)
+        if length in (0, 1, 2):
+            i += 4
+            continue
+        if length < 4 or i + length > len(data):
+            raise ValueError("Invalid Git response.")
+        record = data[i+4:i+length].rstrip(b"\n")
+        match = re.fullmatch(rb"([0-9a-f]{40}) refs/heads/main(?:\x00.*)?", record)
+        if match:
+            return match.group(1).decode("ascii")
+        i += length
+    raise RuntimeError("Cannot locate the public main branch.")
+
+
+def main_ref(etag=None):
+    headers = {"Accept": "application/x-git-upload-pack-advertisement",
+               "User-Agent": "ShopGrade-iOS-Frontend"}
     if etag:
         headers["If-None-Match"] = etag
-    request = urllib.request.Request(API + path, headers=headers)
+    request = urllib.request.Request(REFS, headers=headers)
     try:
-        with urllib.request.build_opener(NoRedirect()).open(request, timeout=30) as response:
-            return json.loads(response.read(8 * 1024 * 1024)), response.headers.get("ETag")
+        with urllib.request.urlopen(request, timeout=25) as response:
+            data = response.read(2 * 1024 * 1024 + 1)
+            if len(data) > 2 * 1024 * 1024:
+                raise RuntimeError("Public refs response is too large.")
+            return parse_main_ref(data), response.headers.get("ETag")
     except urllib.error.HTTPError as error:
         if error.code == 304:
             return None, etag
-        if error.code in (403, 429):
-            delay = error.headers.get("Retry-After")
-            reset = error.headers.get("X-RateLimit-Reset")
-            if delay and delay.isdigit():
-                raise RuntimeError("GitHub rate limited; retry after " + delay + " seconds.") from None
-            if reset and reset.isdigit():
-                raise RuntimeError("GitHub access or rate limit; retry later.") from None
-        raise RuntimeError(f"GitHub API HTTP {error.code}; check token permissions.") from None
+        raise RuntimeError(f"Public Git ref HTTP {error.code}.") from None
 
 
-def download_artifact(artifact_id, token, target):
-    url = f"{API}/repos/{REPO}/actions/artifacts/{artifact_id}/zip"
-    req = urllib.request.Request(url, headers={"Authorization": "Bearer " + token,
-        "Accept": "application/vnd.github+json", "User-Agent": "ShopGrade-iOS-Frontend"})
+def latest_release():
+    request = urllib.request.Request(RELEASE + "/preview.json", headers={
+        "User-Agent": "ShopGrade-iOS-Frontend", "Cache-Control": "no-cache"})
     try:
-        response = urllib.request.build_opener(NoRedirect()).open(req, timeout=30)
+        with urllib.request.urlopen(request, timeout=20) as response:
+            data = response.read(65537)
+            if len(data) > 65536:
+                raise ValueError("Release metadata too large.")
+            meta = json.loads(data)
     except urllib.error.HTTPError as error:
-        if error.code not in (301, 302, 303, 307, 308):
-            raise RuntimeError(f"Artifact download HTTP {error.code}.") from None
-        redirect = error.headers.get("Location", "")
-        parts = urllib.parse.urlsplit(redirect)
-        if parts.scheme != "https" or not parts.hostname or parts.username or parts.password:
-            raise RuntimeError("Unsafe artifact redirect.")
-        response = urllib.request.urlopen(urllib.request.Request(redirect, headers={
-            "User-Agent": "ShopGrade-iOS-Frontend"}), timeout=60)
+        if error.code == 404:
+            return None
+        raise RuntimeError(f"Public preview HTTP {error.code}.") from None
+    if not re.fullmatch("[0-9a-f]{40}", meta.get("commit", "")) or not re.fullmatch("[0-9a-f]{64}", meta.get("sha256", "")) or meta.get("filename") != "frontend-preview.zip":
+        raise ValueError("Invalid release metadata.")
+    if not isinstance(meta.get("bytes"), int) or not 0 < meta["bytes"] <= MAX_DOWNLOAD:
+        raise ValueError("Invalid preview release size.")
+    return meta
+
+
+def download_public(meta, target):
+    request = urllib.request.Request(RELEASE + "/frontend-preview.zip", headers={
+        "User-Agent": "ShopGrade-iOS-Frontend", "Cache-Control": "no-cache"})
+    digest = hashlib.sha256()
     total = 0
-    with response, open(target, "wb") as dest:
+    with urllib.request.urlopen(request, timeout=60) as response, target.open("wb") as dest:
+        if urllib.parse.urlsplit(response.geturl()).scheme != "https":
+            raise RuntimeError("Unsafe preview redirect.")
         while True:
             chunk = response.read(1024 * 1024)
             if not chunk:
                 break
             total += len(chunk)
             if total > MAX_DOWNLOAD:
-                raise RuntimeError("Preview download exceeds the mobile size limit.")
+                raise RuntimeError("Preview download exceeds mobile limit.")
+            digest.update(chunk)
             dest.write(chunk)
+    if total != meta["bytes"] or digest.hexdigest() != meta["sha256"]:
+        raise RuntimeError("Preview changed while downloading; waiting for updated release.")
 
 
 def inspect_bundle(path, expected=None):
@@ -129,15 +176,8 @@ def inspect_bundle(path, expected=None):
         raise
 
 
-def install(outer, expected):
+def install_public(temporary, expected):
     global ACTIVE
-    with zipfile.ZipFile(outer) as wrapper:
-        candidates = [i for i in wrapper.infolist() if i.filename == "frontend-preview.zip"]
-        if len(candidates) != 1 or candidates[0].file_size > MAX_DOWNLOAD:
-            raise RuntimeError("The CI artifact has no bounded frontend bundle.")
-        temporary = CACHE / (expected + ".partial")
-        with wrapper.open(candidates[0]) as src, temporary.open("wb") as dest:
-            shutil.copyfileobj(src, dest, 1024 * 1024)
     bundle, manifest = inspect_bundle(temporary, expected)
     bundle.close()
     final = CACHE / (expected + ".zip")
@@ -154,49 +194,34 @@ def install(outer, expected):
             old_file.unlink(missing_ok=True)
 
 
-def poll(token):
-    global STATUS, ACTIVE
+def poll():
+    global STATUS
     etag = None
     desired = None
     backoff = INTERVAL
-    last_artifact_check = 0.0
     while not STOP.is_set():
         try:
-            result, etag = github(f"/repos/{REPO}/commits/main", token, etag)
+            result, etag = main_ref(etag)
             if result:
-                if desired != result["sha"]:
-                    last_artifact_check = 0.0
-                desired = result["sha"]
+                desired = result
             with LOCK:
                 current = ACTIVE[1]["commit"] if ACTIVE else None
-            if desired and desired != current and time.monotonic() - last_artifact_check >= 30:
-                last_artifact_check = time.monotonic()
-                STATUS = "Main updated; waiting for its verified frontend build: " + desired[:8]
-                query = urllib.parse.urlencode({"head_sha": desired, "status": "success", "per_page": 30})
-                runs, _ = github(f"/repos/{REPO}/actions/runs?{query}", token)
-                for run in runs["workflow_runs"]:
-                    if run["head_sha"] != desired or run["name"] != "CI" or run.get("event") not in ("push", "workflow_dispatch") or run.get("head_branch") != "main":
-                        continue
-                    artifacts, _ = github(f"/repos/{REPO}/actions/runs/{run['id']}/artifacts?name={ARTIFACT}", token)
-                    available = next((a for a in artifacts["artifacts"] if a["name"] == ARTIFACT and not a["expired"]), None)
-                    if not available:
-                        continue
-                    STATUS = "Downloading frontend " + desired[:8]
+            if desired and desired != current:
+                STATUS = "Checking public preview for main " + desired[:8]
+                meta = latest_release()
+                if meta and meta["commit"] != current:
+                    STATUS = "Downloading frontend " + meta["commit"][:8]
                     with tempfile.TemporaryDirectory(dir=CACHE) as tmp:
-                        dest = Path(tmp) / "artifact.zip"
-                        download_artifact(available["id"], token, dest)
-                        if available.get("digest", "").startswith("sha256:"):
-                            digest = hashlib.sha256()
-                            with dest.open("rb") as f:
-                                for block in iter(lambda: f.read(1024 * 1024), b""):
-                                    digest.update(block)
-                            if "sha256:" + digest.hexdigest() != available["digest"]:
-                                raise RuntimeError("Artifact checksum mismatch.")
-                        install(dest, desired)
-                    STATUS = "Frontend ready: " + desired[:8]
-                    print(STATUS, flush=True)
-                    break
-            elif current and desired == current:
+                        dest = Path(tmp) / "frontend-preview.zip"
+                        download_public(meta, dest)
+                        install_public(dest, meta["commit"])
+                    current = meta["commit"]
+                    print("Frontend loaded:", current[:8], flush=True)
+                if current != desired:
+                    STATUS = "Latest main is building; showing last available preview." if current else "Waiting for the first public frontend build."
+                else:
+                    STATUS = "Frontend ready: " + current[:8]
+            elif current:
                 STATUS = "Frontend ready: " + current[:8]
             backoff = INTERVAL
         except Exception as error:
@@ -276,14 +301,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
 
 def main():
-    global ACTIVE
-    token = os.environ.get("SHOPGRADE_GITHUB_TOKEN")
-    if not token:
-        print("Enter a GitHub fine-grained read-only token for shopGrade (Contents + Actions: read).")
-        token = getpass.getpass("GitHub token: ").strip()
-    if not token:
-        raise RuntimeError("A token is required because shopGrade is private.")
-    CACHE.mkdir(mode=0o700, parents=True, exist_ok=True)
+    global ACTIVE, CACHE
+    CACHE = writable_cache()
     saved = CACHE / "active.txt"
     if saved.is_file():
         commit = saved.read_text().strip()
@@ -292,7 +311,7 @@ def main():
                 ACTIVE = inspect_bundle(CACHE / (commit + ".zip"), commit)
             except Exception:
                 pass
-    thread = threading.Thread(target=poll, args=(token,), daemon=True)
+    thread = threading.Thread(target=poll, daemon=True)
     thread.start()
     server = http.server.ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     url = f"http://127.0.0.1:{PORT}/"

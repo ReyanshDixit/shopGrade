@@ -138,3 +138,45 @@ jobs:
         if: always()
         run: docker compose down -v
 
+
+  public-frontend-preview:
+    name: Publish anonymous frontend preview
+    if: github.ref == 'refs/heads/main' && github.event.repository.private == false && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    needs: integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: shopgrade-frontend-preview
+          path: public-preview
+      - name: Verify and publish exact main preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, zipfile
+          from pathlib import Path
+          path = Path("public-preview/frontend-preview.zip")
+          with zipfile.ZipFile(path) as archive:
+              manifest = json.loads(archive.read("manifest.json"))
+              assert manifest["commit"] == os.environ["GITHUB_SHA"]
+              assert manifest["products"] == 2000
+              assert archive.testzip() is None
+          with path.open("rb") as f:
+              digest = hashlib.file_digest(f, "sha256").hexdigest()
+          Path("public-preview/preview.json").write_text(json.dumps({
+              "commit": os.environ["GITHUB_SHA"],
+              "filename": path.name,
+              "bytes": path.stat().st_size,
+              "sha256": digest
+          }))
+          PY
+          if ! gh release view frontend-preview --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create frontend-preview --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title "ShopGrade frontend preview" --notes "Automated UI-only anonymous preview from verified main builds. No live backend or credentials."
+          fi
+          gh release upload frontend-preview public-preview/frontend-preview.zip --repo "$GITHUB_REPOSITORY" --clobber
+          gh release upload frontend-preview public-preview/preview.json --repo "$GITHUB_REPOSITORY" --clobber
